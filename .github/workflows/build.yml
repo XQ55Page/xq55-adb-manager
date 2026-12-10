@@ -55,12 +55,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: List Android 17 system images
+        run: sdkmanager --list --channel=3 2>/dev/null | grep -E "system-images;android-37|platforms;android-37" | sort -u | head -20 || true
+
       - name: Test on Android 17 emulator
         id: emu37
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37
+          api-level: 36
+          system-image-api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emu-test.sh 37
+
+      - name: Test on Android 17 emulator canary
+        id: emu37c
+        if: steps.emu37.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: '37.0'
+          channel: canary
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -68,7 +87,7 @@ jobs:
           script: bash tests/emu-test.sh 37
 
       - name: Test on Android 16 emulator
-        if: steps.emu37.outcome == 'failure'
+        if: steps.emu37.outcome == 'failure' && steps.emu37c.outcome == 'failure'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
