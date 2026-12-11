@@ -1226,6 +1226,7 @@ try {
   $grid.Columns[$ci].ReadOnly = $true
   $grid.Columns[$ci].AutoSizeMode = [System.Windows.Forms.DataGridViewAutoSizeColumnMode]::Fill
   $grid.Columns[$ci].DefaultCellStyle.Font = $MonoFont
+  $grid.Columns[$ci].MinimumWidth = (S 240)
   $ci = $grid.Columns.Add('Type', 'النوع')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
   $ci = $grid.Columns.Add('Safety', 'أمان الحذف')
