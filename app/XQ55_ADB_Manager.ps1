@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.16
+# الإصدار 1.17
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.16'
+$AppVersion = '1.17'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -1165,15 +1165,16 @@ function New-Btn([string]$Text, $Back) {
     $ic = $s.Tag.Icon
     $drawn = $false
     if ($ic) {
-      # الأيقونة على يمين النص، والمجموعة كلها في منتصف الزر، وتختفي الأيقونة إن ضاق الزر
+      # الأيقونة ثابتة على يمين الزر بنفس المسافة في كل الأزرار، والنص في منتصف المساحة الباقية
       $tw = [System.Windows.Forms.TextRenderer]::MeasureText($g, $s.Text, $s.Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPadding)).Width
-      $gap = S 6
-      $total = $ic.Width + $gap + $tw
-      if ($total -le ($s.Width - (S 16))) {
-        $x0 = [int](($s.Width - $total) / 2)
+      $ix = $s.Width - (S 12) - $ic.Width
+      $areaL = S 8
+      $areaR = $ix - (S 6)
+      if ($tw -le ($areaR - $areaL)) {
+        $x0 = $areaL + [int]((($areaR - $areaL) - $tw) / 2)
         $iy = [int](($s.Height - $ic.Height) / 2)
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $dest = New-Object System.Drawing.Rectangle(($x0 + $tw + $gap), $iy, $ic.Width, $ic.Height)
+        $dest = New-Object System.Drawing.Rectangle($ix, $iy, $ic.Width, $ic.Height)
         if ($s.Enabled) { $g.DrawImage($ic, $dest) }
         else { $g.DrawImage($ic, $dest, 0, 0, $ic.Width, $ic.Height, [System.Drawing.GraphicsUnit]::Pixel, $DimAttr) }
         # القياس والرسم بنفس الإعداد بلا حشو داخلي، حتى لا يُقص النص
