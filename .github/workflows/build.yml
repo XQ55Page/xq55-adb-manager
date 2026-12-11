@@ -194,6 +194,22 @@ jobs:
           while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Get-ChildItem dist
+      - name: Scan the package with Microsoft Defender
+        shell: powershell
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Out-Null
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          $bad = @()
+          foreach ($f in @(Get-Item "dist\$name.zip") + @(Get-ChildItem "pkg\$name" -Recurse -File)) {
+            $o = & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation | Out-String
+            if ($o -notmatch 'found no threats') { $bad += $f.FullName; Write-Host $o }
+          }
+          $sig = (Get-MpComputerStatus).AntivirusSignatureVersion
+          if ($bad.Count) { "Defender $sig : threats in $($bad -join ', ')" | Set-Content dist\defender-scan.txt; throw "Defender found threats" }
+          "Defender $sig : $name and every file inside: no threats" | Set-Content dist\defender-scan.txt
+          Get-Content dist\defender-scan.txt
       - name: Explanation screenshots for the site
         shell: powershell
         continue-on-error: true

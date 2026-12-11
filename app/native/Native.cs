@@ -11,6 +11,16 @@ public static class XQ55Native
     private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
+    // Hides the console window the launcher opened, once the program window is about to appear.
+    public static void HideConsole()
+    {
+        try { IntPtr h = GetConsoleWindow(); if (h != IntPtr.Zero) ShowWindow(h, 0); } catch { }
+    }
 
     // System DPI aware: sharp text at 125%, 150% and above. Windows scales the window on other monitors.
     public static int EnableDpiAwareness()

@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.23
+# الإصدار 1.24
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.23'
+$AppVersion = '1.24'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -103,6 +103,8 @@ if (Test-Path $nativeDll) { try { Add-Type -Path $nativeDll; $script:Native = $t
 # ---------- دقة الشاشة ----------
 # البرنامج يرسم نفسه بدقة الشاشة الحقيقية بدل أن يمدّه ويندوز فيصبح ضبابيا عند تكبير 125% و150% وما فوق
 if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
+# نافذة الأوامر التي فتحها ملف التشغيل تُخفى هنا، بدل تشغيل PowerShell مخفيا من البداية
+if ($script:Native) { try { [XQ55Native]::HideConsole() } catch { } }
 $Scale = 1.0
 try { $gd = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $gd.DpiX / 96.0; $gd.Dispose() } catch { }
 if ($env:XQ55_SCALE) { $Scale = [double]$env:XQ55_SCALE }
@@ -257,7 +259,7 @@ function Set-Shortcut([string]$Path) {
   $ws = New-Object -ComObject WScript.Shell
   $sc = $ws.CreateShortcut($Path)
   $sc.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $sc.Arguments = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`""
+  $sc.Arguments = "-NoProfile -ExecutionPolicy RemoteSigned -STA -File `"$PSCommandPath`""
   $sc.WorkingDirectory = $PSScriptRoot
   $sc.IconLocation = "$LogoPath,0"
   $sc.WindowStyle = 7
