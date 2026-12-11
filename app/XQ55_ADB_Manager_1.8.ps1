@@ -61,7 +61,7 @@ try {
   $Accent = [System.Drawing.Color]::FromArgb($ab[0], $ab[1], $ab[2])
 } catch { }
 $White = [System.Drawing.Color]::White
-$T = @{
+$Theme = @{
   Surface       = [System.Drawing.Color]::FromArgb(243, 243, 243)
   Card          = $White
   Stroke        = [System.Drawing.Color]::FromArgb(229, 229, 229)
@@ -79,11 +79,11 @@ $T = @{
   WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
 }
 # أسماء قديمة مربوطة بالرموز
-$ColBack   = $T.Surface
-$ColWhite  = $T.Card
-$ColText   = $T.TextPrimary
-$ColDanger = $T.DangerFill
-$ColSafe   = $T.SuccessFill
+$ColBack   = $Theme.Surface
+$ColWhite  = $Theme.Card
+$ColText   = $Theme.TextPrimary
+$ColDanger = $Theme.DangerFill
+$ColSafe   = $Theme.SuccessFill
 # الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي
 $Px = [System.Drawing.GraphicsUnit]::Pixel
 $UiFont      = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Regular, $Px)
@@ -98,7 +98,7 @@ if (Test-Path $nativeDll) { try { Add-Type -Path $nativeDll; $script:Native = $t
 function Set-TitleBar($frm) {
   if (-not $script:Native) { return }
   $rgb = { param($c) ([int]$c.R * 65536) + ([int]$c.G * 256) + [int]$c.B }
-  [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $T.Surface), (& $rgb $T.TextPrimary), (& $rgb $T.Stroke))
+  [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $Theme.Surface), (& $rgb $Theme.TextPrimary), (& $rgb $Theme.Stroke))
 }
 
 $script:Adb = $null
@@ -680,15 +680,15 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $tbCode = & $mk 168 'رمز الإقران'
   $tbConn = & $mk 212 'عنوان الاتصال IP:Port'
 
-  $btnPair = New-Btn 'إقران' $T.ControlFill; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
+  $btnPair = New-Btn 'إقران' $Theme.ControlFill; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
   $btnPair.Location = New-Object System.Drawing.Point(385, 276); $btnPair.BackColor = $ColWhite
-  $btnConn = New-Btn 'اتصال' $T.ControlFill; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
+  $btnConn = New-Btn 'اتصال' $Theme.ControlFill; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
   $btnConn.Location = New-Object System.Drawing.Point(200, 276); $btnConn.BackColor = $ColWhite
-  $btnClose = New-Btn 'إغلاق' $T.ControlFill; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
+  $btnClose = New-Btn 'إغلاق' $Theme.ControlFill; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
   $btnClose.Location = New-Object System.Drawing.Point(15, 276); $btnClose.BackColor = $ColWhite
   $btnClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
-  $btnPair.Tag.Fill = $T.AccentFill
+  $btnPair.Tag.Fill = $Theme.AccentFill
   $f.Add_Shown({ Set-TitleBar $this })
   $f.CancelButton = $btnClose
 
@@ -805,23 +805,23 @@ $script:KbNav = $false
 # مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
 function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
-  $p.Dock = 'Fill'; $p.BackColor = $T.Card; $p.BorderStyle = 'None'
+  $p.Dock = 'Fill'; $p.BackColor = $Theme.Card; $p.BorderStyle = 'None'
   $p.Margin = New-Object System.Windows.Forms.Padding(4)
   $p.Add_Paint({
     param($s, $e)
     $tb = $s.Controls[0]
-    $line = $T.ControlStroke
-    if ($tb.Focused) { $line = $T.Accent }
+    $line = $Theme.ControlStroke
+    if ($tb.Focused) { $line = $Theme.Accent }
     if ($s.Parent) { $e.Graphics.Clear($s.Parent.BackColor) }
-    Draw-Round $e.Graphics $s.Width $s.Height 4 $T.ControlFill $line 1
+    Draw-Round $e.Graphics $s.Width $s.Height 4 $Theme.ControlFill $line 1
     if ($tb.Focused) {
-      $pen = New-Object System.Drawing.Pen($T.Accent, 2)
+      $pen = New-Object System.Drawing.Pen($Theme.Accent, 2)
       $e.Graphics.DrawLine($pen, 4, ($s.Height - 1), ($s.Width - 5), ($s.Height - 1)); $pen.Dispose()
     }
   })
   $p.Add_Resize({ $this.Invalidate() })
   $t = New-Object System.Windows.Forms.TextBox
-  $t.BorderStyle = 'None'; $t.BackColor = $T.ControlFill; $t.ForeColor = $T.TextPrimary
+  $t.BorderStyle = 'None'; $t.BackColor = $Theme.ControlFill; $t.ForeColor = $Theme.TextPrimary
   if ($Font) { $t.Font = $Font }
   $t.Add_Enter({ $this.Parent.Invalidate() })
   $t.Add_Leave({ $this.Parent.Invalidate() })
@@ -872,7 +872,7 @@ $Tip.Add_Popup({
 $Tip.Add_Draw({
   param($s, $e)
   $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds)
-  $pen = New-Object System.Drawing.Pen($T.ControlStroke)
+  $pen = New-Object System.Drawing.Pen($Theme.ControlStroke)
   $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
   $r = New-Object System.Drawing.Rectangle(12, 8, ($e.Bounds.Width - 24), ($e.Bounds.Height - 16))
   [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, $TipFont, $r, $ColText, ($TF::Right -bor $TF::RightToLeft -bor $TF::WordBreak -bor $TF::NoPrefix))
@@ -881,7 +881,7 @@ function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip
 
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
-  $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $T.TextPrimary
+  $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $Theme.TextPrimary
   $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
   $b.Margin = New-Object System.Windows.Forms.Padding(4)
   $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false }
@@ -895,14 +895,14 @@ function New-Btn([string]$Text, $Back) {
   $b.Add_Paint({
     param($s, $e)
     $g = $e.Graphics
-    $bg = $T.Card
+    $bg = $Theme.Card
     if ($s.Parent) { $bg = $s.Parent.BackColor }
     $g.Clear($bg)
-    $fill = $s.Tag.Fill; $txt = $T.TextPrimary; $line = $T.ControlStroke; $lw = 1
-    if (-not $s.Enabled) { $fill = $T.DisabledFill; $txt = $T.TextDisabled }
+    $fill = $s.Tag.Fill; $txt = $Theme.TextPrimary; $line = $Theme.ControlStroke; $lw = 1
+    if (-not $s.Enabled) { $fill = $Theme.DisabledFill; $txt = $Theme.TextDisabled }
     elseif ($s.Tag.Down) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.08 }
     elseif ($s.Tag.Hover) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.04 }
-    if ($s.Focused -and $script:KbNav) { $line = $T.Accent; $lw = 2 }
+    if ($s.Focused -and $script:KbNav) { $line = $Theme.Accent; $lw = 2 }
     Draw-Round $g $s.Width $s.Height 4 $fill $line $lw
     $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
     if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
@@ -916,12 +916,12 @@ function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
   $wrap = New-Object System.Windows.Forms.Panel
   $wrap.Dock = $Dock
   if ($Height -gt 0) { $wrap.Height = $Height }
-  $wrap.BackColor = $T.Surface
+  $wrap.BackColor = $Theme.Surface
   $wrap.Padding = New-Object System.Windows.Forms.Padding(12, $Top, 12, $Bottom)
   $card = New-Object System.Windows.Forms.Panel
-  $card.Dock = 'Fill'; $card.BackColor = $T.Surface
+  $card.Dock = 'Fill'; $card.BackColor = $Theme.Surface
   $card.Padding = New-Object System.Windows.Forms.Padding(8)
-  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height 8 $T.Card $T.Stroke 1 })
+  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height 8 $Theme.Card $Theme.Stroke 1 })
   $card.Add_Resize({ $this.Invalidate() })
   $wrap.Controls.Add($card)
   return ,@($wrap, $card)
@@ -930,7 +930,7 @@ function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
-$form.Font = $UiFont; $form.BackColor = $T.Surface; $form.ForeColor = $T.TextPrimary
+$form.Font = $UiFont; $form.BackColor = $Theme.Surface; $form.ForeColor = $Theme.TextPrimary
 $form.KeyPreview = $true
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $form.Size = New-Object System.Drawing.Size([math]::Min(1320, $wa.Width - 20), [math]::Min(860, $wa.Height - 20))
@@ -956,19 +956,19 @@ $grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false
 $grid.AllowUserToResizeRows = $false
 $grid.RowHeadersVisible = $false
 $grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $true
-$grid.BackgroundColor = $T.Card
-$grid.DefaultCellStyle.BackColor = $T.Card
-$grid.DefaultCellStyle.ForeColor = $T.TextPrimary
-$grid.DefaultCellStyle.SelectionBackColor = $T.AccentSelect
-$grid.DefaultCellStyle.SelectionForeColor = $T.TextPrimary
+$grid.BackgroundColor = $Theme.Card
+$grid.DefaultCellStyle.BackColor = $Theme.Card
+$grid.DefaultCellStyle.ForeColor = $Theme.TextPrimary
+$grid.DefaultCellStyle.SelectionBackColor = $Theme.AccentSelect
+$grid.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
 $grid.EnableHeadersVisualStyles = $false
 $grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
-$grid.ColumnHeadersDefaultCellStyle.BackColor = $T.Card
-$grid.ColumnHeadersDefaultCellStyle.ForeColor = $T.TextPrimary
-$grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = $T.Card
+$grid.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card
+$grid.ColumnHeadersDefaultCellStyle.ForeColor = $Theme.TextPrimary
+$grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = $Theme.Card
 $grid.ColumnHeadersBorderStyle = 'Single'
 $grid.CellBorderStyle = 'SingleHorizontal'
-$grid.GridColor = $T.Stroke
+$grid.GridColor = $Theme.Stroke
 $grid.RowTemplate.Height = 44
 $grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
 $grid.ColumnHeadersHeight = 40
@@ -1044,17 +1044,17 @@ $grid.Add_CellPainting({
 })
 $grid.Add_CellFormatting({
   param($s, $e)
-  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $T.SuccessFill }
+  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $Theme.SuccessFill }
   if ($e.ColumnIndex -eq 5 -and $e.Value) {
-    if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = $T.WarningFill }
-    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $T.DangerFill }
+    if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = $Theme.WarningFill }
+    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $Theme.DangerFill }
   }
 })
 
 # لوحة الجهاز
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
 $devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(0)
-$devicePanel.BackColor = $T.Card
+$devicePanel.BackColor = $Theme.Card
 $devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
@@ -1068,13 +1068,13 @@ $devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $T.ControlFill
+$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $Theme.ControlFill
 $cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
 $btnDrivers = New-Btn 'تعريفات USB' $ColWhite; $btnDrivers.Dock = 'Fill'
-$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $T.AccentFill; $btnLoad.Dock = 'Fill'
+$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $Theme.AccentFill; $btnLoad.Dock = 'Fill'
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $lblInfo.Font = $CaptionFont
 $devicePanel.Controls.Add($lblDev, 0, 0)
@@ -1093,7 +1093,7 @@ $devicePanel.SetColumnSpan($lblInfo, 7)
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
 $filterPanel.Dock = 'Top'; $filterPanel.Height = 40; $filterPanel.Padding = New-Object System.Windows.Forms.Padding(0)
-$filterPanel.BackColor = $T.Card
+$filterPanel.BackColor = $Theme.Card
 [void]$filterPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $filterPanel.ColumnCount = 6; $filterPanel.RowCount = 1
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
@@ -1107,7 +1107,7 @@ $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $T.ControlFill
+$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $Theme.ControlFill
 $cbFilter.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
@@ -1126,7 +1126,7 @@ $filterPanel.Controls.Add($lblCount, 5, 0)
 # أزرار الإجراءات: صفان متساويان
 $actionsTable = New-Object System.Windows.Forms.TableLayoutPanel
 $actionsTable.Dock = 'Fill'; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(0)
-$actionsTable.BackColor = $T.Card
+$actionsTable.BackColor = $Theme.Card
 $actionsTable.ColumnCount = 5; $actionsTable.RowCount = 2
 for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 20))) }
 [void]$actionsTable.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
@@ -1134,10 +1134,10 @@ for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object 
 
 $bDisable = New-Btn 'تعطيل' $ColWhite
 $bEnable  = New-Btn 'تفعيل' $ColWhite
-$bRemove  = New-Btn 'حذف' $T.DangerFill
-$bRestore = New-Btn 'استعادة المحذوف' $T.SuccessFill
+$bRemove  = New-Btn 'حذف' $Theme.DangerFill
+$bRestore = New-Btn 'استعادة المحذوف' $Theme.SuccessFill
 $bStop    = New-Btn 'إيقاف إجباري' $ColWhite
-$bClear   = New-Btn 'مسح البيانات' $T.DangerFill
+$bClear   = New-Btn 'مسح البيانات' $Theme.DangerFill
 $bExport  = New-Btn 'استخراج APK' $ColWhite
 $bInstall = New-Btn 'تثبيت APK' $ColWhite
 $bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
@@ -1151,7 +1151,7 @@ for ($i = 0; $i -lt $btns.Count; $i++) {
 # سطر أوامر ADB
 $shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
 $shellPanel.Dock = 'Top'; $shellPanel.Height = 40; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(0)
-$shellPanel.BackColor = $T.Card
+$shellPanel.BackColor = $Theme.Card
 [void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 128)))
@@ -1169,12 +1169,12 @@ $shellPanel.Controls.Add($bShell, 2, 0)
 # السجل
 $logPanel = New-Object System.Windows.Forms.Panel
 $logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding(4, 4, 4, 0)
-$logPanel.BackColor = $T.Card
+$logPanel.BackColor = $Theme.Card
 $logBox = New-Object System.Windows.Forms.TextBox
 $logBox.Dock = 'Fill'; $logBox.RightToLeft = 'Yes'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
 $logPanel.Controls.Add($logBox)
 $logBox.Multiline = $true; $logBox.ReadOnly = $true; $logBox.ScrollBars = 'Vertical'
-$logBox.BackColor = $T.Card; $logBox.ForeColor = $T.TextSecondary
+$logBox.BackColor = $Theme.Card; $logBox.ForeColor = $Theme.TextSecondary
 
 # ترتيب الإضافة يحدد ترتيب الالتصاق
 $gridCard = New-Card 'Fill' 0 4 4
@@ -1184,11 +1184,11 @@ $gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
   $sp.Dock = $Dock; $sp.Height = 8
-  $sp.BackColor = $T.Surface
+  $sp.BackColor = $Theme.Surface
   $sp.Add_Paint({
     param($s, $e)
     $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)
-    $pen = New-Object System.Drawing.Pen($T.ControlStroke, 1)
+    $pen = New-Object System.Drawing.Pen($Theme.ControlStroke, 1)
     $e.Graphics.DrawLine($pen, ($cx - 20), ($cy - 1), ($cx + 20), ($cy - 1))
     $e.Graphics.DrawLine($pen, ($cx - 20), ($cy + 1), ($cx + 20), ($cy + 1))
     $pen.Dispose()
@@ -1200,7 +1200,7 @@ function New-Grip([string]$Dock) {
 $bottomCard = New-Card 'Bottom' 220 4 12
 $bottomBox = $bottomCard[0]
 $shellGrip = New-Grip 'Top'
-$shellGrip.BackColor = $T.Card
+$shellGrip.BackColor = $Theme.Card
 $shellGrip.MinSize = 40; $shellGrip.MinExtra = 48
 $bottomCard[1].Controls.Add($logPanel)
 $bottomCard[1].Controls.Add($shellGrip)
