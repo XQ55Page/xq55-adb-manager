@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.4
+# الإصدار 1.5
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # xq55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.4'
+$AppVersion = '1.5'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -19,7 +19,7 @@ $StEnabled  = 'مفعّل'
 $StDisabled = 'معطّل'
 $StRemoved  = 'محذوف للمستخدم'
 
-# حزم أساسية يمنع البرنامج تعطيلها أو إزالتها لأن ذلك قد يعطّل الجهاز
+# حزم أساسية يمنع البرنامج تعطيلها أو حذفها لأن ذلك قد يعطّل الجهاز
 $Protected = @(
   'android','com.android.systemui','com.android.settings','com.android.phone',
   'com.android.shell','com.android.providers.settings','com.android.providers.telephony',
@@ -385,18 +385,18 @@ $ActUninstall = {
     Write-Log "الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
-  if ($r.Text -match 'Success') { Write-Log "أُزيل للمستخدم الحالي: $($p.Package)"; return $true }
+  if ($r.Text -match 'Success') { Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
   if ($p.IsSystem) {
     $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
     if ($r2.Text -match 'new state') {
-      if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الإزالة، فعُطّل بدلا منها: $($p.Package)" }
-      else { Write-Log "تعذّرت الإزالة، فعُطّل بدلا منها: $($p.Package)" }
+      if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الحذف، فعُطّل بدلا منه: $($p.Package)" }
+      else { Write-Log "تعذّر الحذف، فعُطّل بدلا منه: $($p.Package)" }
       return $true
     }
-    Write-Log "فشلت الإزالة والتعطيل: $($p.Package) ← $($r.Text) $($r2.Text)"
+    Write-Log "فشل الحذف والتعطيل: $($p.Package) ← $($r.Text) $($r2.Text)"
     return $false
   }
-  Write-Log "فشلت الإزالة: $($p.Package) ← $($r.Text)"
+  Write-Log "فشل الحذف: $($p.Package) ← $($r.Text)"
   return $false
 }
 $ActRestore = {
@@ -730,7 +730,7 @@ $script:GridError = $null
 $script:Rendering = $false
 try {
   $colSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
-  $colSel.Name = 'Sel'; $colSel.HeaderText = 'تحديد'; $colSel.Width = 60
+  $colSel.Name = 'Sel'; $colSel.HeaderText = 'تحديد'; $colSel.Width = 60; $colSel.ReadOnly = $true
   [void]$grid.Columns.Add($colSel)
   $colIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
   $colIcon.Name = 'Icon'; $colIcon.HeaderText = ''; $colIcon.Width = 52; $colIcon.ReadOnly = $true
@@ -758,6 +758,13 @@ $grid.Add_CellValueChanged({
   $dr = $Table.Rows.Find([string]$row.Cells['Package'].Value)
   if ($dr) { $dr['Sel'] = ($row.Cells[0].Value -eq $true) }
   Update-Count
+})
+# نقرة واحدة على خانة التحديد تضع العلامة أو تزيلها مباشرة
+$grid.Add_CellMouseClick({
+  param($s, $e)
+  if ($e.RowIndex -lt 0 -or $e.ColumnIndex -ne 0 -or $e.Button -ne [System.Windows.Forms.MouseButtons]::Left) { return }
+  $cell = $grid.Rows[$e.RowIndex].Cells[0]
+  $cell.Value = -not ($cell.Value -eq $true)
 })
 $grid.Add_KeyDown({
   param($s, $e)
@@ -860,7 +867,7 @@ for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object 
 
 $bDisable = New-Btn 'تعطيل' $ColWhite
 $bEnable  = New-Btn 'تفعيل' $ColWhite
-$bRemove  = New-Btn 'إزالة' $ColDanger
+$bRemove  = New-Btn 'حذف' $ColDanger
 $bRestore = New-Btn 'استعادة المحذوف' $ColSafe
 $bStop    = New-Btn 'إيقاف إجباري' $ColWhite
 $bClear   = New-Btn 'مسح البيانات' $ColDanger
@@ -933,9 +940,9 @@ $btnNone.Add_Click({ Safe { Set-AllVisible $false } })
 $bDisable.Add_Click({ Safe { Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected } })
 $bEnable.Add_Click({ Safe { Invoke-OnSelected -Title 'تفعيل' -Action $ActEnable } })
 $bRemove.Add_Click({
-  $w = 'الإزالة تكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'
+  $w = 'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'
   if ($script:Sdk -ge 37) { $w += ' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.' }
-  Safe { Invoke-OnSelected -Title 'إزالة' -Action $ActUninstall -BlockProtected -Warning $w }
+  Safe { Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected -Warning $w }
 })
 $bRestore.Add_Click({ Safe { Invoke-OnSelected -Title 'استعادة' -Action $ActRestore } })
 $bStop.Add_Click({ Safe { Invoke-OnSelected -Title 'إيقاف إجباري' -Action $ActForceStop } })
@@ -987,7 +994,7 @@ function Show-Preview {
   Write-Log "$AppName $AppVersion"
   Write-Log 'تم تحميل 414 تطبيق.'
   Write-Log 'حُذف: com.google.android.apps.accessibility.voiceaccess'
-  Write-Log "انتهى «إزالة»: نجح 2، فشل 0."
+  Write-Log "انتهى «حذف»: نجح 2، فشل 0."
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
   Save-Shot $form $env:XQ55_PREVIEW
