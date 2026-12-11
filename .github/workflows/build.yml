@@ -98,53 +98,73 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash tests/emu-test.sh 36
 
-      - name: Package
+      - name: Save build outputs
         run: |
-          set -e
-          VER=$(tr -d '[:space:]' < VERSION)
-          curl -sSL -o pt.zip https://dl.google.com/android/repository/platform-tools-latest-windows.zip
-          mkdir -p build/pkg/helper
-          unzip -q pt.zip -d build/pkg
-          cp build/xq55-helper.jar build/pkg/helper/
-          cp app/XQ55_ADB_Manager_$VER.ps1 app/XQ55_ADB_Manager_$VER.bat app/README_AR.txt build/pkg/
-          (cd build/pkg && zip -qr "../XQ55_ADB_Manager_$VER.zip" .)
-          mkdir -p dist
-          cp "build/XQ55_ADB_Manager_$VER.zip" dist/
-          { echo "version $VER  built $(date -u)"; cat build/test-api*.txt 2>/dev/null || echo "no emulator test output"; } > dist/test-report.txt
-          ls -la dist
+          mkdir -p out
+          cp build/xq55-helper.jar out/
+          { echo "version $(tr -d '[:space:]' < VERSION)  built $(date -u)"; cat build/test-api*.txt 2>/dev/null || echo "no emulator test output"; } > out/test-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-out
+          path: out/
 
-      - name: Commit build
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add dist
-          git commit -m "Build $(tr -d '[:space:]' < VERSION)" || exit 0
-          git push
-
-  preview:
+  package:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Screenshot on Windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-out
+          path: out
+      - name: Build launcher and package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          $root = Join-Path $PWD "pkg\$name"
+          $files = Join-Path $root 'files'
+          New-Item -ItemType Directory -Force "$files\helper", "$files\assets" | Out-Null
+          # launcher exe with the logo
+          $src = Get-Content app\launcher\Launcher.cs -Raw -Encoding utf8
+          $src = $src.Replace('@VER@', $ver)
+          Set-Content launcher.cs $src -Encoding utf8BOM
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /codepage:65001 /win32icon:app\assets\xq55.ico /reference:System.Windows.Forms.dll /reference:System.Core.dll "/out:$root\XQ55 ADB Manager.exe" launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
+          # program files
+          Copy-Item "app\$name.ps1", "app\$name.bat" $files
+          Copy-Item app\assets\xq55.ico "$files\assets\"
+          Copy-Item out\xq55-helper.jar "$files\helper\"
+          Copy-Item app\README_AR.txt $root
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          Expand-Archive pt.zip -DestinationPath $files
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "pkg\$name" -DestinationPath "dist\$name.zip" -Force
+          Copy-Item out\test-report.txt dist\
+          Get-ChildItem -Recurse pkg | Select-Object -First 30 FullName
+      - name: Start through the launcher and take screenshots
         shell: powershell
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
-          New-Item -ItemType Directory -Force dist | Out-Null
-          $env:XQ55_PREVIEW = Join-Path (Resolve-Path dist) "preview_$ver.png"
-          $p = Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"app\XQ55_ADB_Manager_$ver.ps1" -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); "timeout" }
-          Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
+          $name = "XQ55_ADB_Manager_$ver"
+          $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
+          $env:XQ55_PREVIEW = $shot
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.exe"
+          $t = 0
+          while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
           Get-ChildItem dist
-      - name: Commit screenshots
+      - name: Commit build
         shell: bash
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git pull --rebase origin main
-          git add dist/*.png
-          git commit -m "Preview $(tr -d '[:space:]' < VERSION)" || exit 0
+          git add dist
+          git commit -m "Build $(tr -d '[:space:]' < VERSION)" || exit 0
           git push

@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.5
+# الإصدار 1.6
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # xq55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.5'
+$AppVersion = '1.6'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -33,6 +33,15 @@ $Protected = @(
   'com.samsung.android.providers.context','com.sec.android.app.launcher'
 )
 
+$LogoPath = Join-Path $PSScriptRoot 'assets\xq55.ico'
+$AppIcon = $null
+$LogoImage = $null
+if (Test-Path $LogoPath) {
+  try {
+    $AppIcon = New-Object System.Drawing.Icon($LogoPath)
+    $LogoImage = (New-Object System.Drawing.Icon($LogoPath, 64, 64)).ToBitmap()
+  } catch { }
+}
 $ColBack   = [System.Drawing.Color]::FromArgb(246,247,249)
 $ColWhite  = [System.Drawing.Color]::White
 $ColText   = [System.Drawing.Color]::Black
@@ -521,6 +530,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $f.ClientSize = New-Object System.Drawing.Size(560, 330)
   $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
   $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
 
   $info = New-RtlLabel
   $info.Dock = 'None'
@@ -646,7 +656,7 @@ function Set-AutoDirection($tb) {
 }
 
 # مربع إدخال بارتفاع موحد مع باقي العناصر
-function New-InputBox([bool]$Ltr = $true, $Font = $null) {
+function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
   $p.Dock = 'Fill'; $p.BackColor = $ColWhite; $p.BorderStyle = 'FixedSingle'
   $p.Margin = New-Object System.Windows.Forms.Padding(4)
@@ -654,6 +664,13 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null) {
   $t.BorderStyle = 'None'; $t.BackColor = $ColWhite; $t.ForeColor = $ColText
   if ($Font) { $t.Font = $Font }
   if ($Ltr) { $t.RightToLeft = 'No' } else { $t.RightToLeft = 'Yes' }
+  $p.Add_Click({ $this.Controls[0].Focus() })
+  if ($Multi) {
+    $t.Multiline = $true; $t.ScrollBars = 'Vertical'; $t.WordWrap = $true; $t.Dock = 'Fill'
+    $p.Padding = New-Object System.Windows.Forms.Padding(6, 6, 6, 4)
+    $p.Controls.Add($t)
+    return ,@($p, $t)
+  }
   $t.Anchor = 'Left, Right'
   $p.Controls.Add($t)
   $p.Add_Resize({
@@ -661,7 +678,6 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null) {
     $tb.Width = $this.ClientSize.Width - 12
     $tb.Location = New-Object System.Drawing.Point(6, [int](($this.ClientSize.Height - $tb.Height) / 2))
   })
-  $p.Add_Click({ $this.Controls[0].Focus() })
   return ,@($p, $t)
 }
 
@@ -696,6 +712,7 @@ $form.Font = $UiFont; $form.BackColor = $ColBack; $form.ForeColor = $ColText
 $form.Size = New-Object System.Drawing.Size(1150, 800)
 $form.MinimumSize = New-Object System.Drawing.Size(950, 650)
 $form.StartPosition = 'CenterScreen'
+if ($AppIcon) { $form.Icon = $AppIcon }
 
 # الجدول
 $Table = New-Object System.Data.DataTable
@@ -800,12 +817,13 @@ $grid.Add_CellFormatting({
 # لوحة الجهاز
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
 $devicePanel.Dock = 'Top'; $devicePanel.Height = 104; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
-$devicePanel.ColumnCount = 5; $devicePanel.RowCount = 2
+$devicePanel.ColumnCount = 6; $devicePanel.RowCount = 2
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 48)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 40)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 
@@ -823,8 +841,12 @@ $devicePanel.Controls.Add($cbDevices, 1, 0)
 $devicePanel.Controls.Add($btnDevices, 2, 0)
 $devicePanel.Controls.Add($btnWifi, 3, 0)
 $devicePanel.Controls.Add($btnLoad, 4, 0)
+$logoBox = New-Object System.Windows.Forms.PictureBox
+$logoBox.Dock = 'Fill'; $logoBox.SizeMode = 'Zoom'; $logoBox.Margin = New-Object System.Windows.Forms.Padding(4)
+if ($LogoImage) { $logoBox.Image = $LogoImage }
+$devicePanel.Controls.Add($logoBox, 5, 0)
 $devicePanel.Controls.Add($lblInfo, 0, 1)
-$devicePanel.SetColumnSpan($lblInfo, 5)
+$devicePanel.SetColumnSpan($lblInfo, 6)
 
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
@@ -883,23 +905,24 @@ for ($i = 0; $i -lt $btns.Count; $i++) {
 
 # سطر أوامر ADB
 $shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$shellPanel.Dock = 'Bottom'; $shellPanel.Height = 48; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$shellPanel.Dock = 'Top'; $shellPanel.Height = 48; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
 [void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 150)))
 $lblShell = New-RtlLabel 'أمر adb shell:'
-$shellBox = New-InputBox $true $MonoFont
+$shellBox = New-InputBox $true $MonoFont $true
 $shellInput = $shellBox[0]; $tbShell = $shellBox[1]
-$bShell = New-Btn 'تنفيذ' $ColWhite; $bShell.Dock = 'Fill'
+$bShell = New-Btn 'تنفيذ' $ColWhite; $bShell.Dock = 'None'; $bShell.Anchor = 'Top, Left, Right'; $bShell.Height = 32
+$lblShell.Dock = 'None'; $lblShell.Anchor = 'Top, Left, Right'; $lblShell.Height = 32
 $shellPanel.Controls.Add($lblShell, 0, 0)
 $shellPanel.Controls.Add($shellInput, 1, 0)
 $shellPanel.Controls.Add($bShell, 2, 0)
 
 # السجل
 $logPanel = New-Object System.Windows.Forms.Panel
-$logPanel.Dock = 'Bottom'; $logPanel.Height = 164; $logPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 12)
+$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 12)
 $logBox = New-Object System.Windows.Forms.TextBox
 $logBox.Dock = 'Fill'; $logBox.RightToLeft = 'Yes'
 $logPanel.Controls.Add($logBox)
@@ -910,12 +933,39 @@ $logBox.BackColor = $ColWhite; $logBox.ForeColor = $ColText
 $gridPanel = New-Object System.Windows.Forms.Panel
 $gridPanel.Dock = 'Fill'; $gridPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 4)
 $gridPanel.Controls.Add($grid)
+function New-Grip([string]$Dock) {
+  $sp = New-Object System.Windows.Forms.Splitter
+  $sp.Dock = $Dock; $sp.Height = 8
+  $sp.BackColor = $ColBack
+  $sp.Add_Paint({
+    param($s, $e)
+    $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(160,165,172), 1)
+    $e.Graphics.DrawLine($pen, ($cx - 20), ($cy - 1), ($cx + 20), ($cy - 1))
+    $e.Graphics.DrawLine($pen, ($cx - 20), ($cy + 1), ($cx + 20), ($cy + 1))
+    $pen.Dispose()
+  })
+  return $sp
+}
+
+# الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
+$bottomBox = New-Object System.Windows.Forms.Panel
+$bottomBox.Dock = 'Bottom'; $bottomBox.Height = 220
+$shellGrip = New-Grip 'Top'
+$shellGrip.MinSize = 48; $shellGrip.MinExtra = 60
+$bottomBox.Controls.Add($logPanel)
+$bottomBox.Controls.Add($shellGrip)
+$bottomBox.Controls.Add($shellPanel)
+
+$mainGrip = New-Grip 'Bottom'
+$mainGrip.MinSize = 130; $mainGrip.MinExtra = 160
+
 $form.Controls.Add($gridPanel)
 $form.Controls.Add($filterPanel)
 $form.Controls.Add($devicePanel)
 $form.Controls.Add($actionsTable)
-$form.Controls.Add($shellPanel)
-$form.Controls.Add($logPanel)
+$form.Controls.Add($mainGrip)
+$form.Controls.Add($bottomBox)
 
 # ---------- الأحداث ----------
 $cbDevices.Add_SelectedIndexChanged({
@@ -954,7 +1004,7 @@ $bOpen.Add_Click({ Safe { Load-List } })
 
 $runShell = {
   if (-not (Test-DeviceReady)) { return }
-  $c = $tbShell.Text.Trim()
+  $c = (($tbShell.Text -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '
   if (-not $c) { return }
   Set-Busy $true
   Write-Log "adb shell $c"
@@ -963,7 +1013,7 @@ $runShell = {
   Set-Busy $false
 }
 $bShell.Add_Click({ Safe $runShell })
-$tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter') { $e.SuppressKeyPress = $true; Safe $runShell } })
+$tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter' -and -not $e.Shift) { $e.SuppressKeyPress = $true; Safe $runShell } })
 
 function Show-Preview {
   $script:Serials = @(,@('PREVIEW', 'offline'))
