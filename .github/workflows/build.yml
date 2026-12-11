@@ -138,7 +138,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
           # program files
           Copy-Item "app\$name.ps1", "app\$name.bat" $files
-          Copy-Item app\assets\xq55.ico "$files\assets\"
+          Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png "$files\assets\"
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item app\README_AR.txt $root
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
