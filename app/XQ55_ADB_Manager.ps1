@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.11
+# الإصدار 1.12
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.11'
+$AppVersion = '1.12'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -225,6 +225,42 @@ function Set-Busy([bool]$Busy) {
   $grid.Enabled = -not $Busy
   if ($Busy) { $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor }
   else { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
+}
+
+# ---------- اختصار سطح المكتب بشعار XQ55 ----------
+# الاختصار يشغّل PowerShell الموقّع من مايكروسوفت، فلا يحجبه ويندوز كما يحجب ملفات exe غير الموقعة
+$SettingsDir = Join-Path $env:APPDATA 'XQ55 ADB Manager'
+function Get-ShortcutPath { return (Join-Path ([Environment]::GetFolderPath('Desktop')) 'XQ55 ADB Manager.lnk') }
+function Set-Shortcut([string]$Path) {
+  $ws = New-Object -ComObject WScript.Shell
+  $sc = $ws.CreateShortcut($Path)
+  $sc.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $sc.Arguments = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`""
+  $sc.WorkingDirectory = $PSScriptRoot
+  $sc.IconLocation = "$LogoPath,0"
+  $sc.WindowStyle = 7
+  $sc.Description = 'XQ55 ADB Manager - XQ55.com'
+  $sc.Save()
+}
+function Check-Shortcut {
+  try {
+    $lnk = Get-ShortcutPath
+    if (Test-Path $lnk) {
+      # موجود: نجعله يشير إلى هذا الإصدار
+      $ws = New-Object -ComObject WScript.Shell
+      if ($ws.CreateShortcut($lnk).Arguments -notlike "*$PSCommandPath*") { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار.' }
+      return
+    }
+    $flag = Join-Path $SettingsDir 'no-shortcut.txt'
+    if (Test-Path $flag) { return }
+    if (Ask-YesNo 'هل تريد اختصارا على سطح المكتب يحمل شعار XQ55 لتشغيل البرنامج منه في المرات القادمة؟') {
+      Set-Shortcut $lnk
+      Write-Log 'أُنشئ اختصار XQ55 ADB Manager على سطح المكتب.'
+    } else {
+      New-Item -ItemType Directory -Force $SettingsDir | Out-Null
+      Set-Content $flag 'declined'
+    }
+  } catch { Write-Log ('تعذّر إنشاء الاختصار: ' + $_.Exception.Message) }
 }
 
 # ---------- الأجهزة ----------
@@ -1562,6 +1598,7 @@ $form.Add_Shown({
   }
   $ver = Invoke-Adb 'version' -NoSerial
   Write-Log ('ADB: ' + (($ver.Out -split "`r?`n")[0]))
+  Check-Shortcut
   Refresh-Devices
 })
 

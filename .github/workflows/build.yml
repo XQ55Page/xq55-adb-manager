@@ -134,13 +134,12 @@ jobs:
           $src = $src.Replace('@VER@', $ver)
           Set-Content launcher.cs $src -Encoding utf8BOM
           $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /target:winexe /codepage:65001 /win32icon:app\assets\xq55.ico /reference:System.Windows.Forms.dll /reference:System.Core.dll "/out:$root\XQ55 ADB Manager.exe" launcher.cs
-          if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
           New-Item -ItemType Directory -Force "$files\native" | Out-Null
           & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           # program files
-          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_ADB_Manager.bat $files
+          Copy-Item app\XQ55_ADB_Manager.ps1 $files
+          Copy-Item app\XQ55_ADB_Manager.bat "$root\XQ55 ADB Manager.bat"
           Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png "$files\assets\"
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item app\README_AR.txt $root
@@ -166,7 +165,7 @@ jobs:
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
           Remove-Item $shot, ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
           $env:XQ55_PREVIEW = $shot
-          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.exe"
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
           while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
