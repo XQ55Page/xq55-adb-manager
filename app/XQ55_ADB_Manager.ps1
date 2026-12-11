@@ -1,11 +1,14 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.20
+# الإصدار 1.21
+# حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
+# Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
+# يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.20'
+$AppVersion = '1.21'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -1808,7 +1811,7 @@ $updBar.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 8), (S 12),
 $updBtn = New-Btn '' $Theme.AccentFill
 $updBtn.Dock = 'Fill'
 $updBar.Controls.Add($updBtn)
-$script:UpdateUrl = 'https://github.com/XQ55Page/xq55-adb-manager/tree/main/dist'
+$script:UpdateUrl = 'https://xq55.com/xq55-adb-manager/'
 
 # الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
 $bottomCard = New-Card 'Bottom' 200 4 12
@@ -2051,7 +2054,8 @@ function Start-UpdateCheck {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $script:Http = New-Object System.Net.Http.HttpClient
     $script:Http.Timeout = [TimeSpan]::FromSeconds(8)
-    $script:UpdTask = $script:Http.GetStringAsync('https://raw.githubusercontent.com/XQ55Page/xq55-adb-manager/main/VERSION')
+    # رقم أحدث إصدار يُقرأ من صفحة البرنامج في XQ55.com، من عبارة «XQ55 ADB Manager الإصدار X.Y» في رابط التنزيل
+    $script:UpdTask = $script:Http.GetStringAsync($script:UpdateUrl)
     $script:UpdTimer = New-Object System.Windows.Forms.Timer
     $script:UpdTimer.Interval = 500
     $script:UpdTimer.Add_Tick({
@@ -2059,8 +2063,9 @@ function Start-UpdateCheck {
       $script:UpdTimer.Stop()
       try {
         if ($script:UpdTask.Status -eq 'RanToCompletion') {
-          $latest = $script:UpdTask.Result.Trim()
-          if ($latest -match '^\d+(\.\d+)+$' -and (Compare-Version $latest $AppVersion) -gt 0) {
+          $latest = ''
+          if ($script:UpdTask.Result -match 'XQ55 ADB Manager\s+(?:&#8211;\s*)?الإصدار\s+(\d+(?:\.\d+)+)') { $latest = $Matches[1] }
+          if ($latest -and (Compare-Version $latest $AppVersion) -gt 0) {
             $updBtn.Text = "يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."
             Set-BtnIcon $updBtn 'new-button'
             $updBar.Visible = $true

@@ -1,0 +1,27 @@
+XQ55 ADB Manager
+حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com
+جميع الحقوق محفوظة.
+
+يحق لك تنزيل البرنامج من XQ55.com واستخدامه مجانا لأغراضك الشخصية.
+لا يحق لأحد نسخ البرنامج أو أي جزء من كوده، أو تعديله، أو إعادة نشره، أو بيعه، أو نشره باسم آخر، أو رفعه على موقع آخر، إلا بإذن كتابي من صاحب الحقوق.
+البرنامج يقدم كما هو، دون أي ضمان، وصاحبه غير مسؤول عن أي ضرر ينتج عن استخدامه.
+
+المكونات التالية ليست ملكا لصاحب البرنامج، وتبقى خاضعة لرخصها:
+أولا: أداة ADB من حزمة Android SDK Platform-Tools من Google، والرخصة في الملف files\platform-tools\NOTICE.txt.
+ثانيا: قائمة تصنيف أمان الحذف في الملف files\assets\safety.tsv، مأخوذة من مشروع Universal Android Debloater Next Generation برخصة GPL-3.0، والرخصة في الملف files\assets\uad-list-LICENSE.txt.
+ثالثا: أيقونات الأزرار من مجموعة Fluent UI System Icons من Microsoft برخصة MIT، والرخصة في الملف files\assets\icons\fluent-system-icons-LICENSE.txt.
+
+------------------------------------------------------------
+
+XQ55 ADB Manager
+Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com
+All rights reserved.
+
+You may download this program from XQ55.com and use it free of charge for personal purposes.
+No one may copy, modify, redistribute, sell, rebrand or republish this program or any part of its code without prior written permission from the copyright holder.
+The program is provided "as is", without warranty of any kind, and the copyright holder is not liable for any damage arising from its use.
+
+The following third-party components are not owned by the copyright holder and remain under their own licenses:
+1. ADB from Android SDK Platform-Tools by Google; see files\platform-tools\NOTICE.txt.
+2. The delete-safety list in files\assets\safety.tsv, derived from Universal Android Debloater Next Generation, licensed under GPL-3.0; see files\assets\uad-list-LICENSE.txt.
+3. Button icons from Microsoft Fluent UI System Icons, licensed under MIT; see files\assets\icons\fluent-system-icons-LICENSE.txt.

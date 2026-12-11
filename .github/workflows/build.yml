@@ -144,6 +144,7 @@ jobs:
           Copy-Item app\assets\icons "$files\assets\icons" -Recurse
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item app\README_AR.txt $root
+          Copy-Item LICENSE.txt $root
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
           Expand-Archive pt.zip -DestinationPath ptx
           # البرنامج يحتاج adb فقط: نأخذه مع مكتبتيه وملفات الترخيص، ونترك أدوات fastboot وsqlite3 وmke2fs وغيرها
