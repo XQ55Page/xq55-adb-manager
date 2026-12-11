@@ -161,6 +161,10 @@ jobs:
       - name: Start through the launcher and take screenshots
         shell: powershell
         run: |
+          # شاشة المشغل 1024 في 768، فنحاول رفعها إلى FHD لتصوير البرنامج كما يظهر عند المستخدم
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"

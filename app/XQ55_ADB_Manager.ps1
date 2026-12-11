@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.19
+# الإصدار 1.20
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.19'
+$AppVersion = '1.20'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -1278,7 +1278,7 @@ $Tip.Add_Draw({
 })
 function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
 
-# أيقونات ملونة بأسلوب الإموجي من مجموعة Fluent Emoji من مايكروسوفت، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
+# أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
 $script:IconCache = @{}
 function Get-UiIcon([string]$Name) {
   if ($script:IconCache.ContainsKey($Name)) { return $script:IconCache[$Name] }
@@ -1288,7 +1288,7 @@ function Get-UiIcon([string]$Name) {
     try {
       $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($f))
       $src = [System.Drawing.Image]::FromStream($ms)
-      $n = S 18
+      $n = S 20
       $img = New-Object System.Drawing.Bitmap($n, $n)
       $g = [System.Drawing.Graphics]::FromImage($img)
       $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -1383,7 +1383,7 @@ $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 # للاختبار فقط: محاكاة مساحة عمل شاشة أخرى، مثل FHD بتكبير 150%
 if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { $wa = New-Object System.Drawing.Rectangle(0, 0, [int]$Matches[1], [int]$Matches[2]) }
 # المقاس المناسب لشاشة FHD بدقة 100%: 1440 في 900، ويكبر مع معامل الشاشة، ولا يتجاوز 92% من مساحة العمل
-$form.Size = New-Object System.Drawing.Size([math]::Min((S 1440), [int]($wa.Width * 0.92)), [math]::Min((S 900), [int]($wa.Height * 0.92)))
+$form.Size = New-Object System.Drawing.Size([math]::Min((S 1600), [int]($wa.Width * 0.92)), [math]::Min((S 960), [int]($wa.Height * 0.92)))
 $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Width), [math]::Min((S 640), $wa.Height))
 # إذا كانت الشاشة أقصر من المقاس المثالي، مثل FHD بتكبير 125% أو 150%، تفتح النافذة مكبّرة لتستفيد من كل المساحة
 if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
@@ -1698,12 +1698,36 @@ function Do-Layout {
     $form.SuspendLayout()
     $topH = Layout-Top $W
     $topCard[0].Height = $topH + (S 16) + (S 16)
-    $actH = Place-Grid $btns 0 $W (S 148) 5
-    $actH += Place-Grid $extraBtns $actH $W (S 148) 3
-    $actionsCard[0].Height = $actH + (S 16) + (S 8)
-    # الجدول لا يقل عن 220، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
-    $free = $form.ClientSize.Height - $topCard[0].Height - $actionsCard[0].Height - $bottomBox.Height - $mainGrip.Height
-    if ($free -lt (S 220)) { $bottomBox.Height = [math]::Max((S 140), $bottomBox.Height - ((S 220) - $free)) }
+    # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
+    $side = ($W -ge (S 1180))
+    $aw = $actionsCard[0]; $gw = $gridPanel
+    if ($side) {
+      $WS = (S 392)
+      $aw.Dock = 'Left'; $aw.Width = $WS + (S 16) + (S 16)
+      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
+      $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
+      $actH = Place-Grid $btns 0 $WS (S 180) 2
+      $actH += (S 8)
+      $actH += Place-Grid $extraBtns $actH $WS (S 180) 1
+      $usedH = 0
+    } else {
+      $aw.Dock = 'Bottom'
+      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
+      $gw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
+      $actH = Place-Grid $btns 0 $W (S 148) 5
+      $actH += Place-Grid $extraBtns $actH $W (S 148) 3
+      $aw.Height = $actH + (S 16) + (S 8)
+      $usedH = $aw.Height
+    }
+    # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
+    $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
+    if ($free -lt (S 300)) { $bottomBox.Height = [math]::Max((S 140), $bottomBox.Height - ((S 300) - $free)) }
+    # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
+    $rh = (S 44); if ($form.ClientSize.Height -lt (S 880)) { $rh = (S 36) }
+    if ($grid.RowTemplate.Height -ne $rh) {
+      $grid.RowTemplate.Height = $rh
+      foreach ($r in $grid.Rows) { $r.Height = $rh }
+    }
     $form.ResumeLayout($true)
   } finally { $script:InLayout = $false }
 }
@@ -1786,10 +1810,14 @@ $topCard[1].Controls.Add($devicePanel)
 $actionsCard = New-Card 'Bottom' 104 4 4
 $actionsCard[1].Controls.Add($actionsTable)
 
-$form.Controls.Add($gridPanel)
+# منطقة الجدول والأزرار: الأزرار تحت الجدول في النوافذ الضيقة، وبجانبه في النوافذ العريضة
+$mainArea = New-Object System.Windows.Forms.Panel
+$mainArea.Dock = 'Fill'; $mainArea.BackColor = $Theme.Surface
+$mainArea.Controls.Add($gridPanel)
+$mainArea.Controls.Add($actionsCard[0])
+$form.Controls.Add($mainArea)
 $form.Controls.Add($topCard[0])
 $form.Controls.Add($updBar)
-$form.Controls.Add($actionsCard[0])
 $form.Controls.Add($mainGrip)
 $form.Controls.Add($bottomBox)
 
@@ -2030,7 +2058,7 @@ function Save-UiState {
     if ($form.WindowState -eq 'Normal') { $b = $form.Bounds }
     $st = [ordered]@{
       X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; Max = ($form.WindowState -eq 'Maximized')
-      LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
+      V = 2; LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
     }
     New-Item -ItemType Directory -Force (Split-Path $SettingsFile) | Out-Null
     Set-Content $SettingsFile ($st | ConvertTo-Json) -Encoding UTF8
@@ -2040,7 +2068,7 @@ function Restore-UiState {
   if ($env:XQ55_PREVIEW -or -not (Test-Path $SettingsFile)) { return }
   try {
     $st = Get-Content $SettingsFile -Raw | ConvertFrom-Json
-    if ([math]::Abs([double]$st.Scale - $Scale) -gt 0.01) { return }
+    if ([math]::Abs([double]$st.Scale - $Scale) -gt 0.01 -or [int]$st.V -ne 2) { return }
     $r = New-Object System.Drawing.Rectangle([int]$st.X, [int]$st.Y, [int]$st.W, [int]$st.H)
     $vis = $false
     foreach ($sc in [System.Windows.Forms.Screen]::AllScreens) { if ($sc.WorkingArea.IntersectsWith($r)) { $vis = $true } }
