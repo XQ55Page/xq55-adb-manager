@@ -164,8 +164,12 @@ jobs:
           } else {
             # 7z بدل zip، وZIP يبقى للاختبار فقط ولا ينشر
             Remove-Item "dist\$name.7z" -ErrorAction SilentlyContinue
-            & 7z a -t7z -mx=9 "dist\$name.7z" "pkg\$name" | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "7z failed" }
+            # المجلد وحده في جذر الملف، وفلتر BCJ العادي حتى يفتحه ويندوز 11 وكل البرامج
+            Push-Location pkg
+            & 7z a -t7z -m0=lzma2 -mx=9 -mf=BCJ "..\dist\$name.7z" $name | Out-Null
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { throw "7z failed" }
           }
           "$((Get-FileHash "dist\$name.7z" -Algorithm SHA256).Hash.ToLower())  $name.7z" | Set-Content "dist\$name.7z.sha256" -Encoding ascii
           Copy-Item out\test-report.txt dist\
