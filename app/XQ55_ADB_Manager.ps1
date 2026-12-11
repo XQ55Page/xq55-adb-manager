@@ -935,7 +935,7 @@ function Get-AppPermissions([string]$Pkg) {
   }
   return ,$list
 }
-function Show-Permissions {
+function Show-Permissions([string]$Shot) {
   if (-not (Test-DeviceReady)) { return }
   $sel = @(Get-SelectedPackages)
   if ($sel.Count -ne 1) { Show-Info 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.' 'Warning'; return }
@@ -986,7 +986,7 @@ function Show-Permissions {
   $bClose = New-Btn 'إغلاق' $Theme.ControlFill
   $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose
-  $f.Add_Shown({ Set-TitleBar $this })
+  $f.Add_Shown({ Set-TitleBar $this; if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
   & $fill
   [void]$f.ShowDialog($form)
 }
@@ -1961,8 +1961,13 @@ function Show-Preview {
     Add-AppRow $a[0] $a[1] ($a[2] -eq 1) ($a[3] -eq 1) ($a[4] -eq 1)
     $bmp = New-Object System.Drawing.Bitmap(40, 40)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = 'AntiAlias'
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, $rnd.Next(40,220), $rnd.Next(40,220), $rnd.Next(40,220)))), 2, 2, 36, 36)
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
+    $pal = @(@(26,115,232), @(52,168,83), @(234,67,53), @(251,140,0), @(142,36,170), @(0,137,123), @(84,110,122))
+    $c = $pal[$rnd.Next(0, $pal.Count)]
+    $path = New-RoundPath (New-Object System.Drawing.RectangleF(2, 2, 35, 35)) 10
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, $c[0], $c[1], $c[2]))), $path)
+    $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $g.DrawString($a[1].Substring(0, 1), (New-Object System.Drawing.Font('Segoe UI Semibold', 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(2, 3, 36, 36)), $sf)
     $g.Dispose()
     $script:Icons[$a[0]] = $bmp
   }
@@ -1973,9 +1978,31 @@ function Show-Preview {
   Write-Log "انتهى «حذف»: نجح 2، فشل 0."
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
+  Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_clean.png')
+  # شرح التطبيق عند المرور عليه
+  try {
+    $ri = 1; $rr = $grid.GetCellDisplayRectangle(2, $ri, $false)
+    $row = $grid.Rows[$ri]
+    $Tip.Show((Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)), $grid, $rr.X + (S 40), $rr.Bottom + (S 4), 8000)
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_explain.png')
+    $Tip.Hide($grid)
+  } catch { }
   $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
   Save-Shot $form $env:XQ55_PREVIEW
   $Tip.Hide($btnLoad)
+  # نافذة الصلاحيات ببيانات تجريبية
+  try {
+    function script:Test-DeviceReady { return $true }
+    function script:Get-AppPermissions([string]$Pkg) {
+      $l = New-Object System.Collections.ArrayList
+      foreach ($x in @(@('CAMERA', 1), @('RECORD_AUDIO', 0), @('ACCESS_FINE_LOCATION', 0), @('ACCESS_COARSE_LOCATION', 1), @('READ_CONTACTS', 0), @('POST_NOTIFICATIONS', 1), @('READ_MEDIA_IMAGES', 1), @('BLUETOOTH_CONNECT', 0))) {
+        [void]$l.Add([pscustomobject]@{ Perm = "android.permission.$($x[0])"; Name = $PermNames[$x[0]]; Granted = ($x[1] -eq 1) })
+      }
+      return ,$l
+    }
+    foreach ($tr in $Table.Rows) { if ([string]$tr['Package'] -eq 'com.android.chrome') { $tr['Sel'] = $true } }
+    Show-Permissions ($env:XQ55_PREVIEW -replace '\.png$', '_perms.png')
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_perms_error.txt') }
   $form.Width = (S 720); Do-Layout
   Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_narrow.png')
   $form.Width = [math]::Min((S 1000), [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width); Do-Layout
