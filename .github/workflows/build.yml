@@ -160,7 +160,7 @@ jobs:
           $env:XQ55_PREVIEW = $shot
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.exe"
           $t = 0
-          while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Get-ChildItem dist
       - name: Commit build

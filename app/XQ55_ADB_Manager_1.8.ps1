@@ -97,7 +97,7 @@ $nativeDll = Join-Path $PSScriptRoot 'native\XQ55.Native.dll'
 if (Test-Path $nativeDll) { try { Add-Type -Path $nativeDll; $script:Native = $true } catch { } }
 function Set-TitleBar($frm) {
   if (-not $script:Native) { return }
-  $rgb = { param($c) ($c.R -shl 16) -bor ($c.G -shl 8) -bor $c.B }
+  $rgb = { param($c) ([int]$c.R * 65536) + ([int]$c.G * 256) + [int]$c.B }
   [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $T.Surface), (& $rgb $T.TextPrimary), (& $rgb $T.Stroke))
 }
 
@@ -1068,7 +1068,7 @@ $devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $T.ControlFill; $cbDevices.FlatStyle = 'Flat'
+$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $T.ControlFill
 $cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
@@ -1107,7 +1107,7 @@ $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $T.ControlFill; $cbFilter.FlatStyle = 'Flat'
+$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $T.ControlFill
 $cbFilter.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
@@ -1334,7 +1334,8 @@ function Show-Preview {
   $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
   Save-Shot $form $env:XQ55_PREVIEW
   $Tip.Hide($btnLoad)
-  Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png')
+  try { Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png') }
+  catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_error.txt') }
   $form.Close()
 }
 
