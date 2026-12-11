@@ -4,4 +4,4 @@ Windows app manager for Android over ADB, with an on-device helper for Android 1
 
 Built by GitHub Actions; the ready zip is in `dist/`.
 
-https://xq55.com
+https://XQ55.com

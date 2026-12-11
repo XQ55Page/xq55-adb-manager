@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("XQ55 ADB Manager")]
 [assembly: AssemblyProduct("XQ55 ADB Manager")]
-[assembly: AssemblyCompany("xq55.com")]
+[assembly: AssemblyCompany("XQ55.com")]
 [assembly: AssemblyDescription("XQ55 ADB Manager launcher")]
 [assembly: AssemblyVersion("@VER@.0.0")]
 [assembly: AssemblyFileVersion("@VER@.0.0")]

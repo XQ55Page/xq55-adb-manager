@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.6
+# الإصدار 1.7
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
-# xq55.com
+# XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.6'
+$AppVersion = '1.7'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -237,12 +237,76 @@ function Test-DeviceReady {
   return $true
 }
 
+# ---------- النسخ الاحتياطية ----------
+# تُحفظ في المستندات حتى لا تضيع عند حذف مجلد البرنامج أو الانتقال لإصدار أحدث
+$BackupRoot = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'XQ55 ADB Manager\backups'
+$BkDevice = 'على الجهاز'
+$BkPc     = 'على الكمبيوتر'
+$BkBoth   = 'على الجهاز والكمبيوتر'
+
+function Get-BackupDir([string]$Pkg) {
+  $dev = 'device'
+  if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  $d = Join-Path $BackupRoot $dev
+  if ($Pkg) { $d = Join-Path $d $Pkg }
+  return $d
+}
+function Test-PcBackup([string]$Pkg) {
+  $d = Get-BackupDir $Pkg
+  return ((Test-Path $d) -and @(Get-ChildItem -Path $d -Filter '*.apk' -ErrorAction SilentlyContinue).Count -gt 0)
+}
+function Save-Backup($p) {
+  $r = Invoke-Adb "shell pm path --user 0 $($p.Package)"
+  $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+  if ($paths.Count -eq 0) { return $false }
+  $dest = Get-BackupDir $p.Package
+  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
+  New-Item -ItemType Directory -Path $dest -Force | Out-Null
+  foreach ($ap in $paths) {
+    $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
+    if ($pr.Code -ne 0) { return $false }
+  }
+  [IO.File]::WriteAllText((Join-Path $dest 'label.txt'), [string]$p.Label, (New-Object System.Text.UTF8Encoding($false)))
+  return $true
+}
+function Restore-FromPc($p) {
+  $d = Get-BackupDir $p.Package
+  $apks = @(Get-ChildItem -Path $d -Filter '*.apk' -ErrorAction SilentlyContinue | ForEach-Object { "`"$($_.FullName)`"" })
+  if ($apks.Count -eq 0) { return $false }
+  if ($apks.Count -eq 1) { $r = Invoke-Adb "install -r $($apks[0])" } else { $r = Invoke-Adb "install-multiple -r $($apks -join ' ')" }
+  if ($r.Text -match 'Success') { return $true }
+  Write-Log "فشل التثبيت من النسخة الاحتياطية: $($p.Package) ← $($r.Text)"
+  return $false
+}
+
 # ---------- التطبيقات ----------
-function Add-AppRow([string]$Pkg, [string]$Label, [bool]$IsSys, [bool]$Installed, [bool]$Enabled) {
+function Add-AppRow([string]$Pkg, [string]$Label, [bool]$IsSys, [bool]$Installed, [bool]$Enabled, [bool]$OnDevice = $true) {
   if ($IsSys) { $type = $TypeSystem } else { $type = $TypeUser }
   if (-not $Installed) { $st = $StRemoved } elseif (-not $Enabled) { $st = $StDisabled } else { $st = $StEnabled }
   if (-not $Label) { $Label = $Pkg }
-  [void]$Table.Rows.Add($false, $Label, $Pkg, $type, $st)
+  $pc = Test-PcBackup $Pkg
+  $bk = ''
+  if (-not $Installed -and $OnDevice -and $pc) { $bk = $BkBoth }
+  elseif (-not $Installed -and $OnDevice) { $bk = $BkDevice }
+  elseif ($pc) { $bk = $BkPc }
+  [void]$Table.Rows.Add($false, $Label, $Pkg, $type, $st, $bk)
+}
+
+# تطبيقات حُذفت من الجهاز كليا ولها نسخة على الكمبيوتر
+function Add-PcOnlyRows {
+  $root = Get-BackupDir ''
+  if (-not (Test-Path $root)) { return 0 }
+  $n = 0
+  foreach ($d in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+    if ($Table.Rows.Find($d.Name)) { continue }
+    if (-not (Test-PcBackup $d.Name)) { continue }
+    $lf = Join-Path $d.FullName 'label.txt'
+    $label = ''
+    if (Test-Path $lf) { $label = [IO.File]::ReadAllText($lf) }
+    Add-AppRow $d.Name $label $false $false $true $false
+    $n++
+  }
+  return $n
 }
 
 function Load-Apps {
@@ -286,10 +350,12 @@ function Load-Apps {
       Write-Log ('تعذّرت قراءة القائمة: ' + $r.Text)
     }
   }
+  $pcOnly = Add-PcOnlyRows
   $Table.EndLoadData()
   Set-Busy $false
   Apply-Filter
   Write-Log "تم تحميل $count تطبيق."
+  if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly"
   Load-Icons
 }
 
@@ -318,7 +384,7 @@ function Render-Grid {
   $grid.Rows.Clear()
   foreach ($drv in $Table.DefaultView) {
     $pkg = [string]$drv.Row['Package']
-    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['State'])
+    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
   }
   $grid.ResumeLayout()
   $script:Rendering = $false
@@ -339,6 +405,8 @@ function Get-SelectedPackages {
         Package  = [string]$drv.Row['Package']
         IsSystem = ($drv.Row['Type'] -eq $TypeSystem)
         State    = [string]$drv.Row['State']
+        Label    = [string]$drv.Row['Label']
+        Backup   = [string]$drv.Row['Backup']
       })
     }
   }
@@ -394,6 +462,10 @@ $ActEnable = {
 }
 $ActUninstall = {
   param($p)
+  if (-not $p.IsSystem -and $p.State -ne $StRemoved) {
+    if (Save-Backup $p) { Write-Log "حُفظت نسخة احتياطية على الكمبيوتر: $($p.Package)" }
+    else { Write-Log "تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"; return $false }
+  }
   if ($script:HelperReady) {
     $h = Invoke-Helper "uninstall $($p.Package)"
     if ($h.Out -match '(?m)^OK\t') { Write-Log "حُذف: $($p.Package)"; return $true }
@@ -419,6 +491,9 @@ $ActRestore = {
   $r = Invoke-Adb "shell cmd package install-existing --user 0 $($p.Package)"
   $r2 = Invoke-Adb "shell pm enable --user 0 $($p.Package)"
   $ok = ($r.Text -match 'installed for user') -or ($r2.Text -match 'new state')
+  if (-not $ok -and (Test-PcBackup $p.Package)) {
+    if (Restore-FromPc $p) { Write-Log "استُعيد من النسخة الاحتياطية على الكمبيوتر: $($p.Package)"; return $true }
+  }
   if (-not ($r.Text -match 'installed for user') -and $script:HelperReady -and $p.State -eq $StRemoved) {
     $h = Invoke-Helper "reinstall $($p.Package)"
     if ($h.Out -match '(?m)^OK\t') { $ok = $true } else { Write-Log "فشلت الاستعادة بالأداة المساعدة: $($p.Package) ← $($h.Text)" }
@@ -703,6 +778,26 @@ function Save-Shot($frm, [string]$Path) {
   $bmp.Dispose()
 }
 
+# شرح يظهر عند المرور بالفأرة، محاذى لليمين
+$Tip = New-Object System.Windows.Forms.ToolTip
+$Tip.OwnerDraw = $true; $Tip.AutoPopDelay = 20000; $Tip.InitialDelay = 400; $Tip.ReshowDelay = 150
+$TipFont = New-Object System.Drawing.Font('Segoe UI', 10)
+$Tip.Add_Popup({
+  param($s, $e)
+  $t = $s.GetToolTip($e.AssociatedControl)
+  $sz = [System.Windows.Forms.TextRenderer]::MeasureText($t, $TipFont, (New-Object System.Drawing.Size(380, 2000)), ($TF::WordBreak -bor $TF::RightToLeft -bor $TF::NoPrefix))
+  $e.ToolTipSize = New-Object System.Drawing.Size(($sz.Width + 24), ($sz.Height + 16))
+})
+$Tip.Add_Draw({
+  param($s, $e)
+  $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds)
+  $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(160,165,172))
+  $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
+  $r = New-Object System.Drawing.Rectangle(12, 8, ($e.Bounds.Width - 24), ($e.Bounds.Height - 16))
+  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, $TipFont, $r, $ColText, ($TF::Right -bor $TF::RightToLeft -bor $TF::WordBreak -bor $TF::NoPrefix))
+})
+function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
+
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $ColText
@@ -712,7 +807,7 @@ function New-Btn([string]$Text, $Back) {
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "$AppName $AppVersion   -   xq55.com"
+$form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $ColBack; $form.ForeColor = $ColText
 $form.Size = New-Object System.Drawing.Size(1150, 800)
@@ -727,6 +822,7 @@ $Table = New-Object System.Data.DataTable
 [void]$Table.Columns.Add('Package', [string])
 [void]$Table.Columns.Add('Type', [string])
 [void]$Table.Columns.Add('State', [string])
+[void]$Table.Columns.Add('Backup', [string])
 $Table.PrimaryKey = @($Table.Columns['Package'])
 $Table.DefaultView.Sort = 'Label ASC, Package ASC'
 
@@ -770,7 +866,10 @@ try {
   $ci = $grid.Columns.Add('Type', 'النوع')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 110
   $ci = $grid.Columns.Add('State', 'الحالة')
-  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 160
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 150
+  $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 170
+  $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
 } catch { $script:GridError = $_.Exception.Message }
 
 $grid.Add_CurrentCellDirtyStateChanged({ if ($grid.IsCurrentCellDirty) { $grid.CommitEdit('CurrentCellChange') } })
@@ -814,6 +913,7 @@ $grid.Add_CellPainting({
 })
 $grid.Add_CellFormatting({
   param($s, $e)
+  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $ColSafe }
   if ($e.ColumnIndex -eq 5 -and $e.Value) {
     if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = [System.Drawing.Color]::FromArgb(255,243,205) }
     elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $ColDanger }
@@ -823,12 +923,13 @@ $grid.Add_CellFormatting({
 # لوحة الجهاز
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
 $devicePanel.Dock = 'Top'; $devicePanel.Height = 104; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
-$devicePanel.ColumnCount = 6; $devicePanel.RowCount = 2
+$devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 48)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 40)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
@@ -840,19 +941,21 @@ $cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
-$btnLoad    = New-Btn 'تحميل التطبيقات' $ColSafe; $btnLoad.Dock = 'Fill'
+$btnDrivers = New-Btn 'تعريفات USB' $ColWhite; $btnDrivers.Dock = 'Fill'
+$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $ColSafe; $btnLoad.Dock = 'Fill'
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $devicePanel.Controls.Add($lblDev, 0, 0)
 $devicePanel.Controls.Add($cbDevices, 1, 0)
 $devicePanel.Controls.Add($btnDevices, 2, 0)
 $devicePanel.Controls.Add($btnWifi, 3, 0)
-$devicePanel.Controls.Add($btnLoad, 4, 0)
+$devicePanel.Controls.Add($btnDrivers, 4, 0)
+$devicePanel.Controls.Add($btnLoad, 5, 0)
 $logoBox = New-Object System.Windows.Forms.PictureBox
 $logoBox.Dock = 'Fill'; $logoBox.SizeMode = 'Zoom'; $logoBox.Margin = New-Object System.Windows.Forms.Padding(4)
 if ($LogoImage) { $logoBox.Image = $LogoImage }
-$devicePanel.Controls.Add($logoBox, 5, 0)
+$devicePanel.Controls.Add($logoBox, 6, 0)
 $devicePanel.Controls.Add($lblInfo, 0, 1)
-$devicePanel.SetColumnSpan($lblInfo, 6)
+$devicePanel.SetColumnSpan($lblInfo, 7)
 
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
@@ -901,8 +1004,8 @@ $bStop    = New-Btn 'إيقاف إجباري' $ColWhite
 $bClear   = New-Btn 'مسح البيانات' $ColDanger
 $bExport  = New-Btn 'استخراج APK' $ColWhite
 $bInstall = New-Btn 'تثبيت APK' $ColWhite
-$bSave    = New-Btn 'حفظ قائمة المحدد' $ColWhite
-$bOpen    = New-Btn 'تحميل قائمة' $ColWhite
+$bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
+$bOpen    = New-Btn 'فتح قائمة محفوظة' $ColWhite
 $btns = @($bDisable, $bEnable, $bRemove, $bRestore, $bStop, $bClear, $bExport, $bInstall, $bSave, $bOpen)
 for ($i = 0; $i -lt $btns.Count; $i++) {
   $btns[$i].Dock = 'Fill'
@@ -987,6 +1090,33 @@ $cbDevices.Add_SelectedIndexChanged({
 })
 $btnDevices.Add_Click({ Safe { Refresh-Devices } })
 $btnWifi.Add_Click({ Safe { Show-WifiDialog } })
+$btnDrivers.Add_Click({ Safe { Start-Process 'https://xq55.com/drivers/' } })
+$logoBox.Cursor = [System.Windows.Forms.Cursors]::Hand
+$logoBox.Add_Click({ Safe { Start-Process 'https://xq55.com/' } })
+
+Set-Tip $cbDevices 'الأجهزة المتصلة بالكمبيوتر عبر الكيبل أو Wi-Fi. اختر الجهاز الذي تريد إدارة تطبيقاته.'
+Set-Tip $btnDevices 'يبحث من جديد عن الأجهزة المتصلة. استخدمه بعد توصيل الجهاز أو بعد الموافقة على نافذة السماح بتصحيح الأخطاء في الهاتف.'
+Set-Tip $btnWifi 'يربط الجهاز بالكمبيوتر لاسلكيا عبر شبكة Wi-Fi بدل الكيبل، باستخدام رمز الإقران من خيارات المطوّر.'
+Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com لتنزيل تعريف USB، إذا لم يتعرّف الكمبيوتر على جهازك.'
+Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير.'
+Set-Tip $logoBox 'XQ55.com'
+Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة.'
+Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات: تطبيقات المستخدم، أو تطبيقات النظام، أو المفعّلة، أو المعطّلة، أو المحذوفة القابلة للاسترجاع.'
+Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
+Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
+Set-Tip $bDisable 'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'
+Set-Tip $bEnable 'يعيد تشغيل التطبيقات المعطّلة لتعمل من جديد.'
+Set-Tip $bRemove 'يحذف التطبيقات المحددة من الجهاز. تطبيقات النظام تبقى نسختها الأصلية في الجهاز، وتطبيقات المستخدم يحفظ البرنامج نسخة منها على الكمبيوتر قبل الحذف، فيمكن استرجاعها.'
+Set-Tip $bRestore 'يعيد التطبيقات المحذوفة من النسخة الموجودة في الجهاز، أو من النسخة الاحتياطية على الكمبيوتر.'
+Set-Tip $bStop 'يغلق التطبيقات المحددة فورا إن كانت تعمل في الخلفية.'
+Set-Tip $bClear 'يمسح كل بيانات التطبيق وإعداداته فيعود كأنه مثبت من جديد. لا يمكن التراجع عن ذلك.'
+Set-Tip $bExport 'يحفظ ملف APK للتطبيقات المحددة في مجلد تختاره على الكمبيوتر.'
+Set-Tip $bInstall 'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'
+Set-Tip $bSave 'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'
+Set-Tip $bOpen 'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'
+Set-Tip @($shellInput, $tbShell) 'اكتب أمرا يُنفذ في الجهاز عبر adb shell، والنتيجة تظهر في السجل. Enter للتنفيذ، وShift مع Enter لسطر جديد.'
+Set-Tip $bShell 'ينفذ الأمر المكتوب في الجهاز ويعرض النتيجة في السجل.'
+Set-Tip @($mainGrip, $shellGrip) 'اسحب لتغيير المقاس.'
 $btnLoad.Add_Click({ Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } })
 $tbSearch.Add_TextChanged({ Safe { Apply-Filter } })
 $cbFilter.Add_SelectedIndexChanged({ Safe { Apply-Filter } })
@@ -1030,7 +1160,7 @@ function Show-Preview {
   $samples = @(
     @('com.google.android.apps.accessibility.voiceaccess', 'Voice Access', 1, 1, 1),
     @('com.android.chrome', 'Chrome', 1, 1, 1),
-    @('com.whatsapp', 'واتساب', 0, 1, 1),
+    @('com.whatsapp', 'واتساب', 0, 0, 1),
     @('com.alrajhi.mobile', 'الراجحي', 0, 1, 1),
     @('com.google.android.youtube', 'YouTube', 1, 1, 0),
     @('com.android.egg', 'Android Easter Egg', 1, 0, 1),
@@ -1053,7 +1183,9 @@ function Show-Preview {
   Write-Log "انتهى «حذف»: نجح 2، فشل 0."
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
+  $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
   Save-Shot $form $env:XQ55_PREVIEW
+  $Tip.Hide($btnLoad)
   Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png')
   $form.Close()
 }
