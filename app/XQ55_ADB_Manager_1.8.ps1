@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.7
+# الإصدار 1.8
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.7'
+$AppVersion = '1.8'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -48,13 +48,58 @@ if (Test-Path $LogoPath) {
     }
   } catch { }
 }
-$ColBack   = [System.Drawing.Color]::FromArgb(246,247,249)
-$ColWhite  = [System.Drawing.Color]::White
-$ColText   = [System.Drawing.Color]::Black
-$ColDanger = [System.Drawing.Color]::FromArgb(253,228,228)
-$ColSafe   = [System.Drawing.Color]::FromArgb(226,242,230)
-$UiFont    = New-Object System.Drawing.Font('Segoe UI', 10)
-$MonoFont  = New-Object System.Drawing.Font('Consolas', 9.5)
+# ---------- رموز التصميم: كل الألوان من هنا فقط ----------
+function Mix($a, $b, [double]$t) {
+  return [System.Drawing.Color]::FromArgb(
+    [int]($a.R + ($b.R - $a.R) * $t), [int]($a.G + ($b.G - $a.G) * $t), [int]($a.B + ($b.B - $a.B) * $t))
+}
+# لون التمييز من إعدادات ويندوز للمستخدم
+$Accent = [System.Drawing.Color]::FromArgb(0, 103, 192)
+try {
+  $av = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' -Name AccentColor -ErrorAction Stop).AccentColor
+  $ab = [BitConverter]::GetBytes([int]$av)
+  $Accent = [System.Drawing.Color]::FromArgb($ab[0], $ab[1], $ab[2])
+} catch { }
+$White = [System.Drawing.Color]::White
+$T = @{
+  Surface       = [System.Drawing.Color]::FromArgb(243, 243, 243)
+  Card          = $White
+  Stroke        = [System.Drawing.Color]::FromArgb(229, 229, 229)
+  ControlStroke = [System.Drawing.Color]::FromArgb(209, 209, 209)
+  TextPrimary   = [System.Drawing.Color]::Black
+  TextSecondary = [System.Drawing.Color]::FromArgb(59, 59, 59)
+  TextDisabled  = [System.Drawing.Color]::FromArgb(140, 140, 140)
+  Accent        = $Accent
+  AccentFill    = (Mix $White $Accent 0.16)
+  AccentSelect  = (Mix $White $Accent 0.22)
+  ControlFill   = $White
+  DisabledFill  = [System.Drawing.Color]::FromArgb(245, 245, 245)
+  DangerFill    = [System.Drawing.Color]::FromArgb(253, 231, 233)
+  SuccessFill   = [System.Drawing.Color]::FromArgb(223, 246, 221)
+  WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
+}
+# أسماء قديمة مربوطة بالرموز
+$ColBack   = $T.Surface
+$ColWhite  = $T.Card
+$ColText   = $T.TextPrimary
+$ColDanger = $T.DangerFill
+$ColSafe   = $T.SuccessFill
+# الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي
+$Px = [System.Drawing.GraphicsUnit]::Pixel
+$UiFont      = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Regular, $Px)
+$CaptionFont = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Regular, $Px)
+$StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', 14, [System.Drawing.FontStyle]::Regular, $Px)
+$MonoFont    = New-Object System.Drawing.Font('Consolas', 13, [System.Drawing.FontStyle]::Regular, $Px)
+
+# مساعد صغير مبني مسبقا لدمج شريط العنوان، يُحمَّل دون أي ترجمة عند التشغيل
+$script:Native = $false
+$nativeDll = Join-Path $PSScriptRoot 'native\XQ55.Native.dll'
+if (Test-Path $nativeDll) { try { Add-Type -Path $nativeDll; $script:Native = $true } catch { } }
+function Set-TitleBar($frm) {
+  if (-not $script:Native) { return }
+  $rgb = { param($c) ($c.R -shl 16) -bor ($c.G -shl 8) -bor $c.B }
+  [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $T.Surface), (& $rgb $T.TextPrimary), (& $rgb $T.Stroke))
+}
 
 $script:Adb = $null
 $script:Serial = $null
@@ -635,18 +680,16 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $tbCode = & $mk 168 'رمز الإقران'
   $tbConn = & $mk 212 'عنوان الاتصال IP:Port'
 
-  $btnPair = New-Object System.Windows.Forms.Button
-  $btnPair.Text = 'إقران'; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
+  $btnPair = New-Btn 'إقران' $T.ControlFill; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
   $btnPair.Location = New-Object System.Drawing.Point(385, 276); $btnPair.BackColor = $ColWhite
-  $btnConn = New-Object System.Windows.Forms.Button
-  $btnConn.Text = 'اتصال'; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
+  $btnConn = New-Btn 'اتصال' $T.ControlFill; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
   $btnConn.Location = New-Object System.Drawing.Point(200, 276); $btnConn.BackColor = $ColWhite
-  $btnClose = New-Object System.Windows.Forms.Button
-  $btnClose.Text = 'إغلاق'; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
+  $btnClose = New-Btn 'إغلاق' $T.ControlFill; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
   $btnClose.Location = New-Object System.Drawing.Point(15, 276); $btnClose.BackColor = $ColWhite
   $btnClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
-  foreach ($b in @($btnPair, $btnConn, $btnClose)) { $b.FlatStyle = 'Flat'; $b.ForeColor = $ColText; $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(190,195,202) }
+  $btnPair.Tag.Fill = $T.AccentFill
+  $f.Add_Shown({ Set-TitleBar $this })
   $f.CancelButton = $btnClose
 
   $btnPair.Add_Click({ Safe {
@@ -736,19 +779,57 @@ function Set-AutoDirection($tb) {
   })
 }
 
-# مربع إدخال بارتفاع موحد مع باقي العناصر
+# مسار بزوايا مستديرة
+function New-RoundPath([System.Drawing.RectangleF]$r, [float]$rad) {
+  $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $d = $rad * 2
+  $p.AddArc($r.X, $r.Y, $d, $d, 180, 90)
+  $p.AddArc(($r.Right - $d), $r.Y, $d, $d, 270, 90)
+  $p.AddArc(($r.Right - $d), ($r.Bottom - $d), $d, $d, 0, 90)
+  $p.AddArc($r.X, ($r.Bottom - $d), $d, $d, 90, 90)
+  $p.CloseFigure()
+  return $p
+}
+function Draw-Round($g, [int]$W, [int]$H, [float]$Rad, $Fill, $Line, [float]$LineW = 1) {
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $o = $LineW / 2
+  $r = New-Object System.Drawing.RectangleF($o, $o, ($W - $LineW), ($H - $LineW))
+  $path = New-RoundPath $r $Rad
+  if ($Fill) { $br = New-Object System.Drawing.SolidBrush($Fill); $g.FillPath($br, $path); $br.Dispose() }
+  if ($Line) { $pen = New-Object System.Drawing.Pen($Line, $LineW); $g.DrawPath($pen, $path); $pen.Dispose() }
+  $path.Dispose()
+}
+
+$script:KbNav = $false
+
+# مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
 function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
-  $p.Dock = 'Fill'; $p.BackColor = $ColWhite; $p.BorderStyle = 'FixedSingle'
+  $p.Dock = 'Fill'; $p.BackColor = $T.Card; $p.BorderStyle = 'None'
   $p.Margin = New-Object System.Windows.Forms.Padding(4)
+  $p.Add_Paint({
+    param($s, $e)
+    $tb = $s.Controls[0]
+    $line = $T.ControlStroke
+    if ($tb.Focused) { $line = $T.Accent }
+    if ($s.Parent) { $e.Graphics.Clear($s.Parent.BackColor) }
+    Draw-Round $e.Graphics $s.Width $s.Height 4 $T.ControlFill $line 1
+    if ($tb.Focused) {
+      $pen = New-Object System.Drawing.Pen($T.Accent, 2)
+      $e.Graphics.DrawLine($pen, 4, ($s.Height - 1), ($s.Width - 5), ($s.Height - 1)); $pen.Dispose()
+    }
+  })
+  $p.Add_Resize({ $this.Invalidate() })
   $t = New-Object System.Windows.Forms.TextBox
-  $t.BorderStyle = 'None'; $t.BackColor = $ColWhite; $t.ForeColor = $ColText
+  $t.BorderStyle = 'None'; $t.BackColor = $T.ControlFill; $t.ForeColor = $T.TextPrimary
   if ($Font) { $t.Font = $Font }
+  $t.Add_Enter({ $this.Parent.Invalidate() })
+  $t.Add_Leave({ $this.Parent.Invalidate() })
   if ($Ltr) { $t.RightToLeft = 'No' } else { $t.RightToLeft = 'Yes' }
   $p.Add_Click({ $this.Controls[0].Focus() })
   if ($Multi) {
     $t.Multiline = $true; $t.ScrollBars = 'None'; $t.WordWrap = $true; $t.Dock = 'Fill'
-    $p.Padding = New-Object System.Windows.Forms.Padding(6, 6, 6, 4)
+    $p.Padding = New-Object System.Windows.Forms.Padding(8, 6, 8, 6)
     $p.Controls.Add($t)
     return ,@($p, $t)
   }
@@ -756,8 +837,8 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   $p.Controls.Add($t)
   $p.Add_Resize({
     $tb = $this.Controls[0]
-    $tb.Width = $this.ClientSize.Width - 12
-    $tb.Location = New-Object System.Drawing.Point(6, [int](($this.ClientSize.Height - $tb.Height) / 2))
+    $tb.Width = $this.ClientSize.Width - 16
+    $tb.Location = New-Object System.Drawing.Point(8, [int](($this.ClientSize.Height - $tb.Height) / 2))
   })
   return ,@($p, $t)
 }
@@ -781,7 +862,7 @@ function Save-Shot($frm, [string]$Path) {
 # شرح يظهر عند المرور بالفأرة، محاذى لليمين
 $Tip = New-Object System.Windows.Forms.ToolTip
 $Tip.OwnerDraw = $true; $Tip.AutoPopDelay = 20000; $Tip.InitialDelay = 400; $Tip.ReshowDelay = 150
-$TipFont = New-Object System.Drawing.Font('Segoe UI', 10)
+$TipFont = $UiFont
 $Tip.Add_Popup({
   param($s, $e)
   $t = $s.GetToolTip($e.AssociatedControl)
@@ -791,7 +872,7 @@ $Tip.Add_Popup({
 $Tip.Add_Draw({
   param($s, $e)
   $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds)
-  $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(160,165,172))
+  $pen = New-Object System.Drawing.Pen($T.ControlStroke)
   $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
   $r = New-Object System.Drawing.Rectangle(12, 8, ($e.Bounds.Width - 24), ($e.Bounds.Height - 16))
   [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, $TipFont, $r, $ColText, ($TF::Right -bor $TF::RightToLeft -bor $TF::WordBreak -bor $TF::NoPrefix))
@@ -800,16 +881,57 @@ function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip
 
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
-  $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $ColText
-  $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(190,195,202)
+  $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $T.TextPrimary
+  $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
   $b.Margin = New-Object System.Windows.Forms.Padding(4)
+  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false }
+  $b.Add_MouseEnter({ $this.Tag.Hover = $true; $this.Invalidate() })
+  $b.Add_MouseLeave({ $this.Tag.Hover = $false; $this.Tag.Down = $false; $this.Invalidate() })
+  $b.Add_MouseDown({ $script:KbNav = $false; $this.Tag.Down = $true; $this.Invalidate() })
+  $b.Add_MouseUp({ $this.Tag.Down = $false; $this.Invalidate() })
+  $b.Add_GotFocus({ $script:KbNav = ([System.Windows.Forms.Control]::MouseButtons -eq [System.Windows.Forms.MouseButtons]::None); $this.Invalidate() })
+  $b.Add_LostFocus({ $this.Invalidate() })
+  $b.Add_EnabledChanged({ $this.Invalidate() })
+  $b.Add_Paint({
+    param($s, $e)
+    $g = $e.Graphics
+    $bg = $T.Card
+    if ($s.Parent) { $bg = $s.Parent.BackColor }
+    $g.Clear($bg)
+    $fill = $s.Tag.Fill; $txt = $T.TextPrimary; $line = $T.ControlStroke; $lw = 1
+    if (-not $s.Enabled) { $fill = $T.DisabledFill; $txt = $T.TextDisabled }
+    elseif ($s.Tag.Down) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.08 }
+    elseif ($s.Tag.Hover) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.04 }
+    if ($s.Focused -and $script:KbNav) { $line = $T.Accent; $lw = 2 }
+    Draw-Round $g $s.Width $s.Height 4 $fill $line $lw
+    $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
+    if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $s.ClientRectangle, $txt, $f)
+  })
   return $b
+}
+
+# بطاقة بزوايا 8 وحد رفيع، داخل غلاف يحدد المسافات من حولها
+function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
+  $wrap = New-Object System.Windows.Forms.Panel
+  $wrap.Dock = $Dock
+  if ($Height -gt 0) { $wrap.Height = $Height }
+  $wrap.BackColor = $T.Surface
+  $wrap.Padding = New-Object System.Windows.Forms.Padding(12, $Top, 12, $Bottom)
+  $card = New-Object System.Windows.Forms.Panel
+  $card.Dock = 'Fill'; $card.BackColor = $T.Surface
+  $card.Padding = New-Object System.Windows.Forms.Padding(8)
+  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height 8 $T.Card $T.Stroke 1 })
+  $card.Add_Resize({ $this.Invalidate() })
+  $wrap.Controls.Add($card)
+  return ,@($wrap, $card)
 }
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
-$form.Font = $UiFont; $form.BackColor = $ColBack; $form.ForeColor = $ColText
+$form.Font = $UiFont; $form.BackColor = $T.Surface; $form.ForeColor = $T.TextPrimary
+$form.KeyPreview = $true
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $form.Size = New-Object System.Drawing.Size([math]::Min(1320, $wa.Width - 20), [math]::Min(860, $wa.Height - 20))
 $form.MinimumSize = New-Object System.Drawing.Size(950, 650)
@@ -834,23 +956,30 @@ $grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false
 $grid.AllowUserToResizeRows = $false
 $grid.RowHeadersVisible = $false
 $grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $true
-$grid.BackgroundColor = $ColWhite
-$grid.DefaultCellStyle.ForeColor = $ColText
-$grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(214,228,247)
-$grid.DefaultCellStyle.SelectionForeColor = $ColText
-$grid.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
-$grid.EnableHeadersVisualStyles = $true
+$grid.BackgroundColor = $T.Card
+$grid.DefaultCellStyle.BackColor = $T.Card
+$grid.DefaultCellStyle.ForeColor = $T.TextPrimary
+$grid.DefaultCellStyle.SelectionBackColor = $T.AccentSelect
+$grid.DefaultCellStyle.SelectionForeColor = $T.TextPrimary
+$grid.EnableHeadersVisualStyles = $false
+$grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+$grid.ColumnHeadersDefaultCellStyle.BackColor = $T.Card
+$grid.ColumnHeadersDefaultCellStyle.ForeColor = $T.TextPrimary
+$grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = $T.Card
+$grid.ColumnHeadersBorderStyle = 'Single'
+$grid.CellBorderStyle = 'SingleHorizontal'
+$grid.GridColor = $T.Stroke
 $grid.RowTemplate.Height = 44
 $grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
-$grid.ColumnHeadersHeight = 38
-$grid.BorderStyle = 'FixedSingle'
+$grid.ColumnHeadersHeight = 40
+$grid.BorderStyle = 'None'
 
 # الجدول يُملأ مباشرة دون ربط بيانات، وهذا أضمن في PowerShell
 $script:GridError = $null
 $script:Rendering = $false
 try {
   $colSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
-  $colSel.Name = 'Sel'; $colSel.HeaderText = 'تحديد'; $colSel.Width = 60; $colSel.ReadOnly = $true
+  $colSel.Name = 'Sel'; $colSel.HeaderText = 'تحديد'; $colSel.Width = 64; $colSel.ReadOnly = $true
   [void]$grid.Columns.Add($colSel)
   $colIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
   $colIcon.Name = 'Icon'; $colIcon.HeaderText = ''; $colIcon.Width = 52; $colIcon.ReadOnly = $true
@@ -859,17 +988,17 @@ try {
   $colIcon.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding(4)
   [void]$grid.Columns.Add($colIcon)
   $ci = $grid.Columns.Add('Label', 'اسم التطبيق')
-  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 260
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 248
   $ci = $grid.Columns.Add('Package', 'اسم الحزمة')
   $grid.Columns[$ci].ReadOnly = $true
   $grid.Columns[$ci].AutoSizeMode = [System.Windows.Forms.DataGridViewAutoSizeColumnMode]::Fill
   $grid.Columns[$ci].DefaultCellStyle.Font = $MonoFont
   $ci = $grid.Columns.Add('Type', 'النوع')
-  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 110
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 112
   $ci = $grid.Columns.Add('State', 'الحالة')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 150
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
-  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 170
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = 168
   $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
 } catch { $script:GridError = $_.Exception.Message }
 
@@ -889,6 +1018,7 @@ $grid.Add_CellMouseClick({
   $cell = $grid.Rows[$e.RowIndex].Cells[0]
   $cell.Value = -not ($cell.Value -eq $true)
 })
+$grid.Add_MouseDown({ $script:KbNav = $false })
 $grid.Add_KeyDown({
   param($s, $e)
   if ($e.KeyCode -eq 'Space') {
@@ -914,37 +1044,39 @@ $grid.Add_CellPainting({
 })
 $grid.Add_CellFormatting({
   param($s, $e)
-  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $ColSafe }
+  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $T.SuccessFill }
   if ($e.ColumnIndex -eq 5 -and $e.Value) {
-    if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = [System.Drawing.Color]::FromArgb(255,243,205) }
-    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $ColDanger }
+    if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = $T.WarningFill }
+    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $T.DangerFill }
   }
 })
 
 # لوحة الجهاز
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
-$devicePanel.Dock = 'Top'; $devicePanel.Height = 104; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
+$devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(0)
+$devicePanel.BackColor = $T.Card
 $devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 165)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 48)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 40)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $ColWhite
+$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $T.ControlFill; $cbDevices.FlatStyle = 'Flat'
 $cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
 $btnDrivers = New-Btn 'تعريفات USB' $ColWhite; $btnDrivers.Dock = 'Fill'
-$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $ColSafe; $btnLoad.Dock = 'Fill'
+$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $T.AccentFill; $btnLoad.Dock = 'Fill'
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
+$lblInfo.Font = $CaptionFont
 $devicePanel.Controls.Add($lblDev, 0, 0)
 $devicePanel.Controls.Add($cbDevices, 1, 0)
 $devicePanel.Controls.Add($btnDevices, 2, 0)
@@ -960,21 +1092,22 @@ $devicePanel.SetColumnSpan($lblInfo, 7)
 
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$filterPanel.Dock = 'Top'; $filterPanel.Height = 48; $filterPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$filterPanel.Dock = 'Top'; $filterPanel.Height = 40; $filterPanel.Padding = New-Object System.Windows.Forms.Padding(0)
+$filterPanel.BackColor = $T.Card
 [void]$filterPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $filterPanel.ColumnCount = 6; $filterPanel.RowCount = 1
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
+[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 220)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 230)))
+[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 140)))
+[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 140)))
+[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 232)))
 $lblSearch = New-RtlLabel 'بحث:'
 $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $ColWhite
+$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $T.ControlFill; $cbFilter.FlatStyle = 'Flat'
 $cbFilter.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
@@ -982,6 +1115,7 @@ $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $ColWhite; $btnAll.Dock = 'Fill'
 $btnNone = New-Btn 'إلغاء التحديد' $ColWhite; $btnNone.Dock = 'Fill'
 $lblCount = New-RtlLabel 'المعروض: 0   •   المحدد: 0' 'Center'
+$lblCount.Font = $CaptionFont
 $filterPanel.Controls.Add($lblSearch, 0, 0)
 $filterPanel.Controls.Add($searchPanel, 1, 0)
 $filterPanel.Controls.Add($cbFilter, 2, 0)
@@ -991,7 +1125,8 @@ $filterPanel.Controls.Add($lblCount, 5, 0)
 
 # أزرار الإجراءات: صفان متساويان
 $actionsTable = New-Object System.Windows.Forms.TableLayoutPanel
-$actionsTable.Dock = 'Bottom'; $actionsTable.Height = 88; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$actionsTable.Dock = 'Fill'; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(0)
+$actionsTable.BackColor = $T.Card
 $actionsTable.ColumnCount = 5; $actionsTable.RowCount = 2
 for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 20))) }
 [void]$actionsTable.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
@@ -999,10 +1134,10 @@ for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object 
 
 $bDisable = New-Btn 'تعطيل' $ColWhite
 $bEnable  = New-Btn 'تفعيل' $ColWhite
-$bRemove  = New-Btn 'حذف' $ColDanger
-$bRestore = New-Btn 'استعادة المحذوف' $ColSafe
+$bRemove  = New-Btn 'حذف' $T.DangerFill
+$bRestore = New-Btn 'استعادة المحذوف' $T.SuccessFill
 $bStop    = New-Btn 'إيقاف إجباري' $ColWhite
-$bClear   = New-Btn 'مسح البيانات' $ColDanger
+$bClear   = New-Btn 'مسح البيانات' $T.DangerFill
 $bExport  = New-Btn 'استخراج APK' $ColWhite
 $bInstall = New-Btn 'تثبيت APK' $ColWhite
 $bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
@@ -1015,12 +1150,13 @@ for ($i = 0; $i -lt $btns.Count; $i++) {
 
 # سطر أوامر ADB
 $shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$shellPanel.Dock = 'Top'; $shellPanel.Height = 48; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$shellPanel.Dock = 'Top'; $shellPanel.Height = 40; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(0)
+$shellPanel.BackColor = $T.Card
 [void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
-[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 128)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
-[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 150)))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 152)))
 $lblShell = New-RtlLabel 'أمر adb shell:'
 $shellBox = New-InputBox $true $MonoFont $true
 $shellInput = $shellBox[0]; $tbShell = $shellBox[1]
@@ -1032,25 +1168,27 @@ $shellPanel.Controls.Add($bShell, 2, 0)
 
 # السجل
 $logPanel = New-Object System.Windows.Forms.Panel
-$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 12)
+$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding(4, 4, 4, 0)
+$logPanel.BackColor = $T.Card
 $logBox = New-Object System.Windows.Forms.TextBox
-$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'Yes'
+$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'Yes'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
 $logPanel.Controls.Add($logBox)
 $logBox.Multiline = $true; $logBox.ReadOnly = $true; $logBox.ScrollBars = 'Vertical'
-$logBox.BackColor = $ColWhite; $logBox.ForeColor = $ColText
+$logBox.BackColor = $T.Card; $logBox.ForeColor = $T.TextSecondary
 
 # ترتيب الإضافة يحدد ترتيب الالتصاق
-$gridPanel = New-Object System.Windows.Forms.Panel
-$gridPanel.Dock = 'Fill'; $gridPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 4)
-$gridPanel.Controls.Add($grid)
+$gridCard = New-Card 'Fill' 0 4 4
+$gridPanel = $gridCard[0]
+$gridCard[1].Padding = New-Object System.Windows.Forms.Padding(4)
+$gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
   $sp.Dock = $Dock; $sp.Height = 8
-  $sp.BackColor = $ColBack
+  $sp.BackColor = $T.Surface
   $sp.Add_Paint({
     param($s, $e)
     $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)
-    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(160,165,172), 1)
+    $pen = New-Object System.Drawing.Pen($T.ControlStroke, 1)
     $e.Graphics.DrawLine($pen, ($cx - 20), ($cy - 1), ($cx + 20), ($cy - 1))
     $e.Graphics.DrawLine($pen, ($cx - 20), ($cy + 1), ($cx + 20), ($cy + 1))
     $pen.Dispose()
@@ -1059,21 +1197,30 @@ function New-Grip([string]$Dock) {
 }
 
 # الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
-$bottomBox = New-Object System.Windows.Forms.Panel
-$bottomBox.Dock = 'Bottom'; $bottomBox.Height = 220
+$bottomCard = New-Card 'Bottom' 220 4 12
+$bottomBox = $bottomCard[0]
 $shellGrip = New-Grip 'Top'
-$shellGrip.MinSize = 48; $shellGrip.MinExtra = 60
-$bottomBox.Controls.Add($logPanel)
-$bottomBox.Controls.Add($shellGrip)
-$bottomBox.Controls.Add($shellPanel)
+$shellGrip.BackColor = $T.Card
+$shellGrip.MinSize = 40; $shellGrip.MinExtra = 48
+$bottomCard[1].Controls.Add($logPanel)
+$bottomCard[1].Controls.Add($shellGrip)
+$bottomCard[1].Controls.Add($shellPanel)
 
 $mainGrip = New-Grip 'Bottom'
-$mainGrip.MinSize = 130; $mainGrip.MinExtra = 160
+$mainGrip.MinSize = 140; $mainGrip.MinExtra = 160
+
+# البطاقة العلوية: الجهاز والبحث
+$topCard = New-Card 'Top' 164 12 4
+$topCard[1].Controls.Add($filterPanel)
+$topCard[1].Controls.Add($devicePanel)
+$filterPanel.Dock = 'Fill'
+# بطاقة الأزرار
+$actionsCard = New-Card 'Bottom' 104 4 4
+$actionsCard[1].Controls.Add($actionsTable)
 
 $form.Controls.Add($gridPanel)
-$form.Controls.Add($filterPanel)
-$form.Controls.Add($devicePanel)
-$form.Controls.Add($actionsTable)
+$form.Controls.Add($topCard[0])
+$form.Controls.Add($actionsCard[0])
 $form.Controls.Add($mainGrip)
 $form.Controls.Add($bottomBox)
 
@@ -1099,9 +1246,9 @@ Set-Tip $cbDevices 'الأجهزة المتصلة بالكمبيوتر عبر ا
 Set-Tip $btnDevices 'يبحث من جديد عن الأجهزة المتصلة. استخدمه بعد توصيل الجهاز أو بعد الموافقة على نافذة السماح بتصحيح الأخطاء في الهاتف.'
 Set-Tip $btnWifi 'يربط الجهاز بالكمبيوتر لاسلكيا عبر شبكة Wi-Fi بدل الكيبل، باستخدام رمز الإقران من خيارات المطوّر.'
 Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com لتنزيل تعريف USB، إذا لم يتعرّف الكمبيوتر على جهازك.'
-Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير.'
+Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'
 Set-Tip $logoBox 'XQ55.com'
-Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة.'
+Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'
 Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات: تطبيقات المستخدم، أو تطبيقات النظام، أو المفعّلة، أو المعطّلة، أو المحذوفة القابلة للاسترجاع.'
 Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
 Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
@@ -1191,7 +1338,15 @@ function Show-Preview {
   $form.Close()
 }
 
+$form.Add_KeyDown({
+  param($s, $e)
+  if ($e.KeyCode -eq 'F5') { $e.Handled = $true; Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } }
+  elseif ($e.Control -and $e.KeyCode -eq 'F') { $e.Handled = $true; $e.SuppressKeyPress = $true; [void]$tbSearch.Focus() }
+  elseif ($e.KeyCode -eq 'Escape' -and $tbSearch.Focused) { $tbSearch.Text = '' }
+})
+
 $form.Add_Shown({
+  Set-TitleBar $form
   if ($env:XQ55_PREVIEW) { Show-Preview; return }
   Write-Log "$AppName $AppVersion"
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }

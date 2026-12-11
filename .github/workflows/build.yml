@@ -136,6 +136,9 @@ jobs:
           $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           & $csc /nologo /target:winexe /codepage:65001 /win32icon:app\assets\xq55.ico /reference:System.Windows.Forms.dll /reference:System.Core.dll "/out:$root\XQ55 ADB Manager.exe" launcher.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
+          New-Item -ItemType Directory -Force "$files\native" | Out-Null
+          & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
+          if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           # program files
           Copy-Item "app\$name.ps1", "app\$name.bat" $files
           Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png "$files\assets\"

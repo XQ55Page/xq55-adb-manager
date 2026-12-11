@@ -1,0 +1,32 @@
+using System;
+using System.Runtime.InteropServices;
+
+// Integrates the window title bar with the app surface (Windows 11). Harmless on older Windows.
+public static class XQ55Native
+{
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    private static int ColorRef(int rgb)
+    {
+        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        return r | (g << 8) | (b << 16);
+    }
+
+    public static bool StyleTitleBar(IntPtr hwnd, int captionRgb, int textRgb, int borderRgb)
+    {
+        try
+        {
+            int corner = 2;                       // DWMWCP_ROUND
+            DwmSetWindowAttribute(hwnd, 33, ref corner, 4);
+            int border = ColorRef(borderRgb);     // DWMWA_BORDER_COLOR
+            DwmSetWindowAttribute(hwnd, 34, ref border, 4);
+            int caption = ColorRef(captionRgb);   // DWMWA_CAPTION_COLOR
+            int ok = DwmSetWindowAttribute(hwnd, 35, ref caption, 4);
+            int text = ColorRef(textRgb);         // DWMWA_TEXT_COLOR
+            DwmSetWindowAttribute(hwnd, 36, ref text, 4);
+            return ok == 0;
+        }
+        catch { return false; }
+    }
+}
