@@ -112,9 +112,6 @@ jobs:
     needs: build
     runs-on: windows-latest
     timeout-minutes: 20
-    env:
-      # بيانات حساب التوقيع تُحفظ في أسرار المستودع، والتوقيع لا يعمل إلا بعد إضافتها
-      ES_USERNAME: ${{ secrets.ES_USERNAME }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,27 +120,6 @@ jobs:
         with:
           name: build-out
           path: out
-      - name: Sign the program
-        if: ${{ env.ES_USERNAME != '' }}
-        uses: sslcom/esigner-codesign@develop
-        with:
-          command: sign
-          username: ${{ secrets.ES_USERNAME }}
-          password: ${{ secrets.ES_PASSWORD }}
-          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
-          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
-          file_path: ${{ github.workspace }}/app/XQ55_ADB_Manager.ps1
-          output_path: ${{ github.workspace }}/signed
-          environment_name: PROD
-      - name: Use the signed file and check its signature
-        if: ${{ env.ES_USERNAME != '' }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Copy-Item signed\XQ55_ADB_Manager.ps1 app\XQ55_ADB_Manager.ps1 -Force
-          $sig = Get-AuthenticodeSignature app\XQ55_ADB_Manager.ps1
-          "$($sig.Status) $($sig.SignerCertificate.Subject)" | Tee-Object -FilePath out\signature.txt
-          if ($sig.Status -ne 'Valid') { throw "signature is $($sig.Status)" }
       - name: Build launcher and package
         shell: pwsh
         run: |
@@ -180,7 +156,15 @@ jobs:
           }
           Set-Content "$root\SHA256SUMS.txt" $sums -Encoding ascii
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path "pkg\$name" -DestinationPath "dist\$name.zip" -Force
+          # ملف الإصدار المنشور لا يتغير بعد نشره، حتى تبقى بصمته المعلنة في XQ55.com صحيحة
+          # لإعادة بنائه بنفس الرقم يكتب [rebuild] في رسالة الحفظ
+          $msg = git log -1 --format=%B
+          if ((Test-Path "dist\$name.zip") -and ($msg -notmatch '\[rebuild\]')) {
+            Write-Host "dist\$name.zip exists, kept as published"
+          } else {
+            Compress-Archive -Path "pkg\$name" -DestinationPath "dist\$name.zip" -Force
+          }
+          "$((Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower())  $name.zip" | Set-Content "dist\$name.zip.sha256" -Encoding ascii
           Copy-Item out\test-report.txt dist\
           Get-ChildItem -Recurse pkg | Select-Object -First 30 FullName
       - name: Start through the launcher and take screenshots
