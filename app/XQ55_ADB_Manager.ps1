@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.13
+# الإصدار 1.14
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.13'
+$AppVersion = '1.14'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -83,6 +83,9 @@ $Theme = @{
   DangerFill    = [System.Drawing.Color]::FromArgb(253, 231, 233)
   SuccessFill   = [System.Drawing.Color]::FromArgb(223, 246, 221)
   WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
+  SafeFill      = [System.Drawing.Color]::FromArgb(209, 240, 209)
+  DangerStrong  = [System.Drawing.Color]::FromArgb(250, 209, 212)
+  NeutralFill   = [System.Drawing.Color]::FromArgb(236, 236, 236)
 }
 # أسماء قديمة مربوطة بالرموز
 $ColBack   = $Theme.Surface
@@ -376,6 +379,32 @@ function Restore-FromPc($p) {
   return $false
 }
 
+# ---------- أمان الحذف ----------
+# التصنيف من القائمة المجتمعية Universal Android Debloater Next Generation، ومعها قائمة الحزم الأساسية في البرنامج
+$SafeYes  = 'آمن'
+$SafeWarn = 'بحذر'
+$SafeNo   = 'خطر'
+$SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$safetyFile = Join-Path $PSScriptRoot 'assets\safety.tsv'
+if (Test-Path $safetyFile) {
+  foreach ($ln in [IO.File]::ReadAllLines($safetyFile)) {
+    if ($ln.StartsWith('#')) { continue }
+    $i = $ln.IndexOf("`t")
+    if ($i -gt 0) {
+      $c = $ln.Substring($i + 1)
+      $v = $SafeWarn
+      if ($c -eq 'S') { $v = $SafeYes } elseif ($c -eq 'D') { $v = $SafeNo }
+      $SafetyMap[$ln.Substring(0, $i)] = $v
+    }
+  }
+}
+function Get-Safety([string]$Pkg) {
+  if ($Protected -contains $Pkg) { return $SafeNo }
+  $v = $null
+  if ($SafetyMap.TryGetValue($Pkg, [ref]$v)) { return $v }
+  return ''
+}
+
 # ---------- التطبيقات ----------
 function Add-AppRow([string]$Pkg, [string]$Label, [bool]$IsSys, [bool]$Installed, [bool]$Enabled, [bool]$OnDevice = $true) {
   if ($IsSys) { $type = $TypeSystem } else { $type = $TypeUser }
@@ -386,7 +415,7 @@ function Add-AppRow([string]$Pkg, [string]$Label, [bool]$IsSys, [bool]$Installed
   if (-not $Installed -and $OnDevice -and $pc) { $bk = $BkBoth }
   elseif (-not $Installed -and $OnDevice) { $bk = $BkDevice }
   elseif ($pc) { $bk = $BkPc }
-  [void]$Table.Rows.Add($false, $Label, $Pkg, $type, $st, $bk)
+  [void]$Table.Rows.Add($false, $Label, $Pkg, $type, (Get-Safety $Pkg), $st, $bk)
 }
 
 # تطبيقات حُذفت من الجهاز كليا ولها نسخة على الكمبيوتر
@@ -470,6 +499,9 @@ function Apply-Filter {
     3 { $parts += "State = '$StEnabled'" }
     4 { $parts += "State = '$StDisabled'" }
     5 { $parts += "State = '$StRemoved'" }
+    6 { $parts += "Safety = '$SafeYes' AND State <> '$StRemoved'" }
+    7 { $parts += "Safety = '$SafeWarn'" }
+    8 { $parts += "Safety = '$SafeNo'" }
   }
   $Table.DefaultView.RowFilter = ($parts -join ' AND ')
   Render-Grid
@@ -481,7 +513,7 @@ function Render-Grid {
   $grid.Rows.Clear()
   foreach ($drv in $Table.DefaultView) {
     $pkg = [string]$drv.Row['Package']
-    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
+    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
   }
   $grid.ResumeLayout()
   $script:Rendering = $false
@@ -504,6 +536,7 @@ function Get-SelectedPackages {
         State    = [string]$drv.Row['State']
         Label    = [string]$drv.Row['Label']
         Backup   = [string]$drv.Row['Backup']
+        Safety   = [string]$drv.Row['Safety']
       })
     }
   }
@@ -1143,6 +1176,7 @@ $Table = New-Object System.Data.DataTable
 [void]$Table.Columns.Add('Label', [string])
 [void]$Table.Columns.Add('Package', [string])
 [void]$Table.Columns.Add('Type', [string])
+[void]$Table.Columns.Add('Safety', [string])
 [void]$Table.Columns.Add('State', [string])
 [void]$Table.Columns.Add('Backup', [string])
 $Table.PrimaryKey = @($Table.Columns['Package'])
@@ -1194,6 +1228,9 @@ try {
   $grid.Columns[$ci].DefaultCellStyle.Font = $MonoFont
   $ci = $grid.Columns.Add('Type', 'النوع')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
+  $ci = $grid.Columns.Add('Safety', 'أمان الحذف')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
+  $grid.Columns[$ci].ToolTipText = 'أخضر آمن: حذفه لا يؤثر على النظام. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater.'
   $ci = $grid.Columns.Add('State', 'الحالة')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150)
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
@@ -1243,10 +1280,18 @@ $grid.Add_CellPainting({
 })
 $grid.Add_CellFormatting({
   param($s, $e)
-  if ($e.ColumnIndex -eq 6 -and $e.Value) { $e.CellStyle.BackColor = $Theme.SuccessFill }
-  if ($e.ColumnIndex -eq 5 -and $e.Value) {
+  if ($e.RowIndex -lt 0) { return }
+  $col = $grid.Columns[$e.ColumnIndex].Name
+  if ($col -eq 'Backup' -and $e.Value) { $e.CellStyle.BackColor = $Theme.AccentFill }
+  elseif ($col -eq 'State' -and $e.Value) {
     if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = $Theme.WarningFill }
-    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $Theme.DangerFill }
+    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $Theme.NeutralFill }
+  }
+  elseif ($col -eq 'Safety' -or $col -eq 'Label') {
+    $sv = [string]$grid.Rows[$e.RowIndex].Cells['Safety'].Value
+    if ($sv -eq $SafeYes) { $e.CellStyle.BackColor = $Theme.SafeFill }
+    elseif ($sv -eq $SafeNo) { $e.CellStyle.BackColor = $Theme.DangerStrong }
+    elseif ($sv -eq $SafeWarn -and $col -eq 'Safety') { $e.CellStyle.BackColor = $Theme.WarningFill }
   }
 })
 
@@ -1283,7 +1328,7 @@ Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
 $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.ControlFill
 Set-ComboRtl $cbFilter
-[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', 'قائمة الحذف الآمن', 'بحذر', 'خطر حذفها'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $ColWhite
 $btnNone = New-Btn 'إلغاء التحديد' $ColWhite
@@ -1500,7 +1545,7 @@ Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com
 Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'
 Set-Tip $logoBox 'XQ55.com'
 Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'
-Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات: تطبيقات المستخدم، أو تطبيقات النظام، أو المفعّلة، أو المعطّلة، أو المحذوفة القابلة للاسترجاع.'
+Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «قائمة الحذف الآمن» تعرض التطبيقات الموجودة في جهازك التي حذفها لا يؤثر على النظام، فحدد ما تريد منها ثم اضغط حذف.'
 Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
 Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
 Set-Tip $bDisable 'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'
@@ -1527,6 +1572,11 @@ $bEnable.Add_Click({ Safe { Invoke-OnSelected -Title 'تفعيل' -Action $ActEn
 $bRemove.Add_Click({
   $w = 'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'
   if ($script:Sdk -ge 37) { $w += ' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.' }
+  $danger = @(Get-SelectedPackages | Where-Object { $_.Safety -eq $SafeNo -and $Protected -notcontains $_.Package })
+  if ($danger.Count -gt 0) {
+    $list = (@($danger | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n"
+    if (-not (Ask-YesNo "تحذير: هذه التطبيقات مصنفة «خطر»، وحذفها قد يُخل بالنظام أو يمنع تشغيل الجهاز:`r`n`r`n$list`r`n`r`nهل أنت متأكد أنك تريد حذفها؟")) { return }
+  }
   Safe { Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected -Warning $w }
 })
 $bRestore.Add_Click({ Safe { Invoke-OnSelected -Title 'استعادة' -Action $ActRestore } })
@@ -1560,6 +1610,7 @@ function Show-Preview {
   $samples = @(
     @('com.google.android.apps.accessibility.voiceaccess', 'Voice Access', 1, 1, 1),
     @('com.android.chrome', 'Chrome', 1, 1, 1),
+    @('com.android.systemui', 'واجهة النظام', 1, 1, 1),
     @('com.whatsapp', 'واتساب', 0, 0, 1),
     @('com.alrajhi.mobile', 'الراجحي', 0, 1, 1),
     @('com.google.android.youtube', 'YouTube', 1, 1, 0),
