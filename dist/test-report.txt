@@ -1,26 +1,26 @@
-version 1.3  built Thu Dec 10 23:57:53 UTC 2026
-== API 36
-sdk: 36 release: 16 type: userdebug
+version 1.3  built Fri Dec 11 00:00:47 UTC 2026
+== API 37
+sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 59.8 MB/s (6358 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 86.6 MB/s (6358 bytes in 0.000s)
 == version
 XQ55HELPER 1
 == list
-lines: 249
-packages: 248
+lines: 265
+packages: 264
 P	com.google.android.networkstack.tethering	Tethering	1	1	1
 P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
 P	com.google.android.youtube	YouTube	1	1	1
 P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
 P	com.google.android.ext.services	Android Services Library	1	1	1
-END	248
+END	264
 == icons
-ICONS	248
-png files: 248
+ICONS	264
+png files: 264
 == test package: com.android.egg
 -- pm uninstall -k --user 0
-Success
-installed after pm: 0
+Failure [only root can delete system app for a particular user]
+installed after pm: 1
 Package com.android.egg installed for user: 0
 -- helper uninstall
 OK	com.android.egg	DELETE_SUCCEEDED
