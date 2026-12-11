@@ -21,7 +21,7 @@ static class Program
         string dir = Path.Combine(root, "files");
         string script = null;
         if (Directory.Exists(dir))
-            script = Directory.GetFiles(dir, "XQ55_ADB_Manager_*.ps1").OrderBy(f => f).LastOrDefault();
+            script = Directory.GetFiles(dir, "XQ55_ADB_Manager*.ps1").OrderBy(f => f).LastOrDefault();
         if (script == null)
         {
             MessageBox.Show("لم يُعثر على ملفات البرنامج في المجلد files بجانب هذا الملف.", "XQ55 ADB Manager",

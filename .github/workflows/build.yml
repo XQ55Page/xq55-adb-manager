@@ -140,12 +140,20 @@ jobs:
           & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           # program files
-          Copy-Item "app\$name.ps1", "app\$name.bat" $files
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_ADB_Manager.bat $files
           Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png "$files\assets\"
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item app\README_AR.txt $root
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
-          Expand-Archive pt.zip -DestinationPath $files
+          Expand-Archive pt.zip -DestinationPath ptx
+          # البرنامج يحتاج adb فقط: نأخذه مع مكتبتيه وملفات الترخيص، ونترك أدوات fastboot وsqlite3 وmke2fs وغيرها
+          New-Item -ItemType Directory -Force "$files\platform-tools" | Out-Null
+          Copy-Item ptx\platform-tools\adb.exe, ptx\platform-tools\AdbWinApi.dll, ptx\platform-tools\AdbWinUsbApi.dll, ptx\platform-tools\NOTICE.txt, ptx\platform-tools\source.properties "$files\platform-tools\"
+          # بصمات SHA-256 للتحقق من سلامة الملفات
+          $sums = Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.FullName.Substring($root.Length + 1).Replace('\','/'))"
+          }
+          Set-Content "$root\SHA256SUMS.txt" $sums -Encoding ascii
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "pkg\$name" -DestinationPath "dist\$name.zip" -Force
           Copy-Item out\test-report.txt dist\
