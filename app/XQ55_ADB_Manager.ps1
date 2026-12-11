@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.17
+# الإصدار 1.18
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.17'
+$AppVersion = '1.18'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -543,6 +543,7 @@ function Get-SelectedPackages {
   return $list
 }
 
+$script:DangerUnlocked = $false
 function Invoke-OnSelected {
   param([string]$Title, [scriptblock]$Action, [switch]$BlockProtected, [string]$Warning = '')
   if (-not (Test-DeviceReady)) { return }
@@ -554,6 +555,14 @@ function Invoke-OnSelected {
       Show-Info ("هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:`r`n" + (($bad | ForEach-Object { $_.Package }) -join "`r`n")) 'Warning'
       $pkgs = @($pkgs | Where-Object { $Protected -notcontains $_.Package })
       if ($pkgs.Count -eq 0) { return }
+    }
+    if (-not $script:DangerUnlocked) {
+      $locked = @($pkgs | Where-Object { $_.Safety -eq $SafeNo })
+      if ($locked.Count -gt 0) {
+        Show-Info ("هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:`r`n`r`n" + ((@($locked | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n") + "`r`n`r`nلحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.") 'Warning'
+        $pkgs = @($pkgs | Where-Object { $_.Safety -ne $SafeNo })
+        if ($pkgs.Count -eq 0) { return }
+      }
     }
   }
   $msg = "سيُنفّذ «$Title» على $($pkgs.Count) تطبيق:`r`n`r`n" + ((@($pkgs | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n")
@@ -1422,6 +1431,8 @@ $bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
 $bOpen    = New-Btn 'فتح قائمة محفوظة' $ColWhite
 $btns = @($bDisable, $bEnable, $bRemove, $bRestore, $bStop, $bClear, $bExport, $bInstall, $bSave, $bOpen)
 foreach ($c in $btns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
+$bUnlock = New-Btn 'فتح قفل التطبيقات الخطرة' $ColWhite
+$bUnlock.Dock = 'None'; $actionsTable.Controls.Add($bUnlock)
 
 # ---------- تخطيط متجاوب ----------
 # كل عنصر في خلية ارتفاعها 40 وحوله 4 من كل جهة، فيبقى ارتفاعه 32، ولا يختفي شيء عند التصغير
@@ -1509,6 +1520,8 @@ function Do-Layout {
     $topH = Layout-Top $W
     $topCard[0].Height = $topH + (S 16) + (S 16)
     $actH = Place-Grid $btns 0 $W (S 148) 5
+    Place $bUnlock 0 $actH $W
+    $actH += $RowH
     $actionsCard[0].Height = $actH + (S 16) + (S 8)
     # الجدول لا يقل عن 220، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
     $free = $form.ClientSize.Height - $topCard[0].Height - $actionsCard[0].Height - $bottomBox.Height - $mainGrip.Height
@@ -1610,7 +1623,24 @@ foreach ($pair in @(
   @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'),
   @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
   @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
-  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'))) { Set-BtnIcon $pair[0] $pair[1] }
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'))) { Set-BtnIcon $pair[0] $pair[1] }
+
+function Set-DangerLock([bool]$Unlocked) {
+  $script:DangerUnlocked = $Unlocked
+  if ($Unlocked) {
+    $bUnlock.Text = 'قفل التطبيقات الخطرة من جديد'; $bUnlock.Tag.Fill = $Theme.DangerStrong; Set-BtnIcon $bUnlock 'unlocked'
+    Write-Log 'فُتح قفل التطبيقات الخطرة.'
+  } else {
+    $bUnlock.Text = 'فتح قفل التطبيقات الخطرة'; $bUnlock.Tag.Fill = $ColWhite; Set-BtnIcon $bUnlock 'locked'
+    Write-Log 'التطبيقات الخطرة مقفلة.'
+  }
+}
+$bUnlock.Add_Click({ Safe {
+  if ($script:DangerUnlocked) { Set-DangerLock $false; return }
+  $m = "التطبيقات المصنفة «خطر» قد يؤدي حذفها أو تعطيلها إلى خلل في النظام، أو توقف ميزات أساسية، أو عدم تشغيل الجهاز.`r`n`r`nبعد فتح القفل يمكن حذفها وتعطيلها، مع تأكيد إضافي قبل كل حذف. الحزم الأساسية للنظام مثل واجهة النظام والإعدادات تبقى محمية دائما.`r`n`r`nهل تريد فتح القفل؟"
+  if (Ask-YesNo $m) { Set-DangerLock $true }
+} })
+Set-Tip $bUnlock 'التطبيقات المصنفة «خطر» مقفلة، فلا يمكن حذفها ولا تعطيلها ولا مسح بياناتها. اضغط هنا ووافق على التحذير لفتح القفل، واضغط مرة أخرى لإعادة القفل.'
 
 $btnWifi.Add_Click({ Safe { Show-WifiDialog } })
 $btnDevMode.Add_Click({ Safe { Show-DevHelp } })
@@ -1654,7 +1684,7 @@ $bRemove.Add_Click({
   $w = 'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'
   if ($script:Sdk -ge 37) { $w += ' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.' }
   $danger = @(Get-SelectedPackages | Where-Object { $_.Safety -eq $SafeNo -and $Protected -notcontains $_.Package })
-  if ($danger.Count -gt 0) {
+  if ($danger.Count -gt 0 -and $script:DangerUnlocked) {
     $list = (@($danger | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n"
     if (-not (Ask-YesNo "تحذير: هذه التطبيقات مصنفة «خطر»، وحذفها قد يُخل بالنظام أو يمنع تشغيل الجهاز:`r`n`r`n$list`r`n`r`nهل أنت متأكد أنك تريد حذفها؟")) { return }
   }
