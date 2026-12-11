@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.18
+# الإصدار 1.19
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.18'
+$AppVersion = '1.19'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -385,18 +385,36 @@ $SafeYes  = 'آمن'
 $SafeWarn = 'بحذر'
 $SafeNo   = 'خطر'
 $SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$SafetyDesc = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$SafetyWhy  = New-Object 'System.Collections.Generic.HashSet[string]'
 $safetyFile = Join-Path $PSScriptRoot 'assets\safety.tsv'
 if (Test-Path $safetyFile) {
   foreach ($ln in [IO.File]::ReadAllLines($safetyFile)) {
     if ($ln.StartsWith('#')) { continue }
-    $i = $ln.IndexOf("`t")
-    if ($i -gt 0) {
-      $c = $ln.Substring($i + 1)
+    $f = $ln.Split("`t")
+    if ($f.Count -ge 2 -and $f[0]) {
       $v = $SafeWarn
-      if ($c -eq 'S') { $v = $SafeYes } elseif ($c -eq 'D') { $v = $SafeNo }
-      $SafetyMap[$ln.Substring(0, $i)] = $v
+      if ($f[1] -eq 'S') { $v = $SafeYes } elseif ($f[1] -eq 'D') { $v = $SafeNo }
+      $SafetyMap[$f[0]] = $v
+      if ($f.Count -ge 3 -and $f[2] -eq 'r') { [void]$SafetyWhy.Add($f[0]) }
+      if ($f.Count -ge 4 -and $f[3]) { $SafetyDesc[$f[0]] = $f[3] }
     }
   }
+}
+function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
+  $lines = @()
+  if ($Label -and $Label -ne $Pkg) { $lines += "التطبيق: $Label" }
+  $lines += "الحزمة: $Pkg"
+  if ($Protected -contains $Pkg) { $lines += 'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.' }
+  elseif ($Safety -eq $SafeYes) { $lines += 'أمان الحذف: آمن. وصفته القائمة بأن حذفه لا يؤثر على النظام، دون أي تحذير.' }
+  elseif ($Safety -eq $SafeNo) { $lines += 'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.' }
+  elseif ($Safety -eq $SafeWarn) {
+    if ($SafetyWhy.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة تعدّه قابلا للحذف، لكن وصفه يذكر تحذيرا أو اعتمادا عليه أو شكا، فلم يُصنَّف آمنا.' }
+    else { $lines += 'أمان الحذف: بحذر. حذفه قد يوقف ميزة تعتمد عليها.' }
+  } else { $lines += 'أمان الحذف: غير مصنّف. التطبيق ليس في القائمة المجتمعية.' }
+  $d = $null
+  if ($SafetyDesc.TryGetValue($Pkg, [ref]$d)) { $lines += 'الوصف من القائمة المجتمعية:'; $lines += $d }
+  return ($lines -join "`r`n")
 }
 function Get-Safety([string]$Pkg) {
   if ($Protected -contains $Pkg) { return $SafeNo }
@@ -543,6 +561,59 @@ function Get-SelectedPackages {
   return $list
 }
 
+# ---------- نقطة الاستعادة ----------
+# كل حذف أو تعطيل يُسجَّل مع رقم العملية، فيمكن التراجع عن آخر عملية كاملة بضغطة واحدة
+$HistoryDir = Join-Path $env:APPDATA 'XQ55 ADB Manager\history'
+function Get-HistoryFile {
+  $dev = 'device'; if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  return (Join-Path $HistoryDir "$dev.tsv")
+}
+function Add-History([string]$OpId, [string]$Kind, $p) {
+  try {
+    New-Item -ItemType Directory -Force $HistoryDir | Out-Null
+    $line = "$OpId`t$((Get-Date).ToString('yyyy-MM-dd HH:mm'))`t$Kind`t$($p.Package)`t$(([string]$p.Label) -replace "`t", ' ')"
+    [IO.File]::AppendAllText((Get-HistoryFile), $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+  } catch { }
+}
+function Get-LastOperation {
+  $f = Get-HistoryFile
+  if (-not (Test-Path $f)) { return $null }
+  $undone = New-Object 'System.Collections.Generic.HashSet[string]'
+  $rows = @()
+  foreach ($ln in [IO.File]::ReadAllLines($f)) {
+    $x = $ln.Split("`t")
+    if ($x[0] -eq '#undone') { [void]$undone.Add($x[1]); continue }
+    if ($x.Count -ge 4) { $rows += ,$x }
+  }
+  for ($i = $rows.Count - 1; $i -ge 0; $i--) {
+    $op = $rows[$i][0]
+    if (-not $undone.Contains($op)) { return @{ Id = $op; Time = $rows[$i][1]; Items = @($rows | Where-Object { $_[0] -eq $op }) } }
+  }
+  return $null
+}
+function Undo-LastOperation {
+  if (-not (Test-DeviceReady)) { return }
+  $op = Get-LastOperation
+  if (-not $op) { Show-Info 'لا توجد عملية حذف أو تعطيل مسجلة لهذا الجهاز للتراجع عنها.'; return }
+  $names = (@($op.Items | Select-Object -First 15) | ForEach-Object { if ($_[4]) { $_[4] } else { $_[3] } }) -join "`r`n"
+  $msg = "آخر عملية كانت في $($op.Time)، وفيها $($op.Items.Count) تطبيق:`r`n`r`n$names"
+  if ($op.Items.Count -gt 15) { $msg += "`r`n... و$($op.Items.Count - 15) غيرها" }
+  $msg += "`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"
+  if (-not (Ask-YesNo $msg)) { return }
+  Set-Busy $true
+  $ok = 0; $fail = 0
+  foreach ($it in $op.Items) {
+    $p = [pscustomobject]@{ Package = $it[3]; IsSystem = $true; State = $StRemoved; Label = $it[4] }
+    if ($it[2] -eq 'uninstall') { $res = & $ActRestore $p } else { $res = & $ActEnable $p }
+    if ($res -eq $true) { $ok++ } else { $fail++ }
+    [System.Windows.Forms.Application]::DoEvents()
+  }
+  [IO.File]::AppendAllText((Get-HistoryFile), "#undone`t$($op.Id)`r`n", (New-Object System.Text.UTF8Encoding($false)))
+  Set-Busy $false
+  Write-Log "انتهى التراجع عن آخر عملية: نجح $ok، فشل $fail."
+  Load-Apps
+}
+
 $script:DangerUnlocked = $false
 function Invoke-OnSelected {
   param([string]$Title, [scriptblock]$Action, [switch]$BlockProtected, [string]$Warning = '')
@@ -573,10 +644,12 @@ function Invoke-OnSelected {
 
   Set-Busy $true
   $ok = 0; $fail = 0
+  $opId = (Get-Date).ToString('yyyyMMddHHmmss')
   foreach ($p in $pkgs) {
+    $script:ActKind = ''
     if (-not (Test-PackageName $p.Package)) { Write-Log "اسم حزمة غير صالح: $($p.Package)"; $fail++; continue }
     $res = & $Action $p
-    if ($res -eq $true) { $ok++ } else { $fail++ }
+    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-History $opId $script:ActKind $p } } else { $fail++ }
     [System.Windows.Forms.Application]::DoEvents()
   }
   Set-Busy $false
@@ -589,7 +662,7 @@ $ActDisable = {
   param($p)
   $r = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
-  if ($ok) { Write-Log "عُطّل: $($p.Package)" } else { Write-Log "فشل التعطيل: $($p.Package) ← $($r.Text)" }
+  if ($ok) { $script:ActKind = 'disable'; Write-Log "عُطّل: $($p.Package)" } else { Write-Log "فشل التعطيل: $($p.Package) ← $($r.Text)" }
   return $ok
 }
 $ActEnable = {
@@ -607,14 +680,15 @@ $ActUninstall = {
   }
   if ($script:HelperReady) {
     $h = Invoke-Helper "uninstall $($p.Package)"
-    if ($h.Out -match '(?m)^OK\t') { Write-Log "حُذف: $($p.Package)"; return $true }
+    if ($h.Out -match '(?m)^OK\t') { $script:ActKind = 'uninstall'; Write-Log "حُذف: $($p.Package)"; return $true }
     Write-Log "الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
-  if ($r.Text -match 'Success') { Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
+  if ($r.Text -match 'Success') { $script:ActKind = 'uninstall'; Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
   if ($p.IsSystem) {
     $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
     if ($r2.Text -match 'new state') {
+      $script:ActKind = 'disable'
       if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الحذف، فعُطّل بدلا منه: $($p.Package)" }
       else { Write-Log "تعذّر الحذف، فعُطّل بدلا منه: $($p.Package)" }
       return $true
@@ -827,6 +901,93 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     Set-Content ($PreviewPath -replace '_wifi\.png$', '_metrics.txt') $lines
     $f.Close(); return
   }
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- صلاحيات التطبيق ----------
+$PermNames = @{
+  'CAMERA'='الكاميرا'; 'RECORD_AUDIO'='الميكروفون'; 'ACCESS_FINE_LOCATION'='الموقع الدقيق'; 'ACCESS_COARSE_LOCATION'='الموقع التقريبي'
+  'ACCESS_BACKGROUND_LOCATION'='الموقع في الخلفية'; 'READ_CONTACTS'='قراءة جهات الاتصال'; 'WRITE_CONTACTS'='تعديل جهات الاتصال'; 'GET_ACCOUNTS'='الحسابات'
+  'READ_CALENDAR'='قراءة التقويم'; 'WRITE_CALENDAR'='تعديل التقويم'; 'READ_PHONE_STATE'='حالة الهاتف'; 'READ_PHONE_NUMBERS'='أرقام الهاتف'
+  'CALL_PHONE'='إجراء المكالمات'; 'ANSWER_PHONE_CALLS'='الرد على المكالمات'; 'READ_CALL_LOG'='قراءة سجل المكالمات'; 'WRITE_CALL_LOG'='تعديل سجل المكالمات'
+  'SEND_SMS'='إرسال الرسائل'; 'RECEIVE_SMS'='استقبال الرسائل'; 'READ_SMS'='قراءة الرسائل'; 'RECEIVE_MMS'='استقبال رسائل الوسائط'
+  'READ_EXTERNAL_STORAGE'='قراءة الملفات'; 'WRITE_EXTERNAL_STORAGE'='كتابة الملفات'; 'READ_MEDIA_IMAGES'='الصور'; 'READ_MEDIA_VIDEO'='الفيديو'
+  'READ_MEDIA_AUDIO'='الصوتيات'; 'READ_MEDIA_VISUAL_USER_SELECTED'='الصور المختارة'; 'ACCESS_MEDIA_LOCATION'='موقع التصوير في الصور'
+  'POST_NOTIFICATIONS'='الإشعارات'; 'BODY_SENSORS'='مستشعرات الجسم'; 'BODY_SENSORS_BACKGROUND'='مستشعرات الجسم في الخلفية'
+  'ACTIVITY_RECOGNITION'='النشاط البدني'; 'BLUETOOTH_CONNECT'='الاتصال بأجهزة بلوتوث'; 'BLUETOOTH_SCAN'='البحث عن أجهزة بلوتوث'
+  'BLUETOOTH_ADVERTISE'='الظهور لأجهزة بلوتوث'; 'NEARBY_WIFI_DEVICES'='أجهزة Wi-Fi القريبة'; 'UWB_RANGING'='أجهزة UWB القريبة'
+}
+function Get-AppPermissions([string]$Pkg) {
+  $r = Invoke-Adb "shell dumpsys package $Pkg"
+  $list = New-Object System.Collections.ArrayList
+  $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+  $inUser0 = $false; $inRuntime = $false
+  foreach ($ln in ($r.Out -split "`r?`n")) {
+    if ($ln -match '^\s+User (\d+):') { $inUser0 = ($Matches[1] -eq '0'); $inRuntime = $false; continue }
+    if ($ln -match '^\s+runtime permissions:') { $inRuntime = $inUser0; continue }
+    if ($inRuntime -and $ln -match '^\s+([\w.]+\.permission\.[\w.]+): granted=(true|false)') {
+      if ($seen.Add($Matches[1])) {
+        $short = $Matches[1].Substring($Matches[1].LastIndexOf('.') + 1)
+        $ar = $PermNames[$short]; if (-not $ar) { $ar = $short }
+        [void]$list.Add([pscustomobject]@{ Perm = $Matches[1]; Name = $ar; Granted = ($Matches[2] -eq 'true') })
+      }
+    } elseif ($inRuntime -and $ln -notmatch '^\s{6,}') { $inRuntime = $false }
+  }
+  return ,$list
+}
+function Show-Permissions {
+  if (-not (Test-DeviceReady)) { return }
+  $sel = @(Get-SelectedPackages)
+  if ($sel.Count -ne 1) { Show-Info 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.' 'Warning'; return }
+  $p = $sel[0]
+  if ($p.State -eq $StRemoved) { Show-Info 'التطبيق محذوف للمستخدم الحالي، فلا صلاحيات له الآن.' 'Warning'; return }
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = "صلاحيات $($p.Label)"
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $f.ClientSize = New-Object System.Drawing.Size((S 560), (S 520))
+  $hint = New-RtlLabel 'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'
+  $hint.Dock = 'None'; $hint.Font = $CaptionFont
+  $hint.SetBounds((S 16), (S 8), (S 528), (S 48))
+  $pg = New-Object System.Windows.Forms.DataGridView
+  $pg.SetBounds((S 16), (S 60), (S 528), (S 392))
+  $pg.AllowUserToAddRows = $false; $pg.AllowUserToDeleteRows = $false; $pg.AllowUserToResizeRows = $false
+  $pg.RowHeadersVisible = $false; $pg.SelectionMode = 'FullRowSelect'; $pg.MultiSelect = $false
+  $pg.BackgroundColor = $Theme.Card; $pg.BorderStyle = 'FixedSingle'; $pg.CellBorderStyle = 'SingleHorizontal'; $pg.GridColor = $Theme.Stroke
+  $pg.EnableHeadersVisualStyles = $false; $pg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+  $pg.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card; $pg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $pg.ColumnHeadersHeight = (S 40)
+  $pg.RowTemplate.Height = (S 36); $pg.DefaultCellStyle.SelectionBackColor = $Theme.AccentSelect; $pg.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+  $pg.ShowCellToolTips = $false
+  $c0 = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $c0.HeaderText = 'مسموح'; $c0.Width = (S 72); $c0.ReadOnly = $true
+  [void]$pg.Columns.Add($c0)
+  $i1 = $pg.Columns.Add('Name', 'الصلاحية'); $pg.Columns[$i1].ReadOnly = $true; $pg.Columns[$i1].Width = (S 200)
+  $i2 = $pg.Columns.Add('Perm', 'الاسم في النظام'); $pg.Columns[$i2].ReadOnly = $true; $pg.Columns[$i2].AutoSizeMode = 'Fill'
+  $pg.Columns[$i2].DefaultCellStyle.Font = $CaptionFont; $pg.Columns[$i2].DefaultCellStyle.Alignment = 'MiddleLeft'
+  foreach ($c in $pg.Columns) { $c.Resizable = 'False'; $c.SortMode = 'NotSortable' }
+  $fill = {
+    $pg.Rows.Clear()
+    foreach ($x in (Get-AppPermissions $p.Package)) { [void]$pg.Rows.Add($x.Granted, $x.Name, $x.Perm) }
+    if ($pg.Rows.Count -eq 0) { $hint.Text = 'هذا التطبيق لا يطلب صلاحيات يمكن التحكم فيها.' }
+  }
+  $pg.Add_CellMouseClick({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 0) { return }
+    $perm = [string]$pg.Rows[$e2.RowIndex].Cells[2].Value
+    $now = ($pg.Rows[$e2.RowIndex].Cells[0].Value -eq $true)
+    if ($now) { $cmd = 'revoke' } else { $cmd = 'grant' }
+    $r = Invoke-Adb "shell pm $cmd --user 0 $($p.Package) $perm"
+    if ($r.Code -eq 0 -and -not $r.Err.Trim()) {
+      $pg.Rows[$e2.RowIndex].Cells[0].Value = -not $now
+      if ($now) { Write-Log "سُحبت صلاحية $perm من $($p.Package)" } else { Write-Log "مُنحت صلاحية $perm لـ $($p.Package)" }
+    } else { Show-Info ("لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text) 'Warning' }
+  })
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill
+  $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
+  $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose
+  $f.Add_Shown({ Set-TitleBar $this })
+  & $fill
   [void]$f.ShowDialog($form)
 }
 
@@ -1113,7 +1274,7 @@ $Tip.Add_Draw({
   $pen = New-Object System.Drawing.Pen($Theme.ControlStroke)
   $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
   $r = New-Object System.Drawing.Rectangle((S 12), (S 8), ($e.Bounds.Width - (S 24)), ($e.Bounds.Height - (S 16)))
-  Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $ColText 'Right'
+  Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $ColText 'Auto'
 })
 function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
 
@@ -1331,6 +1492,21 @@ $grid.Add_CellValueChanged({
   Update-Count
 })
 # نقرة واحدة على خانة التحديد تضع العلامة أو تزيلها مباشرة
+$grid.ShowCellToolTips = $false
+$script:TipRow = -2
+$grid.Add_CellMouseEnter({
+  param($s, $e)
+  if ($e.RowIndex -eq $script:TipRow) { return }
+  $script:TipRow = $e.RowIndex
+  if ($e.RowIndex -lt 0) {
+    $t = ''
+    if ($e.ColumnIndex -ge 0) { $t = [string]$grid.Columns[$e.ColumnIndex].ToolTipText }
+    $Tip.SetToolTip($grid, $t); return
+  }
+  $row = $grid.Rows[$e.RowIndex]
+  $Tip.SetToolTip($grid, (Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)))
+})
+$grid.Add_MouseLeave({ $script:TipRow = -2; $Tip.SetToolTip($grid, '') })
 $grid.Add_CellMouseClick({
   param($s, $e)
   if ($e.RowIndex -lt 0 -or $e.ColumnIndex -ne 0 -or $e.Button -ne [System.Windows.Forms.MouseButtons]::Left) { return }
@@ -1432,7 +1608,10 @@ $bOpen    = New-Btn 'فتح قائمة محفوظة' $ColWhite
 $btns = @($bDisable, $bEnable, $bRemove, $bRestore, $bStop, $bClear, $bExport, $bInstall, $bSave, $bOpen)
 foreach ($c in $btns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
 $bUnlock = New-Btn 'فتح قفل التطبيقات الخطرة' $ColWhite
-$bUnlock.Dock = 'None'; $actionsTable.Controls.Add($bUnlock)
+$bUndo  = New-Btn 'التراجع عن آخر عملية' $ColWhite
+$bPerms = New-Btn 'صلاحيات التطبيق' $ColWhite
+$extraBtns = @($bPerms, $bUndo, $bUnlock)
+foreach ($c in $extraBtns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
 
 # ---------- تخطيط متجاوب ----------
 # كل عنصر في خلية ارتفاعها 40 وحوله 4 من كل جهة، فيبقى ارتفاعه 32، ولا يختفي شيء عند التصغير
@@ -1520,8 +1699,7 @@ function Do-Layout {
     $topH = Layout-Top $W
     $topCard[0].Height = $topH + (S 16) + (S 16)
     $actH = Place-Grid $btns 0 $W (S 148) 5
-    Place $bUnlock 0 $actH $W
-    $actH += $RowH
+    $actH += Place-Grid $extraBtns $actH $W (S 148) 3
     $actionsCard[0].Height = $actH + (S 16) + (S 8)
     # الجدول لا يقل عن 220، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
     $free = $form.ClientSize.Height - $topCard[0].Height - $actionsCard[0].Height - $bottomBox.Height - $mainGrip.Height
@@ -1578,6 +1756,15 @@ function New-Grip([string]$Dock) {
   return $sp
 }
 
+# شريط الإصدار الجديد، يظهر فقط عند وجود تحديث
+$updBar = New-Object System.Windows.Forms.Panel
+$updBar.Dock = 'Top'; $updBar.Height = (S 40); $updBar.BackColor = $Theme.Surface; $updBar.Visible = $false
+$updBar.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 8), (S 12), 0)
+$updBtn = New-Btn '' $Theme.AccentFill
+$updBtn.Dock = 'Fill'
+$updBar.Controls.Add($updBtn)
+$script:UpdateUrl = 'https://github.com/XQ55Page/xq55-adb-manager/tree/main/dist'
+
 # الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
 $bottomCard = New-Card 'Bottom' 200 4 12
 $bottomBox = $bottomCard[0]
@@ -1601,6 +1788,7 @@ $actionsCard[1].Controls.Add($actionsTable)
 
 $form.Controls.Add($gridPanel)
 $form.Controls.Add($topCard[0])
+$form.Controls.Add($updBar)
 $form.Controls.Add($actionsCard[0])
 $form.Controls.Add($mainGrip)
 $form.Controls.Add($bottomBox)
@@ -1623,7 +1811,11 @@ foreach ($pair in @(
   @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'),
   @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
   @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
-  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'))) { Set-BtnIcon $pair[0] $pair[1] }
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'))) { Set-BtnIcon $pair[0] $pair[1] }
+$bUndo.Add_Click({ Safe { Undo-LastOperation } })
+$bPerms.Add_Click({ Safe { Show-Permissions } })
+Set-Tip $bUndo 'يعيد كل التطبيقات التي حذفتها أو عطّلتها في آخر عملية على هذا الجهاز، بضغطة واحدة. البرنامج يحفظ سجل العمليات حتى بعد إغلاقه.'
+Set-Tip $bPerms 'يعرض صلاحيات التطبيق المحدد، مثل الموقع والكاميرا والميكروفون وجهات الاتصال، ويمكنك منحها أو سحبها بنقرة. حدد تطبيقا واحدا أولا.'
 
 function Set-DangerLock([bool]$Unlocked) {
   $script:DangerUnlocked = $Unlocked
@@ -1766,8 +1958,47 @@ $form.Add_KeyDown({
 
 $form.Add_Resize({ Do-Layout })
 $lblInfo.Add_TextChanged({ Do-Layout })
+function Compare-Version([string]$A, [string]$B) {
+  $x = @($A.Split('.') | ForEach-Object { [int]$_ }); $y = @($B.Split('.') | ForEach-Object { [int]$_ })
+  for ($i = 0; $i -lt [math]::Max($x.Count, $y.Count); $i++) {
+    $p = 0; $q = 0; if ($i -lt $x.Count) { $p = $x[$i] }; if ($i -lt $y.Count) { $q = $y[$i] }
+    if ($p -ne $q) { return ($p - $q) }
+  }
+  return 0
+}
+# التحقق من وجود إصدار أحدث في الخلفية، دون أن تتوقف الواجهة، ودون تحديث تلقائي
+function Start-UpdateCheck {
+  try {
+    Add-Type -AssemblyName System.Net.Http
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $script:Http = New-Object System.Net.Http.HttpClient
+    $script:Http.Timeout = [TimeSpan]::FromSeconds(8)
+    $script:UpdTask = $script:Http.GetStringAsync('https://raw.githubusercontent.com/XQ55Page/xq55-adb-manager/main/VERSION')
+    $script:UpdTimer = New-Object System.Windows.Forms.Timer
+    $script:UpdTimer.Interval = 500
+    $script:UpdTimer.Add_Tick({
+      if (-not $script:UpdTask.IsCompleted) { return }
+      $script:UpdTimer.Stop()
+      try {
+        if ($script:UpdTask.Status -eq 'RanToCompletion') {
+          $latest = $script:UpdTask.Result.Trim()
+          if ($latest -match '^\d+(\.\d+)+$' -and (Compare-Version $latest $AppVersion) -gt 0) {
+            $updBtn.Text = "يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."
+            Set-BtnIcon $updBtn 'new-button'
+            $updBar.Visible = $true
+            Write-Log "يتوفر إصدار جديد: $latest"
+          }
+        }
+      } catch { }
+    })
+    $script:UpdTimer.Start()
+  } catch { }
+}
+$updBtn.Add_Click({ Safe { Start-Process $script:UpdateUrl } })
+
 $form.Add_Shown({
   Set-TitleBar $form
+  if (-not $env:XQ55_PREVIEW) { Start-UpdateCheck }
   Do-Layout
   if ($env:XQ55_PREVIEW) { Show-Preview; return }
   Write-Log "$AppName $AppVersion"
@@ -1791,7 +2022,42 @@ $form.Add_Shown({
   Refresh-Devices
 })
 
+# ---------- حفظ شكل النافذة ----------
+$SettingsFile = Join-Path $env:APPDATA 'XQ55 ADB Manager\settings.json'
+function Save-UiState {
+  try {
+    $b = $form.RestoreBounds
+    if ($form.WindowState -eq 'Normal') { $b = $form.Bounds }
+    $st = [ordered]@{
+      X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; Max = ($form.WindowState -eq 'Maximized')
+      LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
+    }
+    New-Item -ItemType Directory -Force (Split-Path $SettingsFile) | Out-Null
+    Set-Content $SettingsFile ($st | ConvertTo-Json) -Encoding UTF8
+  } catch { }
+}
+function Restore-UiState {
+  if ($env:XQ55_PREVIEW -or -not (Test-Path $SettingsFile)) { return }
+  try {
+    $st = Get-Content $SettingsFile -Raw | ConvertFrom-Json
+    if ([math]::Abs([double]$st.Scale - $Scale) -gt 0.01) { return }
+    $r = New-Object System.Drawing.Rectangle([int]$st.X, [int]$st.Y, [int]$st.W, [int]$st.H)
+    $vis = $false
+    foreach ($sc in [System.Windows.Forms.Screen]::AllScreens) { if ($sc.WorkingArea.IntersectsWith($r)) { $vis = $true } }
+    if ($vis -and $r.Width -ge $form.MinimumSize.Width -and $r.Height -ge $form.MinimumSize.Height) {
+      $form.StartPosition = 'Manual'; $form.Bounds = $r
+      $form.WindowState = 'Normal'
+      if ($st.Max) { $form.WindowState = 'Maximized' }
+    }
+    if ([int]$st.LabelW -gt 40) { $grid.Columns['Label'].Width = [int]$st.LabelW }
+    if ([int]$st.BottomH -ge $mainGrip.MinSize) { $bottomBox.Height = [int]$st.BottomH }
+    if ([int]$st.ShellH -ge $shellGrip.MinSize) { $shellPanel.Height = [int]$st.ShellH }
+  } catch { }
+}
+Restore-UiState
+
 $form.Add_FormClosing({
+  Save-UiState
   if ($script:Adb) {
     try {
       $k = New-Object System.Diagnostics.ProcessStartInfo
