@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.14
+# الإصدار 1.15
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.14'
+$AppVersion = '1.15'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -777,6 +777,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $btnClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
   $btnPair.Tag.Fill = $Theme.AccentFill
+  Set-BtnIcon $btnPair 'link'; Set-BtnIcon $btnConn 'wireless'
   $f.Add_Shown({ Set-TitleBar $this })
   $f.CancelButton = $btnClose
 
@@ -849,6 +850,7 @@ function Show-DevHelp([string]$PreviewPath = '') {
   $bClose = New-Btn 'إغلاق' $Theme.ControlFill
   $bClose.Size = New-Object System.Drawing.Size((S 160), (S 32)); $bClose.Location = New-Object System.Drawing.Point((S 16), $yb)
   $bClose.DialogResult = 'Cancel'
+  Set-BtnIcon $bRefresh 'counterclockwise-arrows-button'
   $f.Controls.AddRange(@($bRefresh, $bClose))
   $f.CancelButton = $bClose
   $f.ClientSize = New-Object System.Drawing.Size((S 640), ($yb + (S 48)))
@@ -1106,12 +1108,39 @@ $Tip.Add_Draw({
 })
 function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
 
+# أيقونات ملونة بأسلوب الإموجي من مجموعة Fluent Emoji من مايكروسوفت، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
+$script:IconCache = @{}
+function Get-UiIcon([string]$Name) {
+  if ($script:IconCache.ContainsKey($Name)) { return $script:IconCache[$Name] }
+  $img = $null
+  $f = Join-Path $PSScriptRoot "assets\icons\$Name.png"
+  if (Test-Path $f) {
+    try {
+      $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($f))
+      $src = [System.Drawing.Image]::FromStream($ms)
+      $n = S 18
+      $img = New-Object System.Drawing.Bitmap($n, $n)
+      $g = [System.Drawing.Graphics]::FromImage($img)
+      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+      $g.DrawImage($src, 0, 0, $n, $n); $g.Dispose(); $src.Dispose(); $ms.Dispose()
+    } catch { $img = $null }
+  }
+  $script:IconCache[$Name] = $img
+  return $img
+}
+$DimAttr = New-Object System.Drawing.Imaging.ImageAttributes
+$dm = New-Object System.Drawing.Imaging.ColorMatrix
+$dm.Matrix33 = 0.35
+$DimAttr.SetColorMatrix($dm)
+function Set-BtnIcon($b, [string]$Name) { $b.Tag.Icon = Get-UiIcon $Name; $b.Invalidate() }
+
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $Theme.TextPrimary
   $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
   $b.Margin = New-Object System.Windows.Forms.Padding(4)
-  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false }
+  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false; Icon = $null }
   $b.Add_MouseEnter({ $this.Tag.Hover = $true; $this.Invalidate() })
   $b.Add_MouseLeave({ $this.Tag.Hover = $false; $this.Tag.Down = $false; $this.Invalidate() })
   $b.Add_MouseDown({ $script:KbNav = $false; $this.Tag.Down = $true; $this.Invalidate() })
@@ -1133,7 +1162,26 @@ function New-Btn([string]$Text, $Back) {
     Draw-Round $g $s.Width $s.Height (S 4) $fill $line ($lw * [math]::Max(1, [int]$Scale))
     $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
     if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
-    [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $s.ClientRectangle, $txt, $f)
+    $ic = $s.Tag.Icon
+    $drawn = $false
+    if ($ic) {
+      # الأيقونة على يمين النص، والمجموعة كلها في منتصف الزر، وتختفي الأيقونة إن ضاق الزر
+      $tw = [System.Windows.Forms.TextRenderer]::MeasureText($g, $s.Text, $s.Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPadding)).Width
+      $gap = S 6
+      $total = $ic.Width + $gap + $tw
+      if ($total -le ($s.Width - (S 16))) {
+        $x0 = [int](($s.Width - $total) / 2)
+        $iy = [int](($s.Height - $ic.Height) / 2)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $dest = New-Object System.Drawing.Rectangle(($x0 + $tw + $gap), $iy, $ic.Width, $ic.Height)
+        if ($s.Enabled) { $g.DrawImage($ic, $dest) }
+        else { $g.DrawImage($ic, $dest, 0, 0, $ic.Width, $ic.Height, [System.Drawing.GraphicsUnit]::Pixel, $DimAttr) }
+        $tr = New-Object System.Drawing.Rectangle(($x0 - 2), 0, ($tw + 4), $s.Height)
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $tr, $txt, $f)
+        $drawn = $true
+      }
+    }
+    if (-not $drawn) { [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $s.ClientRectangle, $txt, $f) }
   })
   return $b
 }
@@ -1532,6 +1580,13 @@ $cbDevices.Add_SelectedIndexChanged({
   } else { $lblInfo.Text = "حالة الجهاز: $($script:SerialState)" }
 })
 $btnDevices.Add_Click({ Safe { Refresh-Devices } })
+foreach ($pair in @(
+  @($btnDevices, 'counterclockwise-arrows-button'), @($btnWifi, 'wireless'), @($btnDevMode, 'hammer-and-wrench'),
+  @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'),
+  @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
+  @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'))) { Set-BtnIcon $pair[0] $pair[1] }
+
 $btnWifi.Add_Click({ Safe { Show-WifiDialog } })
 $btnDevMode.Add_Click({ Safe { Show-DevHelp } })
 Set-Tip $btnDevMode 'شرح خطوة بخطوة لتفعيل خيارات المطوّرين وتصحيح أخطاء USB في جهازك، وهو شرط ليتصل الجهاز بالبرنامج.'
