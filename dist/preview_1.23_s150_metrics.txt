@@ -1,0 +1,4 @@
+box=48 gapTop=17 gapBottom=16 tbTop=8 tbH=28
+box=48 gapTop=17 gapBottom=16 tbTop=8 tbH=28
+box=48 gapTop=17 gapBottom=16 tbTop=8 tbH=28
+inkCenter=16.5
