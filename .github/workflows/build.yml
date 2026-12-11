@@ -120,3 +120,31 @@ jobs:
           git add dist
           git commit -m "Build $(tr -d '[:space:]' < VERSION)" || exit 0
           git push
+
+  preview:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Screenshot on Windows
+        shell: powershell
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $env:XQ55_PREVIEW = Join-Path (Resolve-Path dist) "preview_$ver.png"
+          $p = Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"app\XQ55_ADB_Manager_$ver.ps1" -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); "timeout" }
+          Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
+          Get-ChildItem dist
+      - name: Commit screenshots
+        shell: bash
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git pull --rebase origin main
+          git add dist/*.png
+          git commit -m "Preview $(tr -d '[:space:]' < VERSION)" || exit 0
+          git push

@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.3
+# الإصدار 1.4
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # xq55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.3'
+$AppVersion = '1.4'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -183,7 +183,7 @@ function Refresh-Devices {
         'offline'      { 'غير متجاوب' }
         default        { $state }
       }
-      [void]$cbDevices.Items.Add("$model   $serial   ($stateAr)")
+      [void]$cbDevices.Items.Add("$stateAr   •   $model   •   $serial")
       $script:Serials += ,@($serial, $state)
     }
   }
@@ -202,7 +202,7 @@ function Load-DeviceInfo {
   if ($v.Count -lt 4) { $lblInfo.Text = 'تعذّرت قراءة معلومات الجهاز.'; return }
   $script:Maker = $v[0].Trim()
   $sdk = 0; [void][int]::TryParse($v[3].Trim(), [ref]$sdk); $script:Sdk = $sdk
-  $txt = "الشركة: $($v[0].Trim())   •   الطراز: $($v[1].Trim())   •   أندرويد $($v[2].Trim())   •   SDK $sdk"
+  $txt = "الشركة: $($v[0].Trim())   •   الطراز: $($v[1].Trim())   •   إصدار أندرويد: $($v[2].Trim())   •   مستوى SDK: $sdk"
   if ($sdk -ge 37) {
     $txt += "`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."
     if ($script:Maker -match 'xiaomi|redmi|poco') {
@@ -367,36 +367,36 @@ $ActDisable = {
   param($p)
   $r = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
-  if ($ok) { Write-Log "$($p.Package): عُطّل." } else { Write-Log "$($p.Package): فشل التعطيل ← $($r.Text)" }
+  if ($ok) { Write-Log "عُطّل: $($p.Package)" } else { Write-Log "فشل التعطيل: $($p.Package) ← $($r.Text)" }
   return $ok
 }
 $ActEnable = {
   param($p)
   $r = Invoke-Adb "shell pm enable --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
-  if ($ok) { Write-Log "$($p.Package): فُعّل." } else { Write-Log "$($p.Package): فشل التفعيل ← $($r.Text)" }
+  if ($ok) { Write-Log "فُعّل: $($p.Package)" } else { Write-Log "فشل التفعيل: $($p.Package) ← $($r.Text)" }
   return $ok
 }
 $ActUninstall = {
   param($p)
   if ($script:HelperReady) {
     $h = Invoke-Helper "uninstall $($p.Package)"
-    if ($h.Out -match '(?m)^OK\t') { Write-Log "$($p.Package): حُذف."; return $true }
-    Write-Log "$($p.Package): الأداة المساعدة لم تحذفه ← $($h.Text)"
+    if ($h.Out -match '(?m)^OK\t') { Write-Log "حُذف: $($p.Package)"; return $true }
+    Write-Log "الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
-  if ($r.Text -match 'Success') { Write-Log "$($p.Package): أُزيل للمستخدم الحالي."; return $true }
+  if ($r.Text -match 'Success') { Write-Log "أُزيل للمستخدم الحالي: $($p.Package)"; return $true }
   if ($p.IsSystem) {
     $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
     if ($r2.Text -match 'new state') {
-      if ($script:Sdk -ge 37) { Write-Log "$($p.Package): أندرويد 17 منع الإزالة، فعُطّل بدلا منها." }
-      else { Write-Log "$($p.Package): تعذّرت الإزالة، فعُطّل بدلا منها." }
+      if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الإزالة، فعُطّل بدلا منها: $($p.Package)" }
+      else { Write-Log "تعذّرت الإزالة، فعُطّل بدلا منها: $($p.Package)" }
       return $true
     }
-    Write-Log "$($p.Package): فشلت الإزالة والتعطيل ← $($r.Text) $($r2.Text)"
+    Write-Log "فشلت الإزالة والتعطيل: $($p.Package) ← $($r.Text) $($r2.Text)"
     return $false
   }
-  Write-Log "$($p.Package): فشلت الإزالة ← $($r.Text)"
+  Write-Log "فشلت الإزالة: $($p.Package) ← $($r.Text)"
   return $false
 }
 $ActRestore = {
@@ -406,22 +406,22 @@ $ActRestore = {
   $ok = ($r.Text -match 'installed for user') -or ($r2.Text -match 'new state')
   if (-not ($r.Text -match 'installed for user') -and $script:HelperReady -and $p.State -eq $StRemoved) {
     $h = Invoke-Helper "reinstall $($p.Package)"
-    if ($h.Out -match '(?m)^OK\t') { $ok = $true } else { Write-Log "$($p.Package): ← $($h.Text)" }
+    if ($h.Out -match '(?m)^OK\t') { $ok = $true } else { Write-Log "فشلت الاستعادة بالأداة المساعدة: $($p.Package) ← $($h.Text)" }
   }
-  if ($ok) { Write-Log "$($p.Package): استُعيد." } else { Write-Log "$($p.Package): فشلت الاستعادة ← $($r.Text)" }
+  if ($ok) { Write-Log "استُعيد: $($p.Package)" } else { Write-Log "فشلت الاستعادة: $($p.Package) ← $($r.Text)" }
   return $ok
 }
 $ActForceStop = {
   param($p)
   $r = Invoke-Adb "shell am force-stop $($p.Package)"
-  Write-Log "$($p.Package): أُوقف."
+  Write-Log "أُوقف: $($p.Package)"
   return ($r.Code -eq 0)
 }
 $ActClear = {
   param($p)
   $r = Invoke-Adb "shell pm clear --user 0 $($p.Package)"
   $ok = ($r.Text -match 'Success')
-  if ($ok) { Write-Log "$($p.Package): مُسحت بياناته." } else { Write-Log "$($p.Package): فشل مسح البيانات ← $($r.Text)" }
+  if ($ok) { Write-Log "مُسحت بياناته: $($p.Package)" } else { Write-Log "فشل مسح البيانات: $($p.Package) ← $($r.Text)" }
   return $ok
 }
 
@@ -437,15 +437,15 @@ function Export-Apks {
   foreach ($p in $pkgs) {
     $r = Invoke-Adb "shell pm path --user 0 $($p.Package)"
     $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
-    if ($paths.Count -eq 0) { Write-Log "$($p.Package): لا يوجد ملف APK ← $($r.Text)"; $fail++; continue }
+    if ($paths.Count -eq 0) { Write-Log "لا يوجد ملف APK: $($p.Package) ← $($r.Text)"; $fail++; continue }
     $dest = Join-Path $dlg.SelectedPath $p.Package
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
     $good = $true
     foreach ($ap in $paths) {
       $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
-      if ($pr.Code -ne 0) { $good = $false; Write-Log "$($p.Package): فشل سحب $ap ← $($pr.Text)" }
+      if ($pr.Code -ne 0) { $good = $false; Write-Log "فشل سحب ${ap}: $($p.Package) ← $($pr.Text)" }
     }
-    if ($good) { $ok++; Write-Log "$($p.Package): حُفظ في $dest" } else { $fail++ }
+    if ($good) { $ok++; Write-Log "حُفظ في ${dest}: $($p.Package)" } else { $fail++ }
   }
   Set-Busy $false
   Write-Log "انتهى استخراج APK: نجح $ok، فشل $fail."
@@ -513,46 +513,49 @@ function Set-AllVisible([bool]$Value) {
 }
 
 # ---------- نافذة Wi-Fi ----------
-function Show-WifiDialog {
+function Show-WifiDialog([string]$PreviewPath = '') {
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'الاتصال عبر Wi-Fi'
-  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $true
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
   $f.Font = $UiFont; $f.BackColor = $ColBack; $f.ForeColor = $ColText
   $f.ClientSize = New-Object System.Drawing.Size(560, 330)
   $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
   $f.MaximizeBox = $false; $f.MinimizeBox = $false
 
-  $info = New-Object System.Windows.Forms.Label
+  $info = New-RtlLabel
+  $info.Dock = 'None'
   $info.Location = New-Object System.Drawing.Point(15, 12)
   $info.Size = New-Object System.Drawing.Size(530, 100)
-  $info.Text = "في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`n1. أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`n2. أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
+  $info.Text = ""في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`n1. أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`n2. أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
   $f.Controls.Add($info)
 
   $mk = {
     param($y, $label)
-    $l = New-Object System.Windows.Forms.Label
-    $l.Location = New-Object System.Drawing.Point(15, ($y + 4)); $l.Size = New-Object System.Drawing.Size(190, 26); $l.Text = $label
-    $t = New-Object System.Windows.Forms.TextBox
-    $t.Location = New-Object System.Drawing.Point(215, $y); $t.Size = New-Object System.Drawing.Size(330, 28)
-    $t.RightToLeft = 'No'; $t.BackColor = $ColWhite; $t.ForeColor = $ColText
-    $f.Controls.Add($l); $f.Controls.Add($t)
-    return $t
+    $l = New-RtlLabel $label
+    $l.Dock = 'None'
+    $l.Location = New-Object System.Drawing.Point(355, $y); $l.Size = New-Object System.Drawing.Size(190, 32)
+    $ib = New-InputBox $true
+    $ib[0].Dock = 'None'
+    $ib[0].Location = New-Object System.Drawing.Point(15, $y); $ib[0].Size = New-Object System.Drawing.Size(330, 32)
+    $f.Controls.Add($l); $f.Controls.Add($ib[0])
+    return $ib[1]
   }
-  $tbPair = & $mk 120 'عنوان الإقران IP:Port'
-  $tbCode = & $mk 160 'رمز الإقران'
-  $tbConn = & $mk 225 'عنوان الاتصال IP:Port'
+  $tbPair = & $mk 124 'عنوان الإقران IP:Port'
+  $tbCode = & $mk 168 'رمز الإقران'
+  $tbConn = & $mk 212 'عنوان الاتصال IP:Port'
 
   $btnPair = New-Object System.Windows.Forms.Button
-  $btnPair.Text = 'إقران'; $btnPair.Size = New-Object System.Drawing.Size(160, 34)
-  $btnPair.Location = New-Object System.Drawing.Point(15, 270); $btnPair.BackColor = $ColWhite
+  $btnPair.Text = 'إقران'; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
+  $btnPair.Location = New-Object System.Drawing.Point(385, 276); $btnPair.BackColor = $ColWhite
   $btnConn = New-Object System.Windows.Forms.Button
-  $btnConn.Text = 'اتصال'; $btnConn.Size = New-Object System.Drawing.Size(160, 34)
-  $btnConn.Location = New-Object System.Drawing.Point(200, 270); $btnConn.BackColor = $ColWhite
+  $btnConn.Text = 'اتصال'; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
+  $btnConn.Location = New-Object System.Drawing.Point(200, 276); $btnConn.BackColor = $ColWhite
   $btnClose = New-Object System.Windows.Forms.Button
-  $btnClose.Text = 'إغلاق'; $btnClose.Size = New-Object System.Drawing.Size(160, 34)
-  $btnClose.Location = New-Object System.Drawing.Point(385, 270); $btnClose.BackColor = $ColWhite
+  $btnClose.Text = 'إغلاق'; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
+  $btnClose.Location = New-Object System.Drawing.Point(15, 276); $btnClose.BackColor = $ColWhite
   $btnClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
+  foreach ($b in @($btnPair, $btnConn, $btnClose)) { $b.FlatStyle = 'Flat'; $b.ForeColor = $ColText; $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(190,195,202) }
   $f.CancelButton = $btnClose
 
   $btnPair.Add_Click({ Safe {
@@ -571,10 +574,113 @@ function Show-WifiDialog {
     for ($i = 0; $i -lt $script:Serials.Count; $i++) { if ($script:Serials[$i][0] -eq $a) { $cbDevices.SelectedIndex = $i } }
     Show-Info $r.Text
   } })
+  if ($PreviewPath) {
+    $tbPair.Text = '192.168.1.20:37123'; $tbCode.Text = '482913'; $tbConn.Text = '192.168.1.20:41555'
+    $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(40, 40)
+    $f.Show(); Save-Shot $f $PreviewPath; $f.Close(); return
+  }
   [void]$f.ShowDialog($form)
 }
 
 # ---------- الواجهة ----------
+$ArabicRx = New-Object System.Text.RegularExpressions.Regex('[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
+$TF = [System.Windows.Forms.TextFormatFlags]
+
+# نص عربي محاذى لليمين برسم مباشر، حتى لا تنعكس المحاذاة ولا يُقص الخط
+function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
+  $p = New-Object System.Windows.Forms.Panel
+  $p.Text = $Text; $p.Dock = 'Fill'; $p.Tag = $Align
+  $p.Margin = New-Object System.Windows.Forms.Padding(4)
+  $p.Add_TextChanged({ $this.Invalidate() })
+  $p.Add_Resize({ $this.Invalidate() })
+  $p.Add_Paint({
+    param($s, $e)
+    $t = [string]$s.Text
+    $f = $TF::NoPrefix -bor $TF::RightToLeft
+    if ($s.Tag -eq 'Center') { $f = $f -bor $TF::HorizontalCenter } else { $f = $f -bor $TF::Right }
+    if ($t.Contains("`n")) {
+      $f = $f -bor $TF::WordBreak
+      $sz = [System.Windows.Forms.TextRenderer]::MeasureText($e.Graphics, $t, $s.Font, (New-Object System.Drawing.Size($s.ClientSize.Width, 2000)), $f)
+      $y = [math]::Max(0, [int](($s.ClientSize.Height - $sz.Height) / 2))
+      $r = New-Object System.Drawing.Rectangle(0, $y, $s.ClientSize.Width, ($s.ClientSize.Height - $y))
+    } else {
+      $f = $f -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+      $r = New-Object System.Drawing.Rectangle(0, 0, $s.ClientSize.Width, $s.ClientSize.Height)
+    }
+    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $s.Font, $r, $ColText, $f)
+  })
+  return $p
+}
+
+# قائمة منسدلة بارتفاع كاف ونص عربي محاذى لليمين
+function Set-ComboRtl($cb) {
+  $cb.DrawMode = 'OwnerDrawFixed'
+  $cb.ItemHeight = 26
+  $cb.Add_DrawItem({
+    param($s, $e)
+    $e.DrawBackground()
+    if ($e.Index -lt 0) { return }
+    $t = [string]$s.Items[$e.Index]
+    $sel = ($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0
+    if ($sel -and -not (($e.State -band [System.Windows.Forms.DrawItemState]::ComboBoxEdit) -ne 0)) { $c = [System.Drawing.SystemColors]::HighlightText } else { $c = $ColText }
+    if (($e.State -band [System.Windows.Forms.DrawItemState]::ComboBoxEdit) -ne 0) {
+      $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds); $c = $ColText
+    }
+    $f = $TF::NoPrefix -bor $TF::RightToLeft -bor $TF::Right -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+    $r = New-Object System.Drawing.Rectangle(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 12), $e.Bounds.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $s.Font, $r, $c, $f)
+  })
+}
+
+# مربع نص يحاذي العربي لليمين والإنجليزي لليسار تلقائيا
+function Set-AutoDirection($tb) {
+  $tb.Add_TextChanged({
+    $want = 'No'
+    if ($ArabicRx.IsMatch($this.Text)) { $want = 'Yes' }
+    if ([string]$this.RightToLeft -ne $want) {
+      $pos = $this.Text.Length
+      $this.RightToLeft = $want
+      $this.SelectionStart = $pos
+    }
+  })
+}
+
+# مربع إدخال بارتفاع موحد مع باقي العناصر
+function New-InputBox([bool]$Ltr = $true, $Font = $null) {
+  $p = New-Object System.Windows.Forms.Panel
+  $p.Dock = 'Fill'; $p.BackColor = $ColWhite; $p.BorderStyle = 'FixedSingle'
+  $p.Margin = New-Object System.Windows.Forms.Padding(4)
+  $t = New-Object System.Windows.Forms.TextBox
+  $t.BorderStyle = 'None'; $t.BackColor = $ColWhite; $t.ForeColor = $ColText
+  if ($Font) { $t.Font = $Font }
+  if ($Ltr) { $t.RightToLeft = 'No' } else { $t.RightToLeft = 'Yes' }
+  $t.Anchor = 'Left, Right'
+  $p.Controls.Add($t)
+  $p.Add_Resize({
+    $tb = $this.Controls[0]
+    $tb.Width = $this.ClientSize.Width - 12
+    $tb.Location = New-Object System.Drawing.Point(6, [int](($this.ClientSize.Height - $tb.Height) / 2))
+  })
+  $p.Add_Click({ $this.Controls[0].Focus() })
+  return ,@($p, $t)
+}
+
+function Save-Shot($frm, [string]$Path) {
+  $frm.Refresh()
+  for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+  $b = $frm.Bounds
+  $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+  try {
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $g.Dispose()
+  } catch {
+    $frm.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $b.Width, $b.Height)))
+  }
+  $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+}
+
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $ColText
@@ -585,7 +691,7 @@ function New-Btn([string]$Text, $Back) {
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "$AppName $AppVersion   -   xq55.com"
-$form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $true
+$form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $ColBack; $form.ForeColor = $ColText
 $form.Size = New-Object System.Drawing.Size(1150, 800)
 $form.MinimumSize = New-Object System.Drawing.Size(950, 650)
@@ -615,6 +721,9 @@ $grid.DefaultCellStyle.SelectionForeColor = $ColText
 $grid.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
 $grid.EnableHeadersVisualStyles = $true
 $grid.RowTemplate.Height = 44
+$grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
+$grid.ColumnHeadersHeight = 38
+$grid.BorderStyle = 'FixedSingle'
 
 # الجدول يُملأ مباشرة دون ربط بيانات، وهذا أضمن في PowerShell
 $script:GridError = $null
@@ -657,6 +766,22 @@ $grid.Add_KeyDown({
     $e.Handled = $true
   }
 })
+# رسم النص: العربي من اليمين والإنجليزي من اليسار، والرأس بنفس القاعدة
+$grid.Add_CellPainting({
+  param($s, $e)
+  if ($e.ColumnIndex -lt 0) { return }
+  $name = $grid.Columns[$e.ColumnIndex].Name
+  if ($name -eq 'Sel' -or $name -eq 'Icon') { return }
+  $e.Paint($e.CellBounds, ([System.Windows.Forms.DataGridViewPaintParts]::All -bxor [System.Windows.Forms.DataGridViewPaintParts]::ContentForeground))
+  if ($e.RowIndex -lt 0) { $t = [string]$e.Value } else { $t = [string]$e.FormattedValue }
+  $f = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+  if ($ArabicRx.IsMatch($t)) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
+  $r = New-Object System.Drawing.Rectangle(($e.CellBounds.X + 8), $e.CellBounds.Y, ($e.CellBounds.Width - 16), $e.CellBounds.Height)
+  $font = $e.CellStyle.Font
+  if (-not $font) { $font = $grid.Font }
+  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $font, $r, $ColText, $f)
+  $e.Handled = $true
+})
 $grid.Add_CellFormatting({
   param($s, $e)
   if ($e.ColumnIndex -eq 5 -and $e.Value) {
@@ -667,27 +792,25 @@ $grid.Add_CellFormatting({
 
 # لوحة الجهاز
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
-$devicePanel.Dock = 'Top'; $devicePanel.Height = 100; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
+$devicePanel.Dock = 'Top'; $devicePanel.Height = 104; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(8, 8, 8, 0)
 $devicePanel.ColumnCount = 5; $devicePanel.RowCount = 2
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 175)))
-[void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 42)))
+[void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 40)))
 [void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 
-$lblDev = New-Object System.Windows.Forms.Label
-$lblDev.Text = 'الجهاز:'; $lblDev.Dock = 'Fill'; $lblDev.TextAlign = 'MiddleRight'
+$lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
 $cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $ColWhite
-$cbDevices.Margin = New-Object System.Windows.Forms.Padding(4, 8, 4, 4)
+$cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
+Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
 $btnLoad    = New-Btn 'تحميل التطبيقات' $ColSafe; $btnLoad.Dock = 'Fill'
-$lblInfo = New-Object System.Windows.Forms.Label
-$lblInfo.Dock = 'Fill'; $lblInfo.TextAlign = 'MiddleRight'
-$lblInfo.Text = 'صِل جهازك ثم اضغط تحديث الأجهزة.'
+$lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $devicePanel.Controls.Add($lblDev, 0, 0)
 $devicePanel.Controls.Add($cbDevices, 1, 0)
 $devicePanel.Controls.Add($btnDevices, 2, 0)
@@ -699,6 +822,7 @@ $devicePanel.SetColumnSpan($lblInfo, 5)
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
 $filterPanel.Dock = 'Top'; $filterPanel.Height = 48; $filterPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+[void]$filterPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $filterPanel.ColumnCount = 6; $filterPanel.RowCount = 1
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 70)))
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
@@ -706,22 +830,21 @@ $filterPanel.ColumnCount = 6; $filterPanel.RowCount = 1
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
 [void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 230)))
-$lblSearch = New-Object System.Windows.Forms.Label
-$lblSearch.Text = 'بحث:'; $lblSearch.Dock = 'Fill'; $lblSearch.TextAlign = 'MiddleRight'
-$tbSearch = New-Object System.Windows.Forms.TextBox
-$tbSearch.Dock = 'Fill'; $tbSearch.RightToLeft = 'No'; $tbSearch.BackColor = $ColWhite
-$tbSearch.Margin = New-Object System.Windows.Forms.Padding(4, 8, 4, 4)
+$lblSearch = New-RtlLabel 'بحث:'
+$searchBox = New-InputBox $true
+$searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
+Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
 $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $ColWhite
-$cbFilter.Margin = New-Object System.Windows.Forms.Padding(4, 8, 4, 4)
+$cbFilter.Margin = New-Object System.Windows.Forms.Padding(4)
+Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $ColWhite; $btnAll.Dock = 'Fill'
 $btnNone = New-Btn 'إلغاء التحديد' $ColWhite; $btnNone.Dock = 'Fill'
-$lblCount = New-Object System.Windows.Forms.Label
-$lblCount.Dock = 'Fill'; $lblCount.TextAlign = 'MiddleCenter'; $lblCount.Text = 'المعروض: 0   •   المحدد: 0'
+$lblCount = New-RtlLabel 'المعروض: 0   •   المحدد: 0' 'Center'
 $filterPanel.Controls.Add($lblSearch, 0, 0)
-$filterPanel.Controls.Add($tbSearch, 1, 0)
+$filterPanel.Controls.Add($searchPanel, 1, 0)
 $filterPanel.Controls.Add($cbFilter, 2, 0)
 $filterPanel.Controls.Add($btnAll, 3, 0)
 $filterPanel.Controls.Add($btnNone, 4, 0)
@@ -729,7 +852,7 @@ $filterPanel.Controls.Add($lblCount, 5, 0)
 
 # أزرار الإجراءات: صفان متساويان
 $actionsTable = New-Object System.Windows.Forms.TableLayoutPanel
-$actionsTable.Dock = 'Bottom'; $actionsTable.Height = 96; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$actionsTable.Dock = 'Bottom'; $actionsTable.Height = 88; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
 $actionsTable.ColumnCount = 5; $actionsTable.RowCount = 2
 for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 20))) }
 [void]$actionsTable.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
@@ -753,34 +876,39 @@ for ($i = 0; $i -lt $btns.Count; $i++) {
 
 # سطر أوامر ADB
 $shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$shellPanel.Dock = 'Bottom'; $shellPanel.Height = 46; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+$shellPanel.Dock = 'Bottom'; $shellPanel.Height = 48; $shellPanel.Padding = New-Object System.Windows.Forms.Padding(8, 4, 8, 4)
+[void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 130)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 150)))
-$lblShell = New-Object System.Windows.Forms.Label
-$lblShell.Text = 'أمر adb shell:'; $lblShell.Dock = 'Fill'; $lblShell.TextAlign = 'MiddleRight'
-$tbShell = New-Object System.Windows.Forms.TextBox
-$tbShell.Dock = 'Fill'; $tbShell.RightToLeft = 'No'; $tbShell.Font = $MonoFont; $tbShell.BackColor = $ColWhite
-$tbShell.Margin = New-Object System.Windows.Forms.Padding(4, 8, 4, 4)
+$lblShell = New-RtlLabel 'أمر adb shell:'
+$shellBox = New-InputBox $true $MonoFont
+$shellInput = $shellBox[0]; $tbShell = $shellBox[1]
 $bShell = New-Btn 'تنفيذ' $ColWhite; $bShell.Dock = 'Fill'
 $shellPanel.Controls.Add($lblShell, 0, 0)
-$shellPanel.Controls.Add($tbShell, 1, 0)
+$shellPanel.Controls.Add($shellInput, 1, 0)
 $shellPanel.Controls.Add($bShell, 2, 0)
 
 # السجل
+$logPanel = New-Object System.Windows.Forms.Panel
+$logPanel.Dock = 'Bottom'; $logPanel.Height = 164; $logPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 12)
 $logBox = New-Object System.Windows.Forms.TextBox
-$logBox.Dock = 'Bottom'; $logBox.Height = 150
+$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'Yes'
+$logPanel.Controls.Add($logBox)
 $logBox.Multiline = $true; $logBox.ReadOnly = $true; $logBox.ScrollBars = 'Vertical'
 $logBox.BackColor = $ColWhite; $logBox.ForeColor = $ColText
 
 # ترتيب الإضافة يحدد ترتيب الالتصاق
-$form.Controls.Add($grid)
+$gridPanel = New-Object System.Windows.Forms.Panel
+$gridPanel.Dock = 'Fill'; $gridPanel.Padding = New-Object System.Windows.Forms.Padding(12, 4, 12, 4)
+$gridPanel.Controls.Add($grid)
+$form.Controls.Add($gridPanel)
 $form.Controls.Add($filterPanel)
 $form.Controls.Add($devicePanel)
 $form.Controls.Add($actionsTable)
 $form.Controls.Add($shellPanel)
-$form.Controls.Add($logBox)
+$form.Controls.Add($logPanel)
 
 # ---------- الأحداث ----------
 $cbDevices.Add_SelectedIndexChanged({
@@ -830,7 +958,45 @@ $runShell = {
 $bShell.Add_Click({ Safe $runShell })
 $tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter') { $e.SuppressKeyPress = $true; Safe $runShell } })
 
+function Show-Preview {
+  $script:Serials = @(,@('PREVIEW', 'offline'))
+  [void]$cbDevices.Items.Add('متصل   •   Pixel 11 Pro XL   •   XQ55DEMO0001')
+  $cbDevices.SelectedIndex = 0
+  $lblInfo.Text = "الشركة: Google   •   الطراز: Pixel 11 Pro XL   •   إصدار أندرويد: 17   •   مستوى SDK: 37`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."
+  $rnd = New-Object System.Random 5
+  $samples = @(
+    @('com.google.android.apps.accessibility.voiceaccess', 'Voice Access', 1, 1, 1),
+    @('com.android.chrome', 'Chrome', 1, 1, 1),
+    @('com.whatsapp', 'واتساب', 0, 1, 1),
+    @('com.alrajhi.mobile', 'الراجحي', 0, 1, 1),
+    @('com.google.android.youtube', 'YouTube', 1, 1, 0),
+    @('com.android.egg', 'Android Easter Egg', 1, 0, 1),
+    @('com.google.android.apps.privacy.wildlife', 'Private Compute Services', 1, 1, 1),
+    @('com.google.android.apps.messaging', 'الرسائل', 1, 1, 1)
+  )
+  foreach ($a in $samples) {
+    Add-AppRow $a[0] $a[1] ($a[2] -eq 1) ($a[3] -eq 1) ($a[4] -eq 1)
+    $bmp = New-Object System.Drawing.Bitmap(40, 40)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, $rnd.Next(40,220), $rnd.Next(40,220), $rnd.Next(40,220)))), 2, 2, 36, 36)
+    $g.Dispose()
+    $script:Icons[$a[0]] = $bmp
+  }
+  Apply-Filter
+  Write-Log "$AppName $AppVersion"
+  Write-Log 'تم تحميل 414 تطبيق.'
+  Write-Log 'حُذف: com.google.android.apps.accessibility.voiceaccess'
+  Write-Log "انتهى «إزالة»: نجح 2، فشل 0."
+  $tbSearch.Text = ''
+  $tbShell.Text = 'pm list packages -d'
+  Save-Shot $form $env:XQ55_PREVIEW
+  Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png')
+  $form.Close()
+}
+
 $form.Add_Shown({
+  if ($env:XQ55_PREVIEW) { Show-Preview; return }
   Write-Log "$AppName $AppVersion"
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
   $script:Adb = Find-Adb
