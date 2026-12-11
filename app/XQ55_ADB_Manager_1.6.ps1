@@ -39,7 +39,13 @@ $LogoImage = $null
 if (Test-Path $LogoPath) {
   try {
     $AppIcon = New-Object System.Drawing.Icon($LogoPath)
-    $LogoImage = (New-Object System.Drawing.Icon($LogoPath, 64, 64)).ToBitmap()
+    $png = Join-Path $PSScriptRoot 'assets\xq55-256.png'
+    if (Test-Path $png) {
+      $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($png))
+      $tmp = [System.Drawing.Image]::FromStream($ms)
+      $LogoImage = New-Object System.Drawing.Bitmap($tmp)
+      $tmp.Dispose(); $ms.Dispose()
+    }
   } catch { }
 }
 $ColBack   = [System.Drawing.Color]::FromArgb(246,247,249)
@@ -666,7 +672,7 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   if ($Ltr) { $t.RightToLeft = 'No' } else { $t.RightToLeft = 'Yes' }
   $p.Add_Click({ $this.Controls[0].Focus() })
   if ($Multi) {
-    $t.Multiline = $true; $t.ScrollBars = 'Vertical'; $t.WordWrap = $true; $t.Dock = 'Fill'
+    $t.Multiline = $true; $t.ScrollBars = 'None'; $t.WordWrap = $true; $t.Dock = 'Fill'
     $p.Padding = New-Object System.Windows.Forms.Padding(6, 6, 6, 4)
     $p.Controls.Add($t)
     return ,@($p, $t)
