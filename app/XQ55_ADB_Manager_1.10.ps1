@@ -930,6 +930,17 @@ function Get-InkCenter($Font) {
 }
 
 
+function Set-InputPosition($p) {
+  if (-not $p -or $p.Controls.Count -eq 0) { return }
+  $tb = $p.Controls[0]
+  if ($tb.Multiline) { return }
+  $y = [int][math]::Round($p.ClientSize.Height / 2.0 - (Get-InkCenter $tb.Font))
+  $y = [math]::Max(1, [math]::Min($y, $p.ClientSize.Height - $tb.Height - 1))
+  if ($tb.Top -ne $y -or $tb.Left -ne 8 -or $tb.Width -ne ($p.ClientSize.Width - 16)) {
+    $tb.SetBounds(8, $y, [math]::Max(10, $p.ClientSize.Width - 16), $tb.Height)
+  }
+}
+
 # مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
 function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
@@ -963,13 +974,9 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   }
   $t.Anchor = 'Top, Left'
   $p.Controls.Add($t)
-  $p.Add_Resize({
-    $tb = $this.Controls[0]
-    $tb.Width = $this.ClientSize.Width - 16
-    $y = [int][math]::Round($this.ClientSize.Height / 2.0 - (Get-InkCenter $tb.Font))
-    $y = [math]::Max(1, [math]::Min($y, $this.ClientSize.Height - $tb.Height - 1))
-    $tb.SetBounds(8, $y, ($this.ClientSize.Width - 16), $tb.Height)
-  })
+  # يُعاد التوسيط عند أي تغيير في المقاس أو الخط، لأن الخط النهائي يصل بعد إضافة المربع إلى النافذة
+  $p.Add_Layout({ Set-InputPosition $this })
+  $t.Add_FontChanged({ Set-InputPosition $this.Parent })
   return ,@($p, $t)
 }
 
