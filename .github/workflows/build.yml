@@ -159,12 +159,15 @@ jobs:
           # ملف الإصدار المنشور لا يتغير بعد نشره، حتى تبقى بصمته المعلنة في XQ55.com صحيحة
           # لإعادة بنائه بنفس الرقم يكتب [rebuild] في رسالة الحفظ
           $msg = git log -1 --format=%B
-          if ((Test-Path "dist\$name.zip") -and ($msg -notmatch '\[rebuild\]')) {
-            Write-Host "dist\$name.zip exists, kept as published"
+          if ((Test-Path "dist\$name.7z") -and ($msg -notmatch '\[rebuild\]')) {
+            Write-Host "dist\$name.7z exists, kept as published"
           } else {
-            Compress-Archive -Path "pkg\$name" -DestinationPath "dist\$name.zip" -Force
+            # 7z بدل zip، وZIP يبقى للاختبار فقط ولا ينشر
+            Remove-Item "dist\$name.7z" -ErrorAction SilentlyContinue
+            & 7z a -t7z -mx=9 "dist\$name.7z" "pkg\$name" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z failed" }
           }
-          "$((Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower())  $name.zip" | Set-Content "dist\$name.zip.sha256" -Encoding ascii
+          "$((Get-FileHash "dist\$name.7z" -Algorithm SHA256).Hash.ToLower())  $name.7z" | Set-Content "dist\$name.7z.sha256" -Encoding ascii
           Copy-Item out\test-report.txt dist\
           Get-ChildItem -Recurse pkg | Select-Object -First 30 FullName
       - name: Start through the launcher and take screenshots
@@ -202,7 +205,7 @@ jobs:
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
           $bad = @()
-          foreach ($f in @(Get-Item "dist\$name.zip") + @(Get-ChildItem "pkg\$name" -Recurse -File)) {
+          foreach ($f in @(Get-Item "dist\$name.7z") + @(Get-ChildItem "pkg\$name" -Recurse -File)) {
             $o = & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation | Out-String
             if ($o -notmatch 'found no threats') { $bad += $f.FullName; Write-Host $o }
           }
@@ -216,9 +219,9 @@ jobs:
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
-          Copy-Item "dist\$name.zip" "$env:TEMP\$name.zip"
+          Copy-Item "dist\$name.7z" "$env:TEMP\$name.7z"
           New-Item -ItemType Directory -Force site-shots | Out-Null
-          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tools\site_shots.ps1 -Zip "$env:TEMP\$name.zip" -Folder "pkg\$name" -Out (Resolve-Path site-shots).Path
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tools\site_shots.ps1 -Zip "$env:TEMP\$name.7z" -Folder "pkg\$name" -Out (Resolve-Path site-shots).Path
           Copy-Item site-shots\*.png dist\ -ErrorAction SilentlyContinue
       - name: Commit build
         shell: bash

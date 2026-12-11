@@ -1,4 +1,4 @@
-XQ55 ADB Manager - version 1.24
+XQ55 ADB Manager - version 1.25
 XQ55.com
 Copyright (c) 2026 Abdulrahman Alenezi (XQ55). All rights reserved. See LICENSE.txt.
 
@@ -6,8 +6,9 @@ What it is
 A Windows program that manages the apps on an Android device over ADB: list apps with their names and icons, disable, enable, delete for the current user, restore, force stop, clear data, extract and install APKs, manage app permissions, and undo the last operation. It works on Android 17 and later, where the usual "pm uninstall" command is refused for system apps.
 
 Getting started
-1. Before extracting, right-click the zip file, choose Properties, tick "Unblock" at the bottom, then OK. Windows blocks files downloaded from the internet otherwise.
-2. Extract the zip anywhere, for example D:\, but not inside Program Files.
+1. The program comes as a .7z file. Windows 11 opens it directly; on Windows 10 use the free 7-Zip from 7-zip.org.
+   Before extracting, right-click the .7z file, choose Properties, tick "Unblock" at the bottom, then OK. Windows blocks files downloaded from the internet otherwise.
+2. Extract it anywhere, for example D:\, but not inside Program Files.
 3. Run "XQ55 ADB Manager.bat". On first run the program offers a desktop shortcut with the XQ55 logo.
 4. On the phone, enable Developer options and USB debugging, connect the cable and accept the "Allow USB debugging" prompt. Wireless debugging over Wi-Fi is also supported.
 5. If you extracted before unblocking, open the folder, type powershell in the address bar, press Enter and run:
