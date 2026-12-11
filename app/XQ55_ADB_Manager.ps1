@@ -1696,6 +1696,9 @@ function Do-Layout {
   $script:InLayout = $true
   try {
     $form.SuspendLayout()
+    # في النوافذ القصيرة تصغر الأسطر قليلا، فيتسع المكان للجدول
+    $dense = ($form.ClientSize.Height -lt (S 880))
+    if ($dense) { $script:RowH = (S 36) } else { $script:RowH = (S 40) }
     $topH = Layout-Top $W
     $topCard[0].Height = $topH + (S 16) + (S 16)
     # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
@@ -1708,7 +1711,9 @@ function Do-Layout {
       $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
       $actH = Place-Grid $btns 0 $WS (S 176) 2
       $actH += (S 8)
-      $actH += Place-Grid $extraBtns $actH $WS (S 176) 1
+      $actH += Place-Grid @($bPerms, $bUndo) $actH $WS (S 176) 2
+      Place $bUnlock 0 $actH $WS
+      $actH += $RowH
       $usedH = 0
       # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
       $minGrid = [math]::Max((S 300), $actH + (S 32))
@@ -1726,7 +1731,7 @@ function Do-Layout {
     $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
     if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
     # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
-    $rh = (S 44); if ($form.ClientSize.Height -lt (S 880)) { $rh = (S 36) }
+    $rh = (S 44); if ($dense) { $rh = (S 36) }
     if ($grid.RowTemplate.Height -ne $rh) {
       $grid.RowTemplate.Height = $rh
       foreach ($r in $grid.Rows) { $r.Height = $rh }
