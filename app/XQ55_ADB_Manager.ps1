@@ -1710,6 +1710,8 @@ function Do-Layout {
       $actH += (S 8)
       $actH += Place-Grid $extraBtns $actH $WS (S 176) 1
       $usedH = 0
+      # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
+      $minGrid = [math]::Max((S 300), $actH + (S 32))
     } else {
       $aw.Dock = 'Bottom'
       $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
@@ -1718,10 +1720,11 @@ function Do-Layout {
       $actH += Place-Grid $extraBtns $actH $W (S 148) 3
       $aw.Height = $actH + (S 16) + (S 8)
       $usedH = $aw.Height
+      $minGrid = (S 300)
     }
     # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
     $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
-    if ($free -lt (S 300)) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ((S 300) - $free)) }
+    if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
     # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
     $rh = (S 44); if ($form.ClientSize.Height -lt (S 880)) { $rh = (S 36) }
     if ($grid.RowTemplate.Height -ne $rh) {
