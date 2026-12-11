@@ -194,6 +194,16 @@ jobs:
           while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Get-ChildItem dist
+      - name: Explanation screenshots for the site
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          Copy-Item "dist\$name.zip" "$env:TEMP\$name.zip"
+          New-Item -ItemType Directory -Force site-shots | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tools\site_shots.ps1 -Zip "$env:TEMP\$name.zip" -Folder "pkg\$name" -Out (Resolve-Path site-shots).Path
+          Copy-Item site-shots\*.png dist\ -ErrorAction SilentlyContinue
       - name: Commit build
         shell: bash
         run: |
