@@ -355,7 +355,7 @@ function Load-Apps {
   Set-Busy $false
   Apply-Filter
   Write-Log "تم تحميل $count تطبيق."
-  if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly"
+  if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly" }
   Load-Icons
 }
 
