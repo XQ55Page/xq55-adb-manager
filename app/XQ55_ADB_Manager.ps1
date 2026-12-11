@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.15
+# الإصدار 1.16
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.15'
+$AppVersion = '1.16'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -1288,6 +1288,29 @@ try {
   $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
 } catch { $script:GridError = $_.Exception.Message }
 
+# عرض الأعمدة: الثابتة على أطول كلمة فيها، واسم التطبيق واسم الحزمة فقط قابلان للتغيير
+function Get-TextW([string]$Text, $Font) {
+  return [System.Windows.Forms.TextRenderer]::MeasureText($Text, $Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPrefix)).Width
+}
+function Set-FixedColumn([string]$Name, [string[]]$Values) {
+  $col = $grid.Columns[$Name]
+  $w = Get-TextW $col.HeaderText $StrongFont
+  foreach ($v in $Values) { $w = [math]::Max($w, (Get-TextW $v $UiFont)) }
+  $w += (S 24)
+  $col.MinimumWidth = [math]::Min($w, (S 20)); $col.Width = $w
+  $col.Resizable = [System.Windows.Forms.DataGridViewTriState]::False
+}
+try {
+  Set-FixedColumn 'Sel' @()
+  $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
+  Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
+  Set-FixedColumn 'Safety' @('آمن', 'بحذر', 'خطر')
+  Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
+  Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
+  $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
+  $grid.Columns['Package'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
+} catch { $script:GridError = $_.Exception.Message }
+
 $grid.Add_CurrentCellDirtyStateChanged({ if ($grid.IsCurrentCellDirty) { $grid.CommitEdit('CurrentCellChange') } })
 $grid.Add_CellValueChanged({
   param($s, $e)
@@ -1499,7 +1522,7 @@ $shellPanel.Dock = 'Top'; $shellPanel.Height = (S 40); $shellPanel.Padding = New
 $shellPanel.BackColor = $Theme.Card
 [void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
-[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', (S 128))))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', ((Get-TextW 'أمر adb shell:' $UiFont) + (S 16)))))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', (S 152))))
 $lblShell = New-RtlLabel 'أمر adb shell:'
