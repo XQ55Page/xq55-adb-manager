@@ -1250,6 +1250,7 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
 }
 
 function Save-Shot($frm, [string]$Path) {
+  if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
   $frm.Refresh()
   for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
   $b = $frm.Bounds

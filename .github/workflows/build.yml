@@ -163,6 +163,7 @@ jobs:
         run: |
           # شاشة المشغل 1024 في 768، فنحاول رفعها إلى FHD لتصوير البرنامج كما يظهر عند المستخدم
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
+          try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
           Add-Type -AssemblyName System.Windows.Forms
           Write-Host ("screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
           $ver = (Get-Content VERSION -Raw).Trim()
