@@ -12,6 +12,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   public static IntPtr Find(string part) {
@@ -42,10 +43,10 @@ $item = $sh.Namespace((Split-Path $zipFull)).ParseName((Split-Path $zipFull -Lea
 $item.InvokeVerb('properties')
 $h = [IntPtr]::Zero
 for ($i = 0; $i -lt 30 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $h = [W]::Find('Properties') }
-if ($h -ne [IntPtr]::Zero) { Shot $h (Join-Path $Out 'site_unblock.png') } else { 'properties window not found' }
+if ($h -ne [IntPtr]::Zero) { Shot $h (Join-Path $Out 'site_unblock.png'); [W]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep 2 } else { 'properties window not found' }
 # مجلد البرنامج بعد فك الضغط
 Start-Process explorer.exe (Resolve-Path $Folder).Path
 $leaf = Split-Path $Folder -Leaf
 $h2 = [IntPtr]::Zero
 for ($i = 0; $i -lt 30 -and $h2 -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $h2 = [W]::Find($leaf) }
-if ($h2 -ne [IntPtr]::Zero) { [W]::MoveWindow($h2, 40, 40, 900, 520, $true) | Out-Null; Start-Sleep 2; Shot $h2 (Join-Path $Out 'site_folder.png') } else { 'folder window not found' }
+if ($h2 -ne [IntPtr]::Zero) { [W]::MoveWindow($h2, 40, 40, 900, 520, $true) | Out-Null; Start-Sleep 5; Shot $h2 (Join-Path $Out 'site_folder.png') } else { 'folder window not found' }
