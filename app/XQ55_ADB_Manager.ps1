@@ -1998,7 +1998,7 @@ function Show-Preview {
     $row = $grid.Rows[$ri]
     $tx = Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)
     $Tip.SetToolTip($grid, $tx)
-    $Tip.Show($tx, $grid, $rr.X, $rr.Bottom + (S 4), 8000)
+    $Tip.Show($tx, $grid, (S 300), $rr.Bottom + (S 4), 8000)
     Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_explain.png')
     $Tip.Hide($grid)
   } catch { }
