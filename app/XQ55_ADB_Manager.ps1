@@ -413,7 +413,10 @@ function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
     else { $lines += 'أمان الحذف: بحذر. حذفه قد يوقف ميزة تعتمد عليها.' }
   } else { $lines += 'أمان الحذف: غير مصنّف. التطبيق ليس في القائمة المجتمعية.' }
   $d = $null
-  if ($SafetyDesc.TryGetValue($Pkg, [ref]$d)) { $lines += 'الوصف من القائمة المجتمعية:'; $lines += $d }
+  if ($SafetyDesc.TryGetValue($Pkg, [ref]$d)) {
+    $d = ($d -replace '\(?\s*https?://[^\s)]+\s*\)?', '' -replace '\[([^\]]*)\]', '$1' -replace '\s{2,}', ' ').Trim()
+    if ($d) { $lines += 'الوصف من القائمة المجتمعية:'; $lines += $d }
+  }
   return ($lines -join "`r`n")
 }
 function Get-Safety([string]$Pkg) {
@@ -947,12 +950,12 @@ function Show-Permissions([string]$Shot) {
   $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
   $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
   if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
-  $f.ClientSize = New-Object System.Drawing.Size((S 560), (S 520))
+  $f.ClientSize = New-Object System.Drawing.Size((S 640), (S 520))
   $hint = New-RtlLabel 'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'
   $hint.Dock = 'None'; $hint.Font = $CaptionFont
-  $hint.SetBounds((S 16), (S 8), (S 528), (S 48))
+  $hint.SetBounds((S 16), (S 8), (S 608), (S 48))
   $pg = New-Object System.Windows.Forms.DataGridView
-  $pg.SetBounds((S 16), (S 60), (S 528), (S 392))
+  $pg.SetBounds((S 16), (S 60), (S 608), (S 392))
   $pg.AllowUserToAddRows = $false; $pg.AllowUserToDeleteRows = $false; $pg.AllowUserToResizeRows = $false
   $pg.RowHeadersVisible = $false; $pg.SelectionMode = 'FullRowSelect'; $pg.MultiSelect = $false
   $pg.BackgroundColor = $Theme.Card; $pg.BorderStyle = 'FixedSingle'; $pg.CellBorderStyle = 'SingleHorizontal'; $pg.GridColor = $Theme.Stroke
@@ -966,6 +969,15 @@ function Show-Permissions([string]$Shot) {
   $i2 = $pg.Columns.Add('Perm', 'الاسم في النظام'); $pg.Columns[$i2].ReadOnly = $true; $pg.Columns[$i2].AutoSizeMode = 'Fill'
   $pg.Columns[$i2].DefaultCellStyle.Font = $CaptionFont; $pg.Columns[$i2].DefaultCellStyle.Alignment = 'MiddleLeft'
   foreach ($c in $pg.Columns) { $c.Resizable = 'False'; $c.SortMode = 'NotSortable' }
+  # اسم الصلاحية في النظام إنجليزي، فيُكتب من اليسار
+  $pg.Add_CellPainting({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
+    $e2.PaintBackground($e2.CellBounds, $true)
+    $r = $e2.CellBounds; $r.Inflate(-(S 10), 0)
+    [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, $Theme.TextPrimary, [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
+    $e2.Handled = $true
+  })
   $fill = {
     $pg.Rows.Clear()
     foreach ($x in (Get-AppPermissions $p.Package)) { [void]$pg.Rows.Add($x.Granted, $x.Name, $x.Perm) }
@@ -1265,7 +1277,7 @@ $TipFont = $UiFont
 $Tip.Add_Popup({
   param($s, $e)
   $t = $s.GetToolTip($e.AssociatedControl)
-  $sz = Measure-Text $t $TipFont (S 380)
+  $sz = Measure-Text $t $TipFont (S 460)
   $e.ToolTipSize = New-Object System.Drawing.Size(($sz.Width + (S 24)), ($sz.Height + (S 16)))
 })
 $Tip.Add_Draw({
@@ -1983,7 +1995,9 @@ function Show-Preview {
   try {
     $ri = 1; $rr = $grid.GetCellDisplayRectangle(2, $ri, $false)
     $row = $grid.Rows[$ri]
-    $Tip.Show((Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)), $grid, $rr.X + (S 40), $rr.Bottom + (S 4), 8000)
+    $tx = Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)
+    $Tip.SetToolTip($grid, $tx)
+    $Tip.Show($tx, $grid, $rr.X, $rr.Bottom + (S 4), 8000)
     Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_explain.png')
     $Tip.Hide($grid)
   } catch { }
