@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.8
+# الإصدار 1.9
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.8'
+$AppVersion = '1.9'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -660,9 +660,9 @@ function Show-WifiDialog([string]$PreviewPath = '') {
 
   $info = New-RtlLabel
   $info.Dock = 'None'
-  $info.Location = New-Object System.Drawing.Point(15, 12)
-  $info.Size = New-Object System.Drawing.Size(530, 100)
-  $info.Text = "في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`n1. أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`n2. أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
+  $info.Location = New-Object System.Drawing.Point(16, 8)
+  $info.Size = New-Object System.Drawing.Size(528, 108)
+  $info.Text = "في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`nأولا: أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`nثانيا: أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
   $f.Controls.Add($info)
 
   $mk = {
@@ -720,6 +720,51 @@ function Show-WifiDialog([string]$PreviewPath = '') {
 $ArabicRx = New-Object System.Text.RegularExpressions.Regex('[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
 $TF = [System.Windows.Forms.TextFormatFlags]
 
+# ---------- رسم النصوص ----------
+# القاعدة: النص في المنتصف عموديا، العربي من اليمين والإنجليزي من اليسار، ولا تُقسم الكلمة بين سطرين
+function Get-TextFlags([string]$Text, [string]$Align) {
+  $f = $TF::SingleLine -bor $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::EndEllipsis
+  $ar = $ArabicRx.IsMatch($Text)
+  if ($ar) { $f = $f -bor $TF::RightToLeft }
+  if ($Align -eq 'Center') { $f = $f -bor $TF::HorizontalCenter }
+  elseif ($Align -eq 'Auto' -and -not $ar) { $f = $f -bor $TF::Left }
+  else { $f = $f -bor $TF::Right }
+  return $f
+}
+function Get-WrappedLines([string]$Text, $Font, [int]$Width) {
+  $lines = New-Object System.Collections.ArrayList
+  $big = New-Object System.Drawing.Size(100000, 1000)
+  foreach ($para in ($Text -split "`r?`n")) {
+    $cur = ''
+    foreach ($w in ($para -split ' ')) {
+      if (-not $w) { continue }
+      if ($cur) { $try = "$cur $w" } else { $try = $w }
+      $sz = [System.Windows.Forms.TextRenderer]::MeasureText($try, $Font, $big, ($TF::SingleLine -bor $TF::NoPrefix))
+      if ($sz.Width -le $Width -or -not $cur) { $cur = $try } else { [void]$lines.Add($cur); $cur = $w }
+    }
+    [void]$lines.Add($cur)
+  }
+  return ,$lines
+}
+function Get-LineHeight($Font) { return [int]($Font.Height * 1.3) }
+function Measure-Text([string]$Text, $Font, [int]$Width) {
+  $lines = Get-WrappedLines $Text $Font $Width
+  $big = New-Object System.Drawing.Size(100000, 1000)
+  $w = 0
+  foreach ($ln in $lines) { $w = [math]::Max($w, [System.Windows.Forms.TextRenderer]::MeasureText($ln, $Font, $big, ($TF::SingleLine -bor $TF::NoPrefix)).Width) }
+  return New-Object System.Drawing.Size($w, ($lines.Count * (Get-LineHeight $Font)))
+}
+function Draw-Text($g, [string]$Text, $Font, $Rect, $Color, [string]$Align = 'Right') {
+  $lines = Get-WrappedLines $Text $Font $Rect.Width
+  $lh = Get-LineHeight $Font
+  $y = $Rect.Y + [int](($Rect.Height - $lines.Count * $lh) / 2)
+  foreach ($ln in $lines) {
+    $r = New-Object System.Drawing.Rectangle($Rect.X, $y, $Rect.Width, $lh)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $ln, $Font, $r, $Color, (Get-TextFlags $ln $Align))
+    $y += $lh
+  }
+}
+
 # نص عربي محاذى لليمين برسم مباشر، حتى لا تنعكس المحاذاة ولا يُقص الخط
 function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
   $p = New-Object System.Windows.Forms.Panel
@@ -729,19 +774,8 @@ function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
   $p.Add_Resize({ $this.Invalidate() })
   $p.Add_Paint({
     param($s, $e)
-    $t = [string]$s.Text
-    $f = $TF::NoPrefix -bor $TF::RightToLeft
-    if ($s.Tag -eq 'Center') { $f = $f -bor $TF::HorizontalCenter } else { $f = $f -bor $TF::Right }
-    if ($t.Contains("`n")) {
-      $f = $f -bor $TF::WordBreak
-      $sz = [System.Windows.Forms.TextRenderer]::MeasureText($e.Graphics, $t, $s.Font, (New-Object System.Drawing.Size($s.ClientSize.Width, 2000)), $f)
-      $y = [math]::Max(0, [int](($s.ClientSize.Height - $sz.Height) / 2))
-      $r = New-Object System.Drawing.Rectangle(0, $y, $s.ClientSize.Width, ($s.ClientSize.Height - $y))
-    } else {
-      $f = $f -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
-      $r = New-Object System.Drawing.Rectangle(0, 0, $s.ClientSize.Width, $s.ClientSize.Height)
-    }
-    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $s.Font, $r, $ColText, $f)
+    $al = 'Right'; if ($s.Tag -eq 'Center') { $al = 'Center' }
+    Draw-Text $e.Graphics ([string]$s.Text) $s.Font $s.ClientRectangle $ColText $al
   })
   return $p
 }
@@ -838,7 +872,7 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   $p.Add_Resize({
     $tb = $this.Controls[0]
     $tb.Width = $this.ClientSize.Width - 16
-    $tb.Location = New-Object System.Drawing.Point(8, [int](($this.ClientSize.Height - $tb.Height) / 2))
+    $tb.Location = New-Object System.Drawing.Point(8, [math]::Max(0, [int][math]::Floor(($this.ClientSize.Height - $tb.Height) / 2) - 1))
   })
   return ,@($p, $t)
 }
@@ -866,7 +900,7 @@ $TipFont = $UiFont
 $Tip.Add_Popup({
   param($s, $e)
   $t = $s.GetToolTip($e.AssociatedControl)
-  $sz = [System.Windows.Forms.TextRenderer]::MeasureText($t, $TipFont, (New-Object System.Drawing.Size(380, 2000)), ($TF::WordBreak -bor $TF::RightToLeft -bor $TF::NoPrefix))
+  $sz = Measure-Text $t $TipFont 380
   $e.ToolTipSize = New-Object System.Drawing.Size(($sz.Width + 24), ($sz.Height + 16))
 })
 $Tip.Add_Draw({
@@ -875,7 +909,7 @@ $Tip.Add_Draw({
   $pen = New-Object System.Drawing.Pen($Theme.ControlStroke)
   $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
   $r = New-Object System.Drawing.Rectangle(12, 8, ($e.Bounds.Width - 24), ($e.Bounds.Height - 16))
-  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.ToolTipText, $TipFont, $r, $ColText, ($TF::Right -bor $TF::RightToLeft -bor $TF::WordBreak -bor $TF::NoPrefix))
+  Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $ColText 'Right'
 })
 function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
 
