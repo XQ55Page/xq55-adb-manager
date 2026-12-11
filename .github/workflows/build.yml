@@ -143,7 +143,7 @@ jobs:
           Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt "$files\assets\"
           Copy-Item app\assets\icons "$files\assets\icons" -Recurse
           Copy-Item out\xq55-helper.jar "$files\helper\"
-          Copy-Item app\README_AR.txt $root
+          Copy-Item app\README_AR.txt, app\README_EN.txt $root
           Copy-Item LICENSE.txt $root
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
           Expand-Archive pt.zip -DestinationPath ptx
