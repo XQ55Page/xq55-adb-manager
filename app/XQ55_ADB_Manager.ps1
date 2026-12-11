@@ -1037,6 +1037,11 @@ function Save-Shot($frm, [string]$Path) {
   for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
   $b = $frm.Bounds
   $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+  $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  if ($b.Right -gt $scr.Right -or $b.Bottom -gt $scr.Bottom) {
+    $frm.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $b.Width, $b.Height)))
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose(); return
+  }
   try {
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
@@ -1122,6 +1127,8 @@ $form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $Theme.Surface; $form.ForeColor = $Theme.TextPrimary
 $form.KeyPreview = $true
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+# للاختبار فقط: محاكاة مساحة عمل شاشة أخرى، مثل FHD بتكبير 150%
+if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { $wa = New-Object System.Drawing.Rectangle(0, 0, [int]$Matches[1], [int]$Matches[2]) }
 # المقاس المناسب لشاشة FHD بدقة 100%: 1440 في 900، ويكبر مع معامل الشاشة، ولا يتجاوز 92% من مساحة العمل
 $form.Size = New-Object System.Drawing.Size([math]::Min((S 1440), [int]($wa.Width * 0.92)), [math]::Min((S 900), [int]($wa.Height * 0.92)))
 $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Width), [math]::Min((S 640), $wa.Height))
@@ -1542,6 +1549,7 @@ $bShell.Add_Click({ Safe $runShell })
 $tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter' -and -not $e.Shift) { $e.SuppressKeyPress = $true; Safe $runShell } })
 
 function Show-Preview {
+  if ($env:XQ55_WA) { $form.Location = New-Object System.Drawing.Point(0, 0) }
   $script:Serials = @(,@('PREVIEW', 'offline'))
   [void]$cbDevices.Items.Add('متصل   •   Pixel 11 Pro XL   •   XQ55DEMO0001')
   $cbDevices.SelectedIndex = 0

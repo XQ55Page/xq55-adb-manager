@@ -165,6 +165,7 @@ jobs:
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
           Remove-Item $shot, ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
           $env:XQ55_PREVIEW = $shot
+          $env:XQ55_WA = '1920x1032'
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
           while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
