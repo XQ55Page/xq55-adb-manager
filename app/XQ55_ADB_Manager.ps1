@@ -1699,16 +1699,16 @@ function Do-Layout {
     $topH = Layout-Top $W
     $topCard[0].Height = $topH + (S 16) + (S 16)
     # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
-    $side = ($W -ge (S 1180))
+    $side = ($W -ge (S 1120))
     $aw = $actionsCard[0]; $gw = $gridPanel
     if ($side) {
-      $WS = (S 392)
+      $WS = (S 368)
       $aw.Dock = 'Left'; $aw.Width = $WS + (S 16) + (S 16)
       $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
       $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
-      $actH = Place-Grid $btns 0 $WS (S 180) 2
+      $actH = Place-Grid $btns 0 $WS (S 176) 2
       $actH += (S 8)
-      $actH += Place-Grid $extraBtns $actH $WS (S 180) 1
+      $actH += Place-Grid $extraBtns $actH $WS (S 176) 1
       $usedH = 0
     } else {
       $aw.Dock = 'Bottom'
@@ -1721,7 +1721,7 @@ function Do-Layout {
     }
     # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
     $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
-    if ($free -lt (S 300)) { $bottomBox.Height = [math]::Max((S 140), $bottomBox.Height - ((S 300) - $free)) }
+    if ($free -lt (S 300)) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ((S 300) - $free)) }
     # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
     $rh = (S 44); if ($form.ClientSize.Height -lt (S 880)) { $rh = (S 36) }
     if ($grid.RowTemplate.Height -ne $rh) {
@@ -1800,7 +1800,7 @@ $bottomCard[1].Controls.Add($shellGrip)
 $bottomCard[1].Controls.Add($shellPanel)
 
 $mainGrip = New-Grip 'Bottom'
-$mainGrip.MinSize = (S 140); $mainGrip.MinExtra = (S 160)
+$mainGrip.MinSize = (S 124); $mainGrip.MinExtra = (S 160)
 
 # البطاقة العلوية: الجهاز والبحث
 $topCard = New-Card 'Top' 164 12 4
