@@ -1,11 +1,11 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.9
+# الإصدار 1.10
 # إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
 # XQ55.com
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.9'
+$AppVersion = '1.10'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -714,7 +714,23 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   if ($PreviewPath) {
     $tbPair.Text = '192.168.1.20:37123'; $tbCode.Text = '482913'; $tbConn.Text = '192.168.1.20:41555'
     $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(40, 40)
-    $f.Show(); Save-Shot $f $PreviewPath; $f.Close(); return
+    $f.Show(); [void]$btnClose.Focus(); Save-Shot $f $PreviewPath
+    # قياس: المسافة بين حبر النص وأعلى المربع وأسفله
+    $lines = @()
+    foreach ($tbx in @($tbPair, $tbCode, $tbConn)) {
+      $pn = $tbx.Parent
+      $bmp = New-Object System.Drawing.Bitmap($pn.Width, $pn.Height)
+      $pn.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $pn.Width, $pn.Height)))
+      $top = -1; $bottom = -1
+      for ($yy = 3; $yy -lt $pn.Height - 3; $yy++) {
+        for ($xx = 10; $xx -lt $pn.Width - 10; $xx++) { if ($bmp.GetPixel($xx, $yy).R -lt 140) { if ($top -lt 0) { $top = $yy }; $bottom = $yy; break } }
+      }
+      $lines += "box=$($pn.Height) gapTop=$top gapBottom=$($pn.Height - 1 - $bottom) tbTop=$($tbx.Top) tbH=$($tbx.Height)"
+      $bmp.Dispose()
+    }
+    $lines += "inkCenter=$(Get-InkCenter $tbPair.Font)"
+    Set-Content ($PreviewPath -replace '_wifi\.png$', '_metrics.txt') $lines
+    $f.Close(); return
   }
   [void]$f.ShowDialog($form)
 }
@@ -880,6 +896,40 @@ function Draw-Round($g, [int]$W, [int]$H, [float]$Rad, $Fill, $Line, [float]$Lin
 
 $script:KbNav = $false
 
+# قياس موضع الحبر الفعلي للأرقام والحروف داخل مربع النص، لتوسيطه بدقة من الأعلى والأسفل
+$script:InkCache = @{}
+function Get-InkCenter($Font) {
+  $key = "$($Font.Name)|$($Font.Size)"
+  if ($script:InkCache.ContainsKey($key)) { return $script:InkCache[$key] }
+  $center = $null
+  try {
+    $tb = New-Object System.Windows.Forms.TextBox
+    $tb.BorderStyle = 'None'; $tb.Font = $Font; $tb.Width = 260
+    $tb.BackColor = [System.Drawing.Color]::White; $tb.ForeColor = [System.Drawing.Color]::Black
+    $tb.Text = '0123456789 192.168'
+    $bmp = New-Object System.Drawing.Bitmap($tb.Width, $tb.Height)
+    $tb.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $tb.Width, $tb.Height)))
+    $top = -1; $bottom = -1
+    for ($y = 0; $y -lt $bmp.Height; $y++) {
+      for ($x = 0; $x -lt $bmp.Width; $x++) {
+        if ($bmp.GetPixel($x, $y).R -lt 140) { if ($top -lt 0) { $top = $y }; $bottom = $y; break }
+      }
+    }
+    if ($top -ge 0) { $center = ($top + $bottom + 1) / 2.0 }
+    $bmp.Dispose(); $tb.Dispose()
+  } catch { }
+  if ($null -eq $center) {
+    # بديل من مقاييس الخط: منتصف ارتفاع الأرقام فوق خط القاعدة
+    $ff = $Font.FontFamily; $st = $Font.Style
+    $px = $Font.SizeInPoints * 96 / 72
+    $asc = $px * $ff.GetCellAscent($st) / $ff.GetEmHeight($st)
+    $center = $asc - 0.35 * $px
+  }
+  $script:InkCache[$key] = $center
+  return $center
+}
+
+
 # مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
 function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
@@ -916,7 +966,9 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   $p.Add_Resize({
     $tb = $this.Controls[0]
     $tb.Width = $this.ClientSize.Width - 16
-    $tb.Location = New-Object System.Drawing.Point(8, [math]::Max(0, [int][math]::Floor(($this.ClientSize.Height - $tb.Height) / 2) - 1))
+    $y = [int][math]::Round($this.ClientSize.Height / 2.0 - (Get-InkCenter $tb.Font))
+    $y = [math]::Max(1, [math]::Min($y, $this.ClientSize.Height - $tb.Height - 1))
+    $tb.Location = New-Object System.Drawing.Point(8, $y)
   })
   return ,@($p, $t)
 }
@@ -1012,7 +1064,7 @@ $form.Font = $UiFont; $form.BackColor = $Theme.Surface; $form.ForeColor = $Theme
 $form.KeyPreview = $true
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $form.Size = New-Object System.Drawing.Size([math]::Min(1320, $wa.Width - 20), [math]::Min(860, $wa.Height - 20))
-$form.MinimumSize = New-Object System.Drawing.Size(950, 650)
+$form.MinimumSize = New-Object System.Drawing.Size(640, 640)
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
 
@@ -1129,89 +1181,46 @@ $grid.Add_CellFormatting({
   }
 })
 
-# لوحة الجهاز
-$devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
-$devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(0)
-$devicePanel.BackColor = $Theme.Card
-$devicePanel.ColumnCount = 8; $devicePanel.RowCount = 2
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
-[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 48)))
-[void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 40)))
-[void]$devicePanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+# لوحة الجهاز ولوحة البحث وأزرار الإجراءات: مواضعها تُحسب حسب عرض النافذة
+$devicePanel = New-Object System.Windows.Forms.Panel
+$devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.BackColor = $Theme.Card
+$filterPanel = New-Object System.Windows.Forms.Panel
+$filterPanel.Dock = 'Top'; $filterPanel.Height = 40; $filterPanel.BackColor = $Theme.Card
+$actionsTable = New-Object System.Windows.Forms.Panel
+$actionsTable.Dock = 'Fill'; $actionsTable.BackColor = $Theme.Card
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.Dock = 'Fill'; $cbDevices.BackColor = $Theme.ControlFill
-$cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
+$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.ControlFill
 Set-ComboRtl $cbDevices
-$btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
-$btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
-$btnDevMode = New-Btn 'تفعيل وضع المطوّر' $ColWhite; $btnDevMode.Dock = 'Fill'
-$btnDrivers = New-Btn 'تعريفات USB' $ColWhite; $btnDrivers.Dock = 'Fill'
-$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $Theme.AccentFill; $btnLoad.Dock = 'Fill'
+$btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite
+$btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite
+$btnDevMode = New-Btn 'تفعيل وضع المطوّر' $ColWhite
+$btnDrivers = New-Btn 'تعريفات USB' $ColWhite
+$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $Theme.AccentFill
+# الترتيب من اليمين: تحديث الأجهزة أولا ثم البقية، وعرض التطبيقات آخرها بجانب الشعار
+$topButtons = @($btnDevices, $btnWifi, $btnDevMode, $btnDrivers, $btnLoad)
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $lblInfo.Font = $CaptionFont
-$devicePanel.Controls.Add($lblDev, 0, 0)
-$devicePanel.Controls.Add($cbDevices, 1, 0)
-$devicePanel.Controls.Add($btnDevices, 2, 0)
-$devicePanel.Controls.Add($btnWifi, 3, 0)
-$devicePanel.Controls.Add($btnDevMode, 4, 0)
-$devicePanel.Controls.Add($btnDrivers, 5, 0)
-$devicePanel.Controls.Add($btnLoad, 6, 0)
 $logoBox = New-Object System.Windows.Forms.PictureBox
-$logoBox.Dock = 'Fill'; $logoBox.SizeMode = 'CenterImage'; $logoBox.Margin = New-Object System.Windows.Forms.Padding(4)
+$logoBox.SizeMode = 'CenterImage'
 if ($LogoImage) { $logoBox.Image = $LogoImage }
-$devicePanel.Controls.Add($logoBox, 7, 0)
-$devicePanel.Controls.Add($lblInfo, 0, 1)
-$devicePanel.SetColumnSpan($lblInfo, 8)
+foreach ($c in (@($lblDev, $cbDevices, $logoBox, $lblInfo) + $topButtons)) { $c.Dock = 'None'; $devicePanel.Controls.Add($c) }
 
-# لوحة البحث والتصفية
-$filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$filterPanel.Dock = 'Top'; $filterPanel.Height = 40; $filterPanel.Padding = New-Object System.Windows.Forms.Padding(0)
-$filterPanel.BackColor = $Theme.Card
-[void]$filterPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
-$filterPanel.ColumnCount = 6; $filterPanel.RowCount = 1
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 220)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 140)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 140)))
-[void]$filterPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 232)))
 $lblSearch = New-RtlLabel 'بحث:'
 $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.Dock = 'Fill'; $cbFilter.BackColor = $Theme.ControlFill
-$cbFilter.Margin = New-Object System.Windows.Forms.Padding(4)
+$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.ControlFill
 Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة'))
 $cbFilter.SelectedIndex = 0
-$btnAll  = New-Btn 'تحديد المعروض' $ColWhite; $btnAll.Dock = 'Fill'
-$btnNone = New-Btn 'إلغاء التحديد' $ColWhite; $btnNone.Dock = 'Fill'
+$btnAll  = New-Btn 'تحديد المعروض' $ColWhite
+$btnNone = New-Btn 'إلغاء التحديد' $ColWhite
 $lblCount = New-RtlLabel 'المعروض: 0   •   المحدد: 0' 'Center'
 $lblCount.Font = $CaptionFont
-$filterPanel.Controls.Add($lblSearch, 0, 0)
-$filterPanel.Controls.Add($searchPanel, 1, 0)
-$filterPanel.Controls.Add($cbFilter, 2, 0)
-$filterPanel.Controls.Add($btnAll, 3, 0)
-$filterPanel.Controls.Add($btnNone, 4, 0)
-$filterPanel.Controls.Add($lblCount, 5, 0)
-
-# أزرار الإجراءات: صفان متساويان
-$actionsTable = New-Object System.Windows.Forms.TableLayoutPanel
-$actionsTable.Dock = 'Fill'; $actionsTable.Padding = New-Object System.Windows.Forms.Padding(0)
-$actionsTable.BackColor = $Theme.Card
-$actionsTable.ColumnCount = 5; $actionsTable.RowCount = 2
-for ($i = 0; $i -lt 5; $i++) { [void]$actionsTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 20))) }
-[void]$actionsTable.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
-[void]$actionsTable.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+foreach ($c in @($lblSearch, $searchPanel, $cbFilter, $btnAll, $btnNone, $lblCount)) { $c.Dock = 'None'; $filterPanel.Controls.Add($c) }
 
 $bDisable = New-Btn 'تعطيل' $ColWhite
 $bEnable  = New-Btn 'تفعيل' $ColWhite
@@ -1224,9 +1233,97 @@ $bInstall = New-Btn 'تثبيت APK' $ColWhite
 $bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
 $bOpen    = New-Btn 'فتح قائمة محفوظة' $ColWhite
 $btns = @($bDisable, $bEnable, $bRemove, $bRestore, $bStop, $bClear, $bExport, $bInstall, $bSave, $bOpen)
-for ($i = 0; $i -lt $btns.Count; $i++) {
-  $btns[$i].Dock = 'Fill'
-  $actionsTable.Controls.Add($btns[$i], ($i % 5), [math]::Floor($i / 5))
+foreach ($c in $btns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
+
+# ---------- تخطيط متجاوب ----------
+# كل عنصر في خلية ارتفاعها 40 وحوله 4 من كل جهة، فيبقى ارتفاعه 32، ولا يختفي شيء عند التصغير
+$RowH = 40
+function Place($c, [int]$x, [int]$y, [int]$w) {
+  if ($c -is [System.Windows.Forms.ComboBox]) {
+    $c.SetBounds(($x + 4), ($y + [int](($RowH - $c.Height) / 2)), [math]::Max(40, $w - 8), $c.Height)
+  } else {
+    $c.SetBounds(($x + 4), ($y + 4), [math]::Max(8, $w - 8), ($RowH - 8))
+  }
+}
+# يرتب عناصر بعرض متساو من اليمين لليسار، وعدد الأعمدة حسب المساحة، والصفوف متوازنة
+function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
+  $n = @($ctrls).Count
+  $cols = [math]::Max(1, [math]::Min([math]::Min($MaxCols, $n), [math]::Floor($W / $MinW)))
+  $rows = [math]::Ceiling($n / $cols)
+  $cols = [math]::Ceiling($n / $rows)
+  $cw = $W / $cols
+  for ($i = 0; $i -lt $n; $i++) {
+    $r = [math]::Floor($i / $cols); $c = $i % $cols
+    $x = [int]($W - ($c + 1) * $cw)
+    Place $ctrls[$i] $x ($y + $r * $RowH) ([int]$cw)
+  }
+  return [int]($rows * $RowH)
+}
+function Layout-Top([int]$W) {
+  $y = 0
+  $labelW = 72; $logoW = 48; $comboMin = 280; $btnMin = 152; $btnMax = 176
+  $avail = $W - $labelW - $logoW
+  Place $lblDev ($W - $labelW) $y $labelW
+  $logoBox.SetBounds(4, ($y + 4), ($logoW - 8), ($RowH - 8))
+  $n = $topButtons.Count
+  if ($avail -ge ($comboMin + $n * $btnMin)) {
+    $bw = [math]::Min($btnMax, [math]::Floor(($avail - $comboMin) / $n))
+    $comboW = $avail - $n * $bw
+    Place $cbDevices ($W - $labelW - $comboW) $y $comboW
+    for ($i = 0; $i -lt $n; $i++) { Place $topButtons[$i] ($W - $labelW - $comboW - ($i + 1) * $bw) $y $bw }
+    $y += $RowH
+  } else {
+    Place $cbDevices $logoW $y $avail
+    $y += $RowH
+    $y += Place-Grid $topButtons $y $W $btnMin $n
+  }
+  $infoH = [math]::Max(32, (Measure-Text $lblInfo.Text $lblInfo.Font ($W - 8)).Height + 8)
+  $lblInfo.SetBounds(4, $y, ($W - 8), $infoH)
+  $y += $infoH
+  $devicePanel.Height = $y
+
+  # البحث والتصفية
+  $y = 0
+  $filterW = 232; $cntW = 232; $bW = 140; $searchMin = 180
+  if ($W -ge ($labelW + $searchMin + $filterW + 2 * $bW + $cntW)) {
+    $searchW = $W - $labelW - $filterW - 2 * $bW - $cntW
+    $x = $W - $labelW; Place $lblSearch $x $y $labelW
+    $x -= $searchW; Place $searchPanel $x $y $searchW
+    $x -= $filterW; Place $cbFilter $x $y $filterW
+    $x -= $bW; Place $btnAll $x $y $bW
+    $x -= $bW; Place $btnNone $x $y $bW
+    Place $lblCount 0 $y $cntW
+    $y += $RowH
+  } else {
+    $fw = [math]::Min($filterW, [math]::Max(160, [int](($W - $labelW) / 2)))
+    $searchW = $W - $labelW - $fw
+    Place $lblSearch ($W - $labelW) $y $labelW
+    Place $searchPanel ($W - $labelW - $searchW) $y $searchW
+    Place $cbFilter 0 $y $fw
+    $y += $RowH
+    $third = [int]($W / 3)
+    Place $btnAll ($W - $third) $y $third
+    Place $btnNone ($W - 2 * $third) $y $third
+    Place $lblCount 0 $y ($W - 2 * $third)
+    $y += $RowH
+  }
+  $filterPanel.Height = $y
+  return ($devicePanel.Height + $filterPanel.Height)
+}
+$script:InLayout = $false
+function Do-Layout {
+  if ($script:InLayout -or -not $form.IsHandleCreated -or $form.WindowState -eq 'Minimized') { return }
+  $W = $form.ClientSize.Width - 24 - 16
+  if ($W -lt 200) { return }
+  $script:InLayout = $true
+  try {
+    $form.SuspendLayout()
+    $topH = Layout-Top $W
+    $topCard[0].Height = $topH + 16 + 16
+    $actH = Place-Grid $btns 0 $W 148 5
+    $actionsCard[0].Height = $actH + 16 + 8
+    $form.ResumeLayout($true)
+  } finally { $script:InLayout = $false }
 }
 
 # سطر أوامر ADB
@@ -1294,7 +1391,6 @@ $mainGrip.MinSize = 140; $mainGrip.MinExtra = 160
 $topCard = New-Card 'Top' 164 12 4
 $topCard[1].Controls.Add($filterPanel)
 $topCard[1].Controls.Add($devicePanel)
-$filterPanel.Dock = 'Fill'
 # بطاقة الأزرار
 $actionsCard = New-Card 'Bottom' 104 4 4
 $actionsCard[1].Controls.Add($actionsTable)
@@ -1417,6 +1513,9 @@ function Show-Preview {
   $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
   Save-Shot $form $env:XQ55_PREVIEW
   $Tip.Hide($btnLoad)
+  $form.Width = 720; Do-Layout
+  Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_narrow.png')
+  $form.Width = 1000; Do-Layout
   try { Show-DevHelp ($env:XQ55_PREVIEW -replace '\.png$', '_dev.png') } catch { }
   try { Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png') }
   catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_error.txt') }
@@ -1430,8 +1529,11 @@ $form.Add_KeyDown({
   elseif ($e.KeyCode -eq 'Escape' -and $tbSearch.Focused) { $tbSearch.Text = '' }
 })
 
+$form.Add_Resize({ Do-Layout })
+$lblInfo.Add_TextChanged({ Do-Layout })
 $form.Add_Shown({
   Set-TitleBar $form
+  Do-Layout
   if ($env:XQ55_PREVIEW) { Show-Preview; return }
   Write-Log "$AppName $AppVersion"
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }

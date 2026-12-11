@@ -156,7 +156,7 @@ jobs:
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
-          Remove-Item $shot, ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png') -ErrorAction SilentlyContinue
+          Remove-Item $shot, ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
           $env:XQ55_PREVIEW = $shot
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.exe"
           $t = 0
