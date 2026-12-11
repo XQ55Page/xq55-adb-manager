@@ -1,8 +1,8 @@
-version 1.8  built Fri Dec 11 01:08:53 UTC 2026
+version 1.8  built Fri Dec 11 01:14:37 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 97.9 MB/s (6358 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 73.8 MB/s (6358 bytes in 0.000s)
 == version
 XQ55HELPER 1
 == list
