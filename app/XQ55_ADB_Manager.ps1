@@ -1132,6 +1132,8 @@ if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { $wa = New-Object System.Drawing.Recta
 # المقاس المناسب لشاشة FHD بدقة 100%: 1440 في 900، ويكبر مع معامل الشاشة، ولا يتجاوز 92% من مساحة العمل
 $form.Size = New-Object System.Drawing.Size([math]::Min((S 1440), [int]($wa.Width * 0.92)), [math]::Min((S 900), [int]($wa.Height * 0.92)))
 $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Width), [math]::Min((S 640), $wa.Height))
+# إذا كانت الشاشة أقصر من المقاس المثالي، مثل FHD بتكبير 125% أو 150%، تفتح النافذة مكبّرة لتستفيد من كل المساحة
+if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
 
@@ -1328,7 +1330,7 @@ function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
 }
 function Layout-Top([int]$W) {
   $y = 0
-  $labelW = (S 72); $logoW = (S 48); $comboMin = (S 280); $btnMin = (S 152); $btnMax = (S 176)
+  $labelW = (S 72); $logoW = (S 48); $comboMin = (S 220); $btnMin = (S 144); $btnMax = (S 176)
   $avail = $W - $labelW - $logoW
   Place $lblDev ($W - $labelW) $y $labelW
   $logoBox.SetBounds((S 4), ($y + (S 4)), ($logoW - (S 8)), ($RowH - (S 8)))
@@ -1445,7 +1447,7 @@ function New-Grip([string]$Dock) {
 }
 
 # الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
-$bottomCard = New-Card 'Bottom' 220 4 12
+$bottomCard = New-Card 'Bottom' 200 4 12
 $bottomBox = $bottomCard[0]
 $shellGrip = New-Grip 'Top'
 $shellGrip.BackColor = $Theme.Card
