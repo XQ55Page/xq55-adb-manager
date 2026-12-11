@@ -1176,8 +1176,9 @@ function New-Btn([string]$Text, $Back) {
         $dest = New-Object System.Drawing.Rectangle(($x0 + $tw + $gap), $iy, $ic.Width, $ic.Height)
         if ($s.Enabled) { $g.DrawImage($ic, $dest) }
         else { $g.DrawImage($ic, $dest, 0, 0, $ic.Width, $ic.Height, [System.Drawing.GraphicsUnit]::Pixel, $DimAttr) }
-        $tr = New-Object System.Drawing.Rectangle(($x0 - 2), 0, ($tw + 4), $s.Height)
-        [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $tr, $txt, $f)
+        # القياس والرسم بنفس الإعداد بلا حشو داخلي، حتى لا يُقص النص
+        $tr = New-Object System.Drawing.Rectangle($x0, 0, ($tw + 2), $s.Height)
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $tr, $txt, ($f -bor $TF::NoPadding))
         $drawn = $true
       }
     }
