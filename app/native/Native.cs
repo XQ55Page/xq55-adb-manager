@@ -7,6 +7,19 @@ public static class XQ55Native
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDPIAware();
+
+    // System DPI aware: sharp text at 125%, 150% and above. Windows scales the window on other monitors.
+    public static int EnableDpiAwareness()
+    {
+        try { if (SetProcessDpiAwarenessContext(new IntPtr(-2))) return 2; } catch { }
+        try { if (SetProcessDPIAware()) return 1; } catch { }
+        return 0;
+    }
+
     private static int ColorRef(int rgb)
     {
         int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;

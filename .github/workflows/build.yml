@@ -169,6 +169,14 @@ jobs:
           $t = 0
           while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
+          # نفس البرنامج بمعامل 150% لمحاكاة شاشة FHD بتكبير 150%
+          $shot2 = Join-Path (Resolve-Path dist) "preview_${ver}_s150.png"
+          Remove-Item $shot2, ($shot2 -replace '\.png$', '_wifi.png') -ErrorAction SilentlyContinue
+          $env:XQ55_PREVIEW = $shot2; $env:XQ55_SCALE = '1.5'
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
+          $t = 0
+          while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
           Get-ChildItem dist
       - name: Commit build
         shell: bash
