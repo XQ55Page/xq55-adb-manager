@@ -961,14 +961,14 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
     $p.Controls.Add($t)
     return ,@($p, $t)
   }
-  $t.Anchor = 'Left, Right'
+  $t.Anchor = 'Top, Left'
   $p.Controls.Add($t)
   $p.Add_Resize({
     $tb = $this.Controls[0]
     $tb.Width = $this.ClientSize.Width - 16
     $y = [int][math]::Round($this.ClientSize.Height / 2.0 - (Get-InkCenter $tb.Font))
     $y = [math]::Max(1, [math]::Min($y, $this.ClientSize.Height - $tb.Height - 1))
-    $tb.Location = New-Object System.Drawing.Point(8, $y)
+    $tb.SetBounds(8, $y, ($this.ClientSize.Width - 16), $tb.Height)
   })
   return ,@($p, $t)
 }
@@ -1322,6 +1322,9 @@ function Do-Layout {
     $topCard[0].Height = $topH + 16 + 16
     $actH = Place-Grid $btns 0 $W 148 5
     $actionsCard[0].Height = $actH + 16 + 8
+    # الجدول لا يقل عن 220، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
+    $free = $form.ClientSize.Height - $topCard[0].Height - $actionsCard[0].Height - $bottomBox.Height - $mainGrip.Height
+    if ($free -lt 220) { $bottomBox.Height = [math]::Max(140, $bottomBox.Height - (220 - $free)) }
     $form.ResumeLayout($true)
   } finally { $script:InLayout = $false }
 }
