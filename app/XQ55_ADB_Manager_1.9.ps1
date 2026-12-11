@@ -39,7 +39,7 @@ $LogoImage = $null
 if (Test-Path $LogoPath) {
   try {
     $AppIcon = New-Object System.Drawing.Icon($LogoPath)
-    $png = Join-Path $PSScriptRoot 'assets\xq55-256.png'
+    $png = Join-Path $PSScriptRoot 'assets\xq55-32.png'
     if (Test-Path $png) {
       $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($png))
       $tmp = [System.Drawing.Image]::FromStream($ms)
@@ -249,7 +249,7 @@ function Refresh-Devices {
   }
   if ($cbDevices.Items.Count -eq 0) {
     $script:Serial = $null; $script:SerialState = $null
-    $lblInfo.Text = 'لا يوجد جهاز متصل. صِل الجهاز بكيبل USB مع تفعيل تصحيح USB، أو استخدم زر الاتصال عبر Wi-Fi.'
+    $lblInfo.Text = 'لا يوجد جهاز متصل. صِل الجهاز بكيبل USB مع تفعيل تصحيح أخطاء USB، وإن لم تفعّله بعد فاضغط «تفعيل وضع المطوّر» لترى الشرح.'
     Write-Log 'لم يُعثر على أي جهاز.'
   } else {
     $cbDevices.SelectedIndex = 0
@@ -660,32 +660,35 @@ function Show-WifiDialog([string]$PreviewPath = '') {
 
   $info = New-RtlLabel
   $info.Dock = 'None'
-  $info.Location = New-Object System.Drawing.Point(16, 8)
-  $info.Size = New-Object System.Drawing.Size(528, 108)
+  $info.Location = New-Object System.Drawing.Point(16, 12)
   $info.Text = "في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`nأولا: أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`nثانيا: أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
+  $info.Size = New-Object System.Drawing.Size(528, ((Measure-Text $info.Text $UiFont 528).Height + 4))
   $f.Controls.Add($info)
+  $y0 = $info.Bottom + 12
 
   $mk = {
     param($y, $label)
     $l = New-RtlLabel $label
     $l.Dock = 'None'
-    $l.Location = New-Object System.Drawing.Point(355, $y); $l.Size = New-Object System.Drawing.Size(190, 32)
+    $l.Location = New-Object System.Drawing.Point(356, $y); $l.Size = New-Object System.Drawing.Size(188, 32)
     $ib = New-InputBox $true
     $ib[0].Dock = 'None'
-    $ib[0].Location = New-Object System.Drawing.Point(15, $y); $ib[0].Size = New-Object System.Drawing.Size(330, 32)
+    $ib[0].Location = New-Object System.Drawing.Point(16, $y); $ib[0].Size = New-Object System.Drawing.Size(332, 32)
     $f.Controls.Add($l); $f.Controls.Add($ib[0])
     return $ib[1]
   }
-  $tbPair = & $mk 124 'عنوان الإقران IP:Port'
-  $tbCode = & $mk 168 'رمز الإقران'
-  $tbConn = & $mk 212 'عنوان الاتصال IP:Port'
+  $tbPair = & $mk $y0 'عنوان الإقران IP:Port'
+  $tbCode = & $mk ($y0 + 44) 'رمز الإقران'
+  $tbConn = & $mk ($y0 + 88) 'عنوان الاتصال IP:Port'
+  $yb = $y0 + 140
+  $f.ClientSize = New-Object System.Drawing.Size(560, ($yb + 48))
 
   $btnPair = New-Btn 'إقران' $Theme.ControlFill; $btnPair.Size = New-Object System.Drawing.Size(160, 32)
-  $btnPair.Location = New-Object System.Drawing.Point(385, 276); $btnPair.BackColor = $ColWhite
+  $btnPair.Location = New-Object System.Drawing.Point(384, $yb); $btnPair.BackColor = $ColWhite
   $btnConn = New-Btn 'اتصال' $Theme.ControlFill; $btnConn.Size = New-Object System.Drawing.Size(160, 32)
-  $btnConn.Location = New-Object System.Drawing.Point(200, 276); $btnConn.BackColor = $ColWhite
+  $btnConn.Location = New-Object System.Drawing.Point(200, $yb); $btnConn.BackColor = $ColWhite
   $btnClose = New-Btn 'إغلاق' $Theme.ControlFill; $btnClose.Size = New-Object System.Drawing.Size(160, 32)
-  $btnClose.Location = New-Object System.Drawing.Point(15, 276); $btnClose.BackColor = $ColWhite
+  $btnClose.Location = New-Object System.Drawing.Point(16, $yb); $btnClose.BackColor = $ColWhite
   $btnClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
   $btnPair.Tag.Fill = $Theme.AccentFill
@@ -716,6 +719,47 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   [void]$f.ShowDialog($form)
 }
 
+# ---------- شرح تفعيل وضع المطوّر ----------
+$DevHelpText = @"
+أولا: افتح الإعدادات في جهازك، ثم «حول الهاتف».
+ثانيا: اضغط على «رقم الإصدار» سبع مرات متتالية حتى تظهر رسالة «أنت الآن مطوّر». في سامسونج تجده في «معلومات البرامج»، وفي شاومي اضغط على «إصدار HyperOS».
+ثالثا: ارجع إلى الإعدادات وافتح «خيارات المطوّرين». في Pixel تجدها داخل «النظام»، وفي سامسونج في آخر قائمة الإعدادات، وفي شاومي داخل «إعدادات إضافية».
+رابعا: فعّل «تصحيح أخطاء USB». في شاومي فعّل أيضا «تصحيح أخطاء USB، إعدادات الأمان» حتى يعمل الحذف والتعطيل.
+خامسا: صِل الجهاز بالكمبيوتر بالكيبل، ووافق في الهاتف على نافذة «السماح بتصحيح أخطاء USB»، واختر «السماح دائما من هذا الكمبيوتر».
+سادسا: اضغط «تحديث الأجهزة» في البرنامج. إن لم يظهر جهازك فاضغط «تعريفات USB» لتنزيل التعريف من موقع XQ55.com.
+"@
+
+function Show-DevHelp([string]$PreviewPath = '') {
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'تفعيل وضع المطوّر وتصحيح أخطاء USB'
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
+  $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $txt = New-RtlLabel $DevHelpText.Trim()
+  $txt.Dock = 'None'
+  $txt.Location = New-Object System.Drawing.Point(16, 16)
+  $txt.Size = New-Object System.Drawing.Size(608, ((Measure-Text $txt.Text $UiFont 608).Height + 4))
+  $f.Controls.Add($txt)
+  $yb = $txt.Bottom + 16
+  $bRefresh = New-Btn 'تحديث الأجهزة' $Theme.AccentFill
+  $bRefresh.Size = New-Object System.Drawing.Size(160, 32); $bRefresh.Location = New-Object System.Drawing.Point(464, $yb)
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill
+  $bClose.Size = New-Object System.Drawing.Size(160, 32); $bClose.Location = New-Object System.Drawing.Point(16, $yb)
+  $bClose.DialogResult = 'Cancel'
+  $f.Controls.AddRange(@($bRefresh, $bClose))
+  $f.CancelButton = $bClose
+  $f.ClientSize = New-Object System.Drawing.Size(640, ($yb + 48))
+  $f.Add_Shown({ Set-TitleBar $this })
+  $bRefresh.Add_Click({ $f.Close(); Safe { Refresh-Devices } })
+  if ($PreviewPath) {
+    $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(40, 40)
+    $f.Show(); Save-Shot $f $PreviewPath; $f.Close(); return
+  }
+  [void]$f.ShowDialog($form)
+}
+
 # ---------- الواجهة ----------
 $ArabicRx = New-Object System.Text.RegularExpressions.Regex('[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
 $TF = [System.Windows.Forms.TextFormatFlags]
@@ -736,13 +780,13 @@ function Get-WrappedLines([string]$Text, $Font, [int]$Width) {
   $big = New-Object System.Drawing.Size(100000, 1000)
   foreach ($para in ($Text -split "`r?`n")) {
     $cur = ''
+    $first = $true
     foreach ($w in ($para -split ' ')) {
-      if (-not $w) { continue }
-      if ($cur) { $try = "$cur $w" } else { $try = $w }
+      if ($first) { $try = $w; $first = $false } else { $try = "$cur $w" }
       $sz = [System.Windows.Forms.TextRenderer]::MeasureText($try, $Font, $big, ($TF::SingleLine -bor $TF::NoPrefix))
-      if ($sz.Width -le $Width -or -not $cur) { $cur = $try } else { [void]$lines.Add($cur); $cur = $w }
+      if ($sz.Width -le $Width -or -not $cur.Trim()) { $cur = $try } else { [void]$lines.Add($cur.Trim()); $cur = $w }
     }
-    [void]$lines.Add($cur)
+    [void]$lines.Add($cur.Trim())
   }
   return ,$lines
 }
@@ -1089,9 +1133,10 @@ $grid.Add_CellFormatting({
 $devicePanel = New-Object System.Windows.Forms.TableLayoutPanel
 $devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.Padding = New-Object System.Windows.Forms.Padding(0)
 $devicePanel.BackColor = $Theme.Card
-$devicePanel.ColumnCount = 7; $devicePanel.RowCount = 2
+$devicePanel.ColumnCount = 8; $devicePanel.RowCount = 2
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 72)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+[void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
 [void]$devicePanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 168)))
@@ -1107,6 +1152,7 @@ $cbDevices.Margin = New-Object System.Windows.Forms.Padding(4)
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite; $btnDevices.Dock = 'Fill'
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite; $btnWifi.Dock = 'Fill'
+$btnDevMode = New-Btn 'تفعيل وضع المطوّر' $ColWhite; $btnDevMode.Dock = 'Fill'
 $btnDrivers = New-Btn 'تعريفات USB' $ColWhite; $btnDrivers.Dock = 'Fill'
 $btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $Theme.AccentFill; $btnLoad.Dock = 'Fill'
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
@@ -1115,14 +1161,15 @@ $devicePanel.Controls.Add($lblDev, 0, 0)
 $devicePanel.Controls.Add($cbDevices, 1, 0)
 $devicePanel.Controls.Add($btnDevices, 2, 0)
 $devicePanel.Controls.Add($btnWifi, 3, 0)
-$devicePanel.Controls.Add($btnDrivers, 4, 0)
-$devicePanel.Controls.Add($btnLoad, 5, 0)
+$devicePanel.Controls.Add($btnDevMode, 4, 0)
+$devicePanel.Controls.Add($btnDrivers, 5, 0)
+$devicePanel.Controls.Add($btnLoad, 6, 0)
 $logoBox = New-Object System.Windows.Forms.PictureBox
-$logoBox.Dock = 'Fill'; $logoBox.SizeMode = 'Zoom'; $logoBox.Margin = New-Object System.Windows.Forms.Padding(4)
+$logoBox.Dock = 'Fill'; $logoBox.SizeMode = 'CenterImage'; $logoBox.Margin = New-Object System.Windows.Forms.Padding(4)
 if ($LogoImage) { $logoBox.Image = $LogoImage }
-$devicePanel.Controls.Add($logoBox, 6, 0)
+$devicePanel.Controls.Add($logoBox, 7, 0)
 $devicePanel.Controls.Add($lblInfo, 0, 1)
-$devicePanel.SetColumnSpan($lblInfo, 7)
+$devicePanel.SetColumnSpan($lblInfo, 8)
 
 # لوحة البحث والتصفية
 $filterPanel = New-Object System.Windows.Forms.TableLayoutPanel
@@ -1272,6 +1319,8 @@ $cbDevices.Add_SelectedIndexChanged({
 })
 $btnDevices.Add_Click({ Safe { Refresh-Devices } })
 $btnWifi.Add_Click({ Safe { Show-WifiDialog } })
+$btnDevMode.Add_Click({ Safe { Show-DevHelp } })
+Set-Tip $btnDevMode 'شرح خطوة بخطوة لتفعيل خيارات المطوّرين وتصحيح أخطاء USB في جهازك، وهو شرط ليتصل الجهاز بالبرنامج.'
 $btnDrivers.Add_Click({ Safe { Start-Process 'https://xq55.com/drivers/' } })
 $logoBox.Cursor = [System.Windows.Forms.Cursors]::Hand
 $logoBox.Add_Click({ Safe { Start-Process 'https://xq55.com/' } })
@@ -1368,6 +1417,7 @@ function Show-Preview {
   $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
   Save-Shot $form $env:XQ55_PREVIEW
   $Tip.Hide($btnLoad)
+  try { Show-DevHelp ($env:XQ55_PREVIEW -replace '\.png$', '_dev.png') } catch { }
   try { Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png') }
   catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_error.txt') }
   $form.Close()
