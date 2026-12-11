@@ -810,7 +810,8 @@ $form = New-Object System.Windows.Forms.Form
 $form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $ColBack; $form.ForeColor = $ColText
-$form.Size = New-Object System.Drawing.Size(1150, 800)
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.Size = New-Object System.Drawing.Size([math]::Min(1320, $wa.Width - 20), [math]::Min(860, $wa.Height - 20))
 $form.MinimumSize = New-Object System.Drawing.Size(950, 650)
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
