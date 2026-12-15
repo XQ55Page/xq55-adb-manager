@@ -1147,6 +1147,7 @@ $ActEnable = {
 }
 $ActUninstall = {
   param($p)
+  $h = $null
   if (-not $p.IsSystem -and $p.State -ne $StRemoved) {
     if (Save-Backup $p) { Write-Log "حُفظت نسخة احتياطية على الكمبيوتر: $($p.Package)" }
     else { Write-Log "تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"; return $false }
