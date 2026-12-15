@@ -2720,18 +2720,27 @@ function Do-Layout {
   } finally { $script:InLayout = $false }
 }
 
-# سطر أوامر ADB
+# سطر أوامر ADB: تحت السجل كما في نوافذ الأوامر، فتظهر النتيجة فوق الأمر مباشرة
 $shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
-$shellPanel.Dock = 'Top'; $shellPanel.Height = (S 40); $shellPanel.Padding = New-Object System.Windows.Forms.Padding(0)
+$shellPanel.Dock = 'Bottom'; $shellPanel.Height = (S 40); $shellPanel.Padding = New-Object System.Windows.Forms.Padding(0)
 $shellPanel.BackColor = $Theme.Card
 [void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
 $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
-[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', ((Get-TextW 'أمر adb shell:' $UiFont) + (S 16)))))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', ((Get-TextW 'أمر للجهاز:' $UiFont) + (S 16)))))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
 [void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', (S 152))))
-$lblShell = New-RtlLabel 'أمر adb shell:'
+$lblShell = New-RtlLabel 'أمر للجهاز:'
 $shellBox = New-InputBox $true $MonoFont $true
 $shellInput = $shellBox[0]; $tbShell = $shellBox[1]
+# بداية الأمر ثابتة بلون رمادي داخل الخانة، فيظهر الأمر كاملا كما يُنفذ
+$shellPrefix = New-Object System.Windows.Forms.Label
+$shellPrefix.Text = 'adb shell'; $shellPrefix.Font = $MonoFont; $shellPrefix.RightToLeft = 'No'
+$shellPrefix.ForeColor = $Theme.TextSecondary; $shellPrefix.BackColor = $Theme.ControlFill
+$shellPrefix.AutoSize = $false; $shellPrefix.Dock = 'Left'; $shellPrefix.Padding = New-Object System.Windows.Forms.Padding(0)
+$shellPrefix.Width = [System.Windows.Forms.TextRenderer]::MeasureText('adb shell ', $MonoFont).Width
+$shellPrefix.Add_Click({ $tbShell.Focus() })
+$shellInput.Controls.Add($shellPrefix)
+$tbShell.BringToFront()
 $bShell = New-Btn 'تنفيذ' $ColWhite; $bShell.Dock = 'None'; $bShell.Anchor = 'Top, Left, Right'; $bShell.Height = (S 32)
 $lblShell.Dock = 'None'; $lblShell.Anchor = 'Top, Left, Right'; $lblShell.Height = (S 32)
 $shellPanel.Controls.Add($lblShell, 0, 0)
@@ -2740,7 +2749,7 @@ $shellPanel.Controls.Add($bShell, 2, 0)
 
 # السجل
 $logPanel = New-Object System.Windows.Forms.Panel
-$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), 0)
+$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), (S 4))
 $logPanel.BackColor = $Theme.Card
 $logBox = New-Object System.Windows.Forms.RichTextBox
 $logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
@@ -2786,7 +2795,7 @@ $script:UpdateUrl = 'https://xq55.com/xq55-adb-manager/'
 # الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
 $bottomCard = New-Card 'Bottom' 200 4 12
 $bottomBox = $bottomCard[0]
-$shellGrip = New-Grip 'Top'
+$shellGrip = New-Grip 'Bottom'
 $shellGrip.BackColor = $Theme.Card
 $shellGrip.MinSize = (S 40); $shellGrip.MinExtra = (S 48)
 $bottomCard[1].Controls.Add($logPanel)
@@ -2887,7 +2896,7 @@ Set-Tip $bExport 'يحفظ ملف APK للتطبيقات المحددة في م�
 Set-Tip $bInstall 'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'
 Set-Tip $bSave 'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'
 Set-Tip $bOpen 'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'
-Set-Tip @($shellInput, $tbShell) 'اكتب أمرا يُنفذ في الجهاز عبر adb shell، والنتيجة تظهر في السجل. Enter للتنفيذ، وShift مع Enter لسطر جديد.'
+Set-Tip @($shellInput, $tbShell, $shellPrefix) 'اكتب أمرا يُنفذ في جهازك عبر adb shell، والنتيجة تظهر في السجل فوقه. Enter للتنفيذ، وShift مع Enter لسطر جديد، والسهم للأعلى والأسفل لاستعادة الأوامر السابقة.'
 Set-Tip $bShell 'ينفذ الأمر المكتوب في الجهاز ويعرض النتيجة في السجل.'
 Set-Tip @($mainGrip, $shellGrip) 'اسحب لتغيير المقاس.'
 $btnLoad.Add_Click({ Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } })
@@ -2924,18 +2933,38 @@ $bInstall.Add_Click({ Safe { Install-Apks } })
 $bSave.Add_Click({ Safe { Save-List } })
 $bOpen.Add_Click({ Safe { Load-List } })
 
+# الأوامر السابقة: السهم للأعلى والأسفل يعيدانها كما في نوافذ الأوامر
+$script:ShellHist = New-Object System.Collections.Generic.List[string]
+$script:ShellHistAt = 0
 $runShell = {
   if (-not (Test-DeviceReady)) { return }
+  $raw = $tbShell.Text.Trim()
   $c = (($tbShell.Text -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '
   if (-not $c) { return }
+  if ($script:ShellHist.Count -eq 0 -or $script:ShellHist[$script:ShellHist.Count - 1] -ne $raw) { $script:ShellHist.Add($raw) }
+  $script:ShellHistAt = $script:ShellHist.Count
   Set-Busy $true
-  Write-Log "adb shell $c"
-  $r = Invoke-Adb "shell $c"
-  if ($r.Text) { foreach ($ln in ($r.Text -split "`r?`n")) { Add-LogLine $ln } }
-  Set-Busy $false
+  try {
+    Write-Log "adb shell $c"
+    $r = Invoke-Adb "shell $c"
+    if ($r.Text) { foreach ($ln in ($r.Text -split "`r?`n")) { Add-LogLine $ln } }
+  } finally { Set-Busy $false }
+  $tbShell.Text = ''
+  $tbShell.Focus()
 }
 $bShell.Add_Click({ Safe $runShell })
-$tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter' -and -not $e.Shift) { $e.SuppressKeyPress = $true; Safe $runShell } })
+$tbShell.Add_KeyDown({
+  param($s, $e)
+  if ($e.KeyCode -eq 'Enter' -and -not $e.Shift) { $e.SuppressKeyPress = $true; Safe $runShell; return }
+  # الأمر ذو السطر الواحد فقط، حتى تبقى الأسهم تتنقل بين أسطر الأمر الطويل
+  if (($e.KeyCode -eq 'Up' -or $e.KeyCode -eq 'Down') -and -not $s.Text.Contains("`n") -and $script:ShellHist.Count -gt 0) {
+    $e.SuppressKeyPress = $true; $e.Handled = $true
+    if ($e.KeyCode -eq 'Up') { $script:ShellHistAt = [math]::Max(0, $script:ShellHistAt - 1) }
+    else { $script:ShellHistAt = [math]::Min($script:ShellHist.Count, $script:ShellHistAt + 1) }
+    if ($script:ShellHistAt -lt $script:ShellHist.Count) { $s.Text = $script:ShellHist[$script:ShellHistAt] } else { $s.Text = '' }
+    $s.SelectionStart = $s.Text.Length
+  }
+})
 
 function Show-Preview {
   if ($env:XQ55_WA) { $form.Location = New-Object System.Drawing.Point(0, 0) }
