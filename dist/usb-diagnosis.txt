@@ -6,4 +6,4 @@ List of devices attached
 الكمبيوتر لا يرى جهازك موصولا. جرّب سلكا آخر يدعم نقل البيانات ومنفذ USB آخر، فبعض الأسلاك للشحن فقط.
 GuidFixIds: 
 --- USB/WPD/Android devices seen by Windows:
-WPD | Temp | SWD\WPDBUSENUM\{C28E6D2B-F7C0-11F1-9A94-806E6F6E6963}#0000000001000000 | err=0
+WPD | Temp | SWD\WPDBUSENUM\{E0D986A7-F823-11F1-9A94-806E6F6E6963}#0000000001000000 | err=0

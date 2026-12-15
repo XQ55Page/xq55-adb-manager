@@ -1,0 +1,32 @@
+﻿PASS  program functions found
+      Android Debug Bridge version 1.0.41
+      listing: file:نغمة 1.mp3:5 err=
+PASS  Arabic name read from the listing
+      log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
+PASS  pull reports success
+PASS  device received the Arabic path unchanged
+PASS  pulled file has its Arabic name in an Arabic folder
+PASS  pulled file content unchanged
+PASS  upload reports success
+PASS  device received the uploaded file under its Arabic name
+      server log:
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:ls -la '/sdcard/XQ55 Test/' 2>&1
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /sdcard/XQ55 Test/نغمة 1.mp3
+        sync RECV /sdcard/XQ55 Test/نغمة 1.mp3
+        sync QUIT
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /sdcard/XQ55 Test/
+        sync SEND /sdcard/XQ55 Test/رفع تجربة.txt,33206
+        sync stored /sdcard/XQ55 Test/رفع تجربة.txt
+        sync QUIT
+RESULT pass=8 fail=0
