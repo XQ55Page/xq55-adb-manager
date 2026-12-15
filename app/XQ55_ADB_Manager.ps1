@@ -65,7 +65,6 @@ $Theme = @{
   DangerFill    = [System.Drawing.Color]::FromArgb(253, 231, 233)
   SuccessFill   = [System.Drawing.Color]::FromArgb(223, 246, 221)
   WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
-  SafeFill      = [System.Drawing.Color]::FromArgb(209, 240, 209)
   DangerStrong  = [System.Drawing.Color]::FromArgb(250, 209, 212)
   XqFill        = [System.Drawing.Color]::FromArgb(240, 230, 140)
   NeutralFill   = [System.Drawing.Color]::FromArgb(236, 236, 236)
@@ -589,13 +588,14 @@ function Restore-FromPc($p) {
 
 # ---------- أمان الحذف ----------
 # التصنيف من القائمة المجتمعية Universal Android Debloater Next Generation، ومعها قائمة الحزم الأساسية في البرنامج
-$SafeYes  = 'آمن'
 $SafeWarn = 'بحذر'
 $SafeNo   = 'خطر'
 $SafeXq   = 'معتمد للحذف من XQ55'
 $SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyDesc = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyWhy  = New-Object 'System.Collections.Generic.HashSet[string]'
+# ما تعدّه القائمة المجتمعية آمنا لا يعتمده XQ55، فيبقى «بحذر» ما لم يكن في قائمة «معتمد للحذف من XQ55»
+$CommunitySafe = New-Object 'System.Collections.Generic.HashSet[string]'
 $safetyFile = Join-Path $PSScriptRoot 'assets\safety.tsv'
 if (Test-Path $safetyFile) {
   foreach ($ln in [IO.File]::ReadAllLines($safetyFile)) {
@@ -603,7 +603,7 @@ if (Test-Path $safetyFile) {
     $f = $ln.Split("`t")
     if ($f.Count -ge 2 -and $f[0]) {
       $v = $SafeWarn
-      if ($f[1] -eq 'S') { $v = $SafeYes } elseif ($f[1] -eq 'D') { $v = $SafeNo }
+      if ($f[1] -eq 'D') { $v = $SafeNo } elseif ($f[1] -eq 'S') { [void]$CommunitySafe.Add($f[0]) }
       $SafetyMap[$f[0]] = $v
       if ($f.Count -ge 3 -and $f[2] -eq 'r') { [void]$SafetyWhy.Add($f[0]) }
       if ($f.Count -ge 4 -and $f[3]) { $SafetyDesc[$f[0]] = $f[3] }
@@ -709,10 +709,10 @@ function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
   $lines += "الحزمة: $Pkg"
   if ($Protected -contains $Pkg) { $lines += 'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.' }
   elseif ($Safety -eq $SafeXq) { $lines += 'أمان الحذف: معتمد للحذف من XQ55. راجعه XQ55 ويمكن حذفه بدون مشاكل، ويمكن استعادته من زر استعادة المحذوفات إن احتجت إليه.' }
-  elseif ($Safety -eq $SafeYes) { $lines += 'أمان الحذف: آمن حسب القائمة المجتمعية، ولا يوجد اختبار يضمن ذلك على كل جهاز.' }
   elseif ($Safety -eq $SafeNo) { $lines += 'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.' }
   elseif ($Safety -eq $SafeWarn) {
-    if ($SafetyWhy.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة تعدّه قابلا للحذف، لكن وصفه يذكر تحذيرا أو اعتمادا عليه أو شكا، فلم يُصنَّف آمنا.' }
+    if ($CommunitySafe.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة المجتمعية تعدّه آمنا، لكن XQ55 لا يعتمد تصنيفها الآمن، فلم يُصنَّف آمنا.' }
+    elseif ($SafetyWhy.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة تعدّه قابلا للحذف، لكن وصفه يذكر تحذيرا أو اعتمادا عليه أو شكا، فلم يُصنَّف آمنا.' }
     else { $lines += 'أمان الحذف: بحذر. حذفه قد يوقف ميزة تعتمد عليها.' }
   } else { $lines += 'أمان الحذف: غير مصنّف. التطبيق ليس في القائمة المجتمعية.' }
   $xr = Get-XqRule $Pkg
@@ -832,10 +832,9 @@ function Apply-Filter {
     3 { $parts += "State = '$StEnabled'" }
     4 { $parts += "State = '$StDisabled'" }
     5 { $parts += "State = '$StRemoved'" }
-    6 { $parts += "Safety = '$SafeYes' AND State <> '$StRemoved'" }
-    7 { $parts += "Safety = '$SafeXq' AND State <> '$StRemoved'" }
-    8 { $parts += "Safety = '$SafeWarn'" }
-    9 { $parts += "Safety = '$SafeNo'" }
+    6 { $parts += "Safety = '$SafeXq' AND State <> '$StRemoved'" }
+    7 { $parts += "Safety = '$SafeWarn'" }
+    8 { $parts += "Safety = '$SafeNo'" }
   }
   $Table.DefaultView.RowFilter = ($parts -join ' AND ')
   Render-Grid
@@ -2384,7 +2383,7 @@ try {
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
   $ci = $grid.Columns.Add('Safety', 'أمان الحذف')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
-  $grid.Columns[$ci].ToolTipText = 'أخضر آمن: حذفه لا يؤثر على النظام. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55 التي تشدده ولا تخففه.'
+  $grid.Columns[$ci].ToolTipText = 'خاكي معتمد للحذف من XQ55: راجعه XQ55 ويمكن حذفه بدون مشاكل. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55، وما تعدّه القائمة آمنا يبقى بحذر.'
   $ci = $grid.Columns.Add('State', 'الحالة')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150)
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
@@ -2409,7 +2408,7 @@ try {
   $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
   $grid.Columns['Icon'].Visible = $script:ViewOpts.Icons
   Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
-  Set-FixedColumn 'Safety' @($SafeYes, $SafeWarn, $SafeNo, $SafeXq)
+  Set-FixedColumn 'Safety' @($SafeWarn, $SafeNo, $SafeXq)
   Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
   Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
   $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
@@ -2483,8 +2482,7 @@ $grid.Add_CellFormatting({
   }
   elseif ($col -eq 'Safety' -or $col -eq 'Label') {
     $sv = [string]$grid.Rows[$e.RowIndex].Cells['Safety'].Value
-    if ($sv -eq $SafeYes) { $e.CellStyle.BackColor = $Theme.SafeFill }
-    elseif ($sv -eq $SafeXq) { $e.CellStyle.BackColor = $Theme.XqFill }
+    if ($sv -eq $SafeXq) { $e.CellStyle.BackColor = $Theme.XqFill }
     elseif ($sv -eq $SafeNo) { $e.CellStyle.BackColor = $Theme.DangerStrong }
     elseif ($sv -eq $SafeWarn -and $col -eq 'Safety') { $e.CellStyle.BackColor = $Theme.WarningFill }
   }
@@ -2523,7 +2521,7 @@ Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
 $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.ControlFill
 Set-ComboRtl $cbFilter
-[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', 'قائمة الحذف الآمن', $SafeXq, 'بحذر', 'خطر حذفها'))
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $ColWhite
 $btnNone = New-Btn 'إلغاء التحديد' $ColWhite
@@ -2850,7 +2848,7 @@ Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com
 Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'
 Set-Tip $logoBox 'XQ55.com'
 Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'
-Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «قائمة الحذف الآمن» تعرض التطبيقات الموجودة في جهازك التي حذفها لا يؤثر على النظام، فحدد ما تريد منها ثم اضغط حذف.'
+Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «معتمد للحذف من XQ55» تعرض التطبيقات الموجودة في جهازك التي راجعها XQ55 ويمكن حذفها بدون مشاكل، فحدد ما تريد منها ثم اضغط حذف.'
 Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
 Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
 Set-Tip $bDisable 'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'

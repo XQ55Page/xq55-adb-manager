@@ -17,7 +17,7 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
   'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
-  'SafeYes', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
+  'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear')
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($st in $ast.EndBlock.Statements) {
@@ -109,7 +109,7 @@ Check 'test app listed as user app with its label' ($r -and $r['Type'] -eq $Type
 $r = Row 'com.android.settings'
 Check 'Settings listed as system app' ($r -and $r['Type'] -eq $TypeSystem)
 Check 'safety: android is danger' ((Get-Safety 'android') -eq $SafeNo)
-Check 'safety: com.android.egg is safe' ((Get-Safety 'com.android.egg') -eq $SafeYes)
+Check 'safety: community safe com.android.egg is caution' ((Get-Safety 'com.android.egg') -eq $SafeWarn -and $CommunitySafe.Contains('com.android.egg'))
 Check 'safety: com.google.android.tag is caution' ((Get-Safety 'com.google.android.tag') -eq $SafeWarn)
 Check 'safety: grilservice is danger' ((Get-Safety 'com.google.android.grilservice') -eq $SafeNo)
 Check 'XQ55 approved list loaded' ($XqApproved.Count -eq 68) "n=$($XqApproved.Count)"
