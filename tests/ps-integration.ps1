@@ -15,7 +15,7 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-XqRule', 'Get-SafetyRank', 'Get-AppExplain', 'Get-Safety', 'Add-AppRow', 'Add-PcOnlyRows', 'Load-Apps', 'Get-SelectedPackages',
   'Get-HistoryFile', 'Add-OpHistory', 'Get-LastOperation', 'Undo-LastOperation', 'Invoke-OnSelected', 'Get-AppPermissions',
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
-  'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName')
+  'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
   'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear')
@@ -111,6 +111,16 @@ Check 'Settings listed as system app' ($r -and $r['Type'] -eq $TypeSystem)
 Check 'safety: android is danger' ((Get-Safety 'android') -eq $SafeNo)
 Check 'safety: community safe com.android.egg is caution' ((Get-Safety 'com.android.egg') -eq $SafeWarn -and $CommunitySafe.Contains('com.android.egg'))
 Check 'safety: com.google.android.tag is caution' ((Get-Safety 'com.google.android.tag') -eq $SafeWarn)
+# manufacturer error messages
+$script:Maker = 'Xiaomi'
+Check 'oem: xiaomi security settings hint' ((Get-OemHint 'java.lang.SecurityException: grantRuntimePermission: Neither user 2000 nor current process has android.permission.GRANT_RUNTIME_PERMISSIONS') -match 'إعدادات الأمان')
+Check 'oem: xiaomi install via usb hint' ((Get-OemHint 'Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]') -match 'التثبيت عبر USB')
+$script:Maker = 'OPPO'
+Check 'oem: oppo permission monitoring hint' ((Get-OemHint 'java.lang.SecurityException: Permission denial') -match 'مراقبة الأذونات')
+$script:Maker = 'Google'
+Check 'oem: protected package explained on any maker' ((Get-OemHint 'java.lang.SecurityException: Cannot disable a protected package: com.x') -match 'تحمي')
+Check 'oem: no hint for a normal failure' ((Get-OemHint 'Failure [DELETE_FAILED_INTERNAL_ERROR]') -eq '')
+$script:Maker = ''
 Check 'safety: grilservice is danger' ((Get-Safety 'com.google.android.grilservice') -eq $SafeNo)
 Check 'XQ55 approved list loaded' ($XqApproved.Count -eq 94) "n=$($XqApproved.Count)"
 Check 'safety: YouTube is XQ55 approved' ((Get-Safety 'com.google.android.youtube') -eq $SafeXq)

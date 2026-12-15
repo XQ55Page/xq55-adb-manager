@@ -139,6 +139,8 @@ $script:Serial = $null
 $script:SerialState = $null
 $script:Sdk = 0
 $script:Maker = ''
+# مفتاح الجهاز للنسخ الاحتياطية وسجل العمليات: رقم الجهاز نفسه، فلا يتغير مع منفذ الاتصال اللاسلكي
+$script:DeviceKey = ''
 $script:Serials = @()
 
 # ---------- أدوات عامة ----------
@@ -285,7 +287,9 @@ function Load-Icons {
   Render-Grid
 }
 
+$script:Busy = $false
 function Set-Busy([bool]$Busy) {
+  $script:Busy = $Busy
   $devicePanel.Enabled = -not $Busy
   $filterPanel.Enabled = -not $Busy
   $actionsTable.Enabled = -not $Busy
@@ -414,6 +418,41 @@ function Invoke-AdbGuidFix([string[]]$Ids) {
   } catch { return -1 }
 }
 
+# شرح أخطاء الشركات المصنعة بالعربية، حسب نص الخطأ وشركة الجهاز
+function Get-OemHint([string]$Text) {
+  if (-not $Text) { return '' }
+  $m = [string]$script:Maker
+  $xi = $m -match '(?i)xiaomi|redmi|poco'
+  $op = $m -match '(?i)oppo|realme|oneplus'
+  $vi = $m -match '(?i)vivo|iqoo'
+  if ($Text -match 'protected package') { return 'الشركة المصنعة تحمي هذا التطبيق، فلا يمكن تغييره عبر ADB.' }
+  if ($Text -match 'cannot change component state') { return 'النظام نفسه عطّل هذا التطبيق، ولا يستطيع ADB تفعيله. فعّله من إعدادات التطبيقات في جهازك إن وجدت ذلك.' }
+  if ($Text -match 'INSTALL_FAILED_USER_RESTRICTED') {
+    if ($xi) { return 'شاومي تمنع التثبيت من الكمبيوتر. فعّل «التثبيت عبر USB» في خيارات المطوّرين، ويحتاج ذلك حساب شاومي وشريحة اتصال، ثم أعد المحاولة ووافق على النافذة في جهازك.' }
+    if ($vi) { return 'فعّل «التثبيت عبر USB» في خيارات المطوّرين، وقد يطلب جهازك كلمة مرور حساب vivo، ثم أعد المحاولة.' }
+    return 'جهازك رفض التثبيت. راقب شاشة جهازك ووافق على نافذة التثبيت، ثم أعد المحاولة.'
+  }
+  if ($Text -match 'INSTALL_FAILED_ABORTED|User rejected') {
+    if ($op) { return 'راقب شاشة جهازك واضغط تثبيت. وإن تكرر الرفض ففعّل «تعطيل مراقبة الأذونات» في آخر خيارات المطوّرين ثم أعد تشغيل جهازك.' }
+    return 'راقب شاشة جهازك واضغط تثبيت حين تظهر النافذة، ثم أعد المحاولة.'
+  }
+  if ($xi -and $Text -match 'SecurityException|RUNTIME_PERMISSIONS|DELETE_FAILED_USER_RESTRICTED|not allowed') {
+    return 'شاومي تمنع هذا الأمر حتى تفعّل «تصحيح أخطاء USB، إعدادات الأمان» في خيارات المطوّرين، ويحتاج ذلك حساب شاومي. فعّله ثم صل جهازك من جديد.'
+  }
+  if ($op -and $Text -match 'SecurityException') {
+    return 'فعّل «تعطيل مراقبة الأذونات» في آخر خيارات المطوّرين، ثم أعد تشغيل جهازك وأعد المحاولة.'
+  }
+  if ($Text -match 'DELETE_FAILED_USER_RESTRICTED') { return 'نظام جهازك يمنع حذف هذا التطبيق، ويمكن تعطيله بدلا من ذلك.' }
+  if ($vi -and $Text -match 'SecurityException') { return 'نظام vivo يمنع تغيير هذا التطبيق عبر ADB.' }
+  return ''
+}
+# يكتب سبب الفشل في السجل، ومعه الشرح إن وُجد
+function Write-Fail([string]$Msg, [string]$Text) {
+  Write-Log "$Msg ← $Text"
+  $h = Get-OemHint $Text
+  if ($h) { Write-Log "السبب: $h" }
+}
+
 function Get-UsbDiagnosis([string]$AdbText) {
   $msgs = New-Object System.Collections.Generic.List[string]
   $script:GuidFixIds = @()
@@ -439,7 +478,7 @@ function Get-UsbDiagnosis([string]$AdbText) {
   try { $pnp = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.PNPDeviceID -like 'USB\*' -or $_.PNPClass -eq 'AndroidUsbDeviceClass' -or $_.PNPClass -eq 'WPD' }) } catch { }
   $adbIf = @($pnp | Where-Object { $_.PNPClass -eq 'AndroidUsbDeviceClass' -or $_.Name -match '(?i)\badb\b|android composite|android debug' })
   # جهاز محمول موصول فعلا بمنفذ USB، لا الأجهزة الافتراضية
-  $phones = @($pnp | Where-Object { ($_.PNPClass -eq 'WPD' -and $_.PNPDeviceID -match 'USB') -or ($_.PNPDeviceID -like 'USB\*' -and $_.Name -match '(?i)honor|huawei|android|mtp|pixel|galaxy|xiaomi|redmi|oppo|vivo|oneplus|realme') })
+  $phones = @($pnp | Where-Object { ($_.PNPClass -eq 'WPD' -and $_.PNPDeviceID -match 'USB') -or ($_.PNPDeviceID -like 'USB\*' -and $_.Name -match '(?i)honor|huawei|android|mtp|pixel|galaxy|samsung|xiaomi|redmi|oppo|vivo|oneplus|realme|motorola') })
   $broken = @($pnp | Where-Object { $_.ConfigManagerErrorCode -and $_.ConfigManagerErrorCode -ne 0 -and ($_.Name -match '(?i)adb|android|honor|huawei|phone|mtp|composite' -or -not $_.Name) })
   # وصف كل واجهة ADB: اسمها ورقم الشركة المصنعة ومن صنع تعريفها، دون الرقم التسلسلي
   $drv = @()
@@ -463,7 +502,7 @@ function Get-UsbDiagnosis([string]$AdbText) {
   } elseif ($broken.Count) {
     $msgs.Add('جهازك موصول لكن تعريف ADB غير مثبت أو لا يعمل: ' + (($broken | ForEach-Object { if ($_.Name) { $_.Name } else { $_.PNPDeviceID } }) -join '، ') + '. اضغط «تعريفات USB» وثبت التعريف ثم صل الجهاز من جديد.')
   } elseif ($phones.Count) {
-    $msgs.Add('ويندوز يرى جهازك لكن بدون واجهة تصحيح الأخطاء ADB. تأكد أن «تصحيح أخطاء USB» مفعل في خيارات المطور. في أجهزة Honor وHuawei فعّل أيضا «السماح بتصحيح ADB في وضع الشحن فقط»، أو اسحب الإشعارات في جهازك واختر «نقل الملفات» بدل «الشحن فقط».')
+    $msgs.Add('ويندوز يرى جهازك لكن بدون واجهة تصحيح الأخطاء ADB. تأكد أن «تصحيح أخطاء USB» مفعل في خيارات المطور. في أجهزة Honor وHuawei فعّل أيضا «السماح بتصحيح ADB في وضع الشحن فقط»، أو اسحب الإشعارات في جهازك واختر «نقل الملفات» بدل «الشحن فقط». وفي سامسونج أوقف «الحظر التلقائي» من الإعدادات ثم الأمان والخصوصية، لأنه يمنع أوامر USB.')
   } else {
     $msgs.Add('الكمبيوتر لا يرى جهازك موصولا. جرّب سلكا آخر يدعم نقل البيانات ومنفذ USB آخر، فبعض الأسلاك للشحن فقط.')
   }
@@ -471,6 +510,7 @@ function Get-UsbDiagnosis([string]$AdbText) {
 }
 
 function Refresh-Devices {
+  $keep = $script:Serial
   $r = Invoke-Adb 'devices -l' -NoSerial
   $cbDevices.Items.Clear()
   $script:Serials = @()
@@ -512,7 +552,10 @@ function Refresh-Devices {
       }
     }
   } else {
-    $cbDevices.SelectedIndex = 0
+    # يبقى الجهاز المحدد كما هو إن كان ما زال موصولا
+    $at = 0
+    for ($i = 0; $i -lt $script:Serials.Count; $i++) { if ($script:Serials[$i][0] -eq $keep) { $at = $i; break } }
+    $cbDevices.SelectedIndex = $at
     if (@($script:Serials | Where-Object { $_[1] -eq 'unauthorized' }).Count) {
       Write-Log 'جهازك ينتظر السماح: افتح شاشته ووافق على نافذة «السماح بتصحيح أخطاء USB». إن لم تظهر النافذة: من خيارات المطور اضغط «إلغاء تفويضات تصحيح أخطاء USB» ثم افصل الجهاز وصله من جديد.'
     }
@@ -520,9 +563,14 @@ function Refresh-Devices {
 }
 
 function Load-DeviceInfo {
-  $r = Invoke-Adb 'shell "getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk"'
+  $script:DeviceKey = ''; $script:Maker = ''
+  $r = Invoke-Adb 'shell "getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk; getprop ro.serialno; getprop ro.boot.serialno"'
   $v = @($r.Out -split "`r?`n")
   if ($v.Count -lt 4) { $lblInfo.Text = 'تعذّرت قراءة معلومات الجهاز.'; return }
+  foreach ($k in @($v | Select-Object -Skip 4)) {
+    $k = ([string]$k).Trim() -replace '[^A-Za-z0-9._-]', '_'
+    if ($k -and $k -ne 'unknown' -and -not $script:DeviceKey) { $script:DeviceKey = $k }
+  }
   $script:Maker = $v[0].Trim()
   $sdk = 0; [void][int]::TryParse($v[3].Trim(), [ref]$sdk); $script:Sdk = $sdk
   $txt = "الشركة: $($v[0].Trim())   •   الطراز: $($v[1].Trim())   •   إصدار أندرويد: $($v[2].Trim())   •   مستوى SDK: $sdk"
@@ -554,7 +602,7 @@ $BkBoth   = 'على الجهاز والكمبيوتر'
 
 function Get-BackupDir([string]$Pkg) {
   $dev = 'device'
-  if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  if ($script:DeviceKey) { $dev = $script:DeviceKey } elseif ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
   $d = Join-Path $BackupRoot $dev
   if ($Pkg) { $d = Join-Path $d $Pkg }
   return $d
@@ -568,13 +616,17 @@ function Save-Backup($p) {
   $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
   if ($paths.Count -eq 0) { return $false }
   $dest = Get-BackupDir $p.Package
-  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
-  New-Item -ItemType Directory -Path $dest -Force | Out-Null
+  # تُحفظ النسخة الجديدة في مجلد مؤقت أولا، فلا تُحذف النسخة السابقة إلا بعد نجاح الجديدة كاملة
+  $tmp = "$dest.new"
+  if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+  New-Item -ItemType Directory -Path $tmp -Force | Out-Null
   foreach ($ap in $paths) {
-    $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
-    if ($pr.Code -ne 0) { return $false }
+    $pr = Invoke-Adb "pull `"$ap`" `"$tmp`""
+    if ($pr.Code -ne 0) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; return $false }
   }
-  [IO.File]::WriteAllText((Join-Path $dest 'label.txt'), [string]$p.Label, (New-Object System.Text.UTF8Encoding($false)))
+  [IO.File]::WriteAllText((Join-Path $tmp 'label.txt'), [string]$p.Label, (New-Object System.Text.UTF8Encoding($false)))
+  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
+  Move-Item -LiteralPath $tmp -Destination $dest -Force
   return $true
 }
 function Restore-FromPc($p) {
@@ -583,7 +635,7 @@ function Restore-FromPc($p) {
   if ($apks.Count -eq 0) { return $false }
   if ($apks.Count -eq 1) { $r = Invoke-Adb "install -r $($apks[0])" } else { $r = Invoke-Adb "install-multiple -r $($apks -join ' ')" }
   if ($r.Text -match 'Success') { return $true }
-  Write-Log "فشل التثبيت من النسخة الاحتياطية: $($p.Package) ← $($r.Text)"
+  Write-Fail "فشل التثبيت من النسخة الاحتياطية: $($p.Package)" $r.Text
   return $false
 }
 
@@ -784,6 +836,7 @@ function Add-PcOnlyRows {
   if (-not (Test-Path $root)) { return 0 }
   $n = 0
   foreach ($d in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+    if ($d.Name -like '*.new') { continue }
     if ($Table.Rows.Find($d.Name)) { continue }
     if (-not (Test-PcBackup $d.Name)) { continue }
     $lf = Join-Path $d.FullName 'label.txt'
@@ -907,7 +960,8 @@ function Get-SelectedPackages {
 # كل حذف أو تعطيل يُسجَّل مع رقم العملية، فيمكن التراجع عن آخر عملية كاملة بضغطة واحدة
 $HistoryDir = Join-Path $env:APPDATA 'XQ55 ADB Manager\history'
 function Get-HistoryFile {
-  $dev = 'device'; if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  $dev = 'device'
+  if ($script:DeviceKey) { $dev = $script:DeviceKey } elseif ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
   return (Join-Path $HistoryDir "$dev.tsv")
 }
 function Add-OpHistory([string]$OpId, [string]$Kind, $p) {
@@ -1079,7 +1133,7 @@ $ActDisable = {
   param($p)
   $r = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
-  if ($ok) { $script:ActKind = 'disable'; Write-Log "عُطّل: $($p.Package)" } else { Write-Log "فشل التعطيل: $($p.Package) ← $($r.Text)" }
+  if ($ok) { $script:ActKind = 'disable'; Write-Log "عُطّل: $($p.Package)" } else { Write-Fail "فشل التعطيل: $($p.Package)" $r.Text }
   return $ok
 }
 $ActEnable = {
@@ -1088,7 +1142,7 @@ $ActEnable = {
   if ($p.State -eq $StRemoved) { return (& $ActRestore $p) }
   $r = Invoke-Adb "shell pm enable --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
-  if ($ok) { Write-Log "فُعّل: $($p.Package)" } else { Write-Log "فشل التفعيل: $($p.Package) ← $($r.Text)" }
+  if ($ok) { Write-Log "فُعّل: $($p.Package)" } else { Write-Fail "فشل التفعيل: $($p.Package)" $r.Text }
   return $ok
 }
 $ActUninstall = {
@@ -1104,18 +1158,22 @@ $ActUninstall = {
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
   if ($r.Text -match 'Success') { $script:ActKind = 'uninstall'; Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
+  # محذوف من قبل للمستخدم الحالي، فلا يُعد فشلا
+  if ($r.Text -match 'not installed for 0' -and -not (Test-Installed $p.Package)) { Write-Log "محذوف من قبل: $($p.Package)"; return $true }
+  $hint = Get-OemHint "$($h.Text) $($r.Text)"
   if ($p.IsSystem) {
     $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
     if ($r2.Text -match 'new state') {
       $script:ActKind = 'disable'
       if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الحذف، فعُطّل بدلا منه: $($p.Package)" }
       else { Write-Log "تعذّر الحذف، فعُطّل بدلا منه: $($p.Package)" }
+      if ($hint) { Write-Log "سبب منع الحذف: $hint" }
       return $true
     }
-    Write-Log "فشل الحذف والتعطيل: $($p.Package) ← $($r.Text) $($r2.Text)"
+    Write-Fail "فشل الحذف والتعطيل: $($p.Package)" "$($r.Text) $($r2.Text)"
     return $false
   }
-  Write-Log "فشل الحذف: $($p.Package) ← $($r.Text)"
+  Write-Fail "فشل الحذف: $($p.Package)" $r.Text
   return $false
 }
 # هل التطبيق مثبت فعلا للمستخدم الحالي؟ النجاح يُحكم عليه بهذا فقط، لا برسائل الأوامر
@@ -1138,11 +1196,12 @@ $ActRestore = {
   }
   if ($how) {
     # إن كان معطلا يُفعَّل أيضا
-    [void](Invoke-Adb "shell pm enable --user 0 $($p.Package)")
+    $re = Invoke-Adb "shell pm enable --user 0 $($p.Package)"
+    if ($re.Text -notmatch 'new state') { Write-Fail "استُعيد لكن تعذّر تفعيله: $($p.Package)" $re.Text; return $false }
     if ($how -eq 'pc') { Write-Log "استُعيد من النسخة الاحتياطية على الكمبيوتر: $($p.Package)" } else { Write-Log "استُعيد: $($p.Package)" }
     return $true
   }
-  Write-Log "فشلت الاستعادة: $($p.Package) ← $($r.Text)"
+  Write-Fail "فشلت الاستعادة: $($p.Package)" $r.Text
   return $false
 }
 $ActForceStop = {
@@ -1156,7 +1215,7 @@ $ActClear = {
   param($p)
   $r = Invoke-Adb "shell pm clear --user 0 $($p.Package)"
   $ok = ($r.Text -match 'Success')
-  if ($ok) { Write-Log "مُسحت بياناته: $($p.Package)" } else { Write-Log "فشل مسح البيانات: $($p.Package) ← $($r.Text)" }
+  if ($ok) { Write-Log "مُسحت بياناته: $($p.Package)" } else { Write-Fail "فشل مسح البيانات: $($p.Package)" $r.Text }
   return $ok
 }
 
@@ -1199,19 +1258,25 @@ function Install-Apks {
     $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'
   }
   Set-Busy $true
-  if ($split) {
-    $quoted = ($files | ForEach-Object { "`"$_`"" }) -join ' '
-    Write-Log 'جارٍ تثبيت الأجزاء معا...'
-    $r = Invoke-Adb "install-multiple -r $quoted"
-    Write-Log ('النتيجة: ' + $r.Text)
-  } else {
-    foreach ($f in $files) {
-      Write-Log "جارٍ تثبيت $([IO.Path]::GetFileName($f))..."
-      $r = Invoke-Adb "install -r `"$f`""
-      Write-Log ('النتيجة: ' + $r.Text)
+  $ok = 0; $fail = 0; $hints = New-Object System.Collections.Generic.List[string]
+  $jobs = @()
+  if ($split) { $jobs = @(,@($files)) } else { $jobs = @($files | ForEach-Object { ,@($_) }) }
+  try {
+    foreach ($j in $jobs) {
+      $quoted = ($j | ForEach-Object { "`"$_`"" }) -join ' '
+      if ($split) { Write-Log 'جارٍ تثبيت الأجزاء معا...'; $r = Invoke-Adb "install-multiple -r $quoted" }
+      else { Write-Log "جارٍ تثبيت $([IO.Path]::GetFileName($j[0]))..."; $r = Invoke-Adb "install -r $quoted" }
+      if ($r.Text -match '(?m)^Success') { $ok++; Write-Log 'النتيجة: نجح التثبيت.' }
+      else {
+        $fail++; Write-Fail 'فشل التثبيت' $r.Text
+        $h = Get-OemHint $r.Text
+        if ($h -and -not $hints.Contains($h)) { $hints.Add($h) }
+      }
+      [System.Windows.Forms.Application]::DoEvents()
     }
-  }
-  Set-Busy $false
+  } finally { Set-Busy $false }
+  Write-Log "انتهى التثبيت: نجح $ok، فشل $fail."
+  if ($hints.Count) { Show-Info ("لم يكتمل التثبيت.`r`n`r`n" + ($hints -join "`r`n`r`n")) 'Warning' }
   Load-Apps
 }
 
@@ -1422,7 +1487,12 @@ function Show-Permissions([string]$Shot) {
     if ($r.Code -eq 0 -and -not $r.Err.Trim()) {
       $pg.Rows[$e2.RowIndex].Cells[0].Value = -not $now
       if ($now) { Write-Log "سُحبت صلاحية $perm من $($p.Package)" } else { Write-Log "مُنحت صلاحية $perm لـ $($p.Package)" }
-    } else { Show-Info ("لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text) 'Warning' }
+    } else {
+      $msg = "لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text
+      $h = Get-OemHint $r.Text
+      if ($h) { $msg += "`r`n`r`n$h" }
+      Show-Info $msg 'Warning'
+    }
   })
   $bClose = New-Btn 'إغلاق' $Theme.ControlFill
   $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
@@ -1729,6 +1799,8 @@ function Get-InstalledApkItems {
 
 # يسحب العناصر إلى مجلد في الكمبيوتر: المجلد بكل ما فيه، والتطبيق بكل ملفات APK الخاصة به
 function Invoke-PullItems($Items, [string]$Dest) {
+  # المسار المنتهي بالشرطة مثل D:\ يفسد علامة التنصيص في سطر الأوامر
+  if ($Dest.EndsWith('\')) { $Dest += '.' }
   $ok = 0; $fail = 0
   foreach ($it in $Items) {
     if ($it.Package) {
@@ -1952,7 +2024,7 @@ $DevHelpText = @"
 أولا: افتح الإعدادات في جهازك، ثم «حول الهاتف» أو «حول الجهاز».
 ثانيا: اضغط على «رقم الإصدار» سبع مرات متتالية حتى تظهر رسالة «أنت الآن مطوّر». في سامسونج تجده في «معلومات البرامج»، وفي شاومي اضغط على «إصدار HyperOS».
 ثالثا: ارجع إلى الإعدادات وافتح «خيارات المطوّرين». في Pixel تجدها داخل «النظام»، وفي سامسونج في آخر قائمة الإعدادات، وفي شاومي داخل «إعدادات إضافية».
-رابعا: فعّل «تصحيح أخطاء USB». في شاومي فعّل أيضا «تصحيح أخطاء USB، إعدادات الأمان» حتى يعمل الحذف والتعطيل.
+رابعا: فعّل «تصحيح أخطاء USB». في شاومي فعّل أيضا «تصحيح أخطاء USB، إعدادات الأمان» و«التثبيت عبر USB». في أوبو وريلمي وون بلس فعّل «تعطيل مراقبة الأذونات» في آخر القائمة. في vivo فعّل «التثبيت عبر USB». في سامسونج أوقف «الحظر التلقائي» من الأمان والخصوصية.
 خامسا: صِل الجهاز بالكمبيوتر بالكيبل، ووافق في الجهاز على نافذة «السماح بتصحيح أخطاء USB»، واختر «السماح دائما من هذا الكمبيوتر».
 سادسا: اضغط «تحديث الأجهزة» في البرنامج. إن لم يظهر جهازك فاضغط «تعريفات USB» لتنزيل التعريف من موقع XQ55.com.
 "@
@@ -3066,7 +3138,7 @@ function Show-Preview {
 
 $form.Add_KeyDown({
   param($s, $e)
-  if ($e.KeyCode -eq 'F5') { $e.Handled = $true; Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } }
+  if ($e.KeyCode -eq 'F5') { $e.Handled = $true; if ($script:Busy) { return }; Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } }
   elseif ($e.Control -and $e.KeyCode -eq 'F') { $e.Handled = $true; $e.SuppressKeyPress = $true; [void]$tbSearch.Focus() }
   elseif ($e.KeyCode -eq 'Escape' -and $tbSearch.Focused) { $tbSearch.Text = '' }
 })
@@ -3209,6 +3281,8 @@ function Restore-UiState {
 Restore-UiState
 
 $form.Add_FormClosing({
+  param($s, $e)
+  if ($script:Busy -and -not (Ask-YesNo 'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟')) { $e.Cancel = $true; return }
   Save-UiState
   if ($script:Adb) {
     try {
