@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.41
+# الإصدار 1.42
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.41'
+$AppVersion = '1.42'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -149,7 +149,7 @@ function Ask-YesNo([string]$Text) {
   $r = [System.Windows.Forms.MessageBox]::Show($Text, $AppName, 'YesNo', 'Question', 'Button2', [System.Windows.Forms.MessageBoxOptions]'RightAlign, RtlReading')
   return ($r -eq 'Yes')
 }
-# كل سطر في السجل باتجاه لغته: العربي من اليمين، والإنجليزي مثل أوامر adb ونتائجها من اليسار
+# كل سطر في السجل محاذى لليسار، والسطر العربي يبقى اتجاه قراءته من اليمين
 $script:LogPending = New-Object System.Collections.Generic.List[string]
 $script:LogParas = New-Object System.Collections.Generic.List[string]
 function Add-LogLine([string]$Line) {
@@ -161,7 +161,8 @@ function Add-LogLine([string]$Line) {
   # كل سطر فقرة باتجاهها بصيغة RTF، ويُبنى السجل كاملا في كل مرة فيبقى كل سطر في مكانه
   # هذا لا يحتاج ملف المساعد الذي قد يمنعه ويندوز
   $sb = New-Object System.Text.StringBuilder
-  if ($ar) { [void]$sb.Append('\pard\rtlpar\qr ') } else { [void]$sb.Append('\pard\ltrpar\ql ') }
+  # كل الأسطر تبدأ من اليسار كما في نوافذ الأوامر، والعربي يبقى بقراءته من اليمين داخل سطره
+  if ($ar) { [void]$sb.Append('\pard\rtlpar\ql ') } else { [void]$sb.Append('\pard\ltrpar\ql ') }
   foreach ($ch in $Line.ToCharArray()) {
     $c = [int]$ch
     if ($ch -eq '\' -or $ch -eq '{' -or $ch -eq '}') { [void]$sb.Append('\').Append($ch) }
@@ -590,11 +591,11 @@ function Restore-FromPc($p) {
 # التصنيف من القائمة المجتمعية Universal Android Debloater Next Generation، ومعها قائمة الحزم الأساسية في البرنامج
 $SafeWarn = 'بحذر'
 $SafeNo   = 'خطر'
-$SafeXq   = 'معتمد للحذف من XQ55'
+$SafeXq   = 'معتمد XQ55'
 $SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyDesc = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyWhy  = New-Object 'System.Collections.Generic.HashSet[string]'
-# ما تعدّه القائمة المجتمعية آمنا لا يعتمده XQ55، فيبقى «بحذر» ما لم يكن في قائمة «معتمد للحذف من XQ55»
+# ما تعدّه القائمة المجتمعية آمنا لا يعتمده XQ55، فيبقى «بحذر» ما لم يكن في قائمة «معتمد XQ55»
 $CommunitySafe = New-Object 'System.Collections.Generic.HashSet[string]'
 $safetyFile = Join-Path $PSScriptRoot 'assets\safety.tsv'
 if (Test-Path $safetyFile) {
@@ -622,7 +623,7 @@ $XqStrict = @{
   'com.google.android.gms.location.history'             = @('C', 'سجل المواقع والمخطط الزمني في خرائط Google يتوقف بعد حذفه.')
   'com.google.android.tag'                              = @('C', 'يقرأ بطاقات NFC ويفتح محتواها، وحذفه يوقف قراءة هذه البطاقات.')
 }
-# قائمة «معتمد للحذف من XQ55»: تطبيقات راجعها XQ55 ويمكن حذفها بدون مشاكل، ولونها خاكي
+# قائمة «معتمد XQ55»: تطبيقات راجعها XQ55 ويمكن حذفها بدون مشاكل، ولونها خاكي
 # لا تغلب الحزم الأساسية المحمية ولا تصنيف «خطر»
 $XqApproved = New-Object 'System.Collections.Generic.HashSet[string]' (,[string[]]@(
   'com.google.android.apps.aiwallpapers'
@@ -734,7 +735,7 @@ function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
   if ($Label -and $Label -ne $Pkg) { $lines += "التطبيق: $Label" }
   $lines += "الحزمة: $Pkg"
   if ($Protected -contains $Pkg) { $lines += 'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.' }
-  elseif ($Safety -eq $SafeXq) { $lines += 'أمان الحذف: معتمد للحذف من XQ55. راجعه XQ55 ويمكن حذفه بدون مشاكل، ويمكن استعادته من زر استعادة المحذوفات إن احتجت إليه.' }
+  elseif ($Safety -eq $SafeXq) { $lines += 'أمان الحذف: معتمد XQ55. راجعه XQ55 ويمكن حذفه بدون مشاكل، ويمكن استعادته من زر استعادة المحذوفات إن احتجت إليه.' }
   elseif ($Safety -eq $SafeNo) { $lines += 'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.' }
   elseif ($Safety -eq $SafeWarn) {
     if ($CommunitySafe.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة المجتمعية تعدّه آمنا، لكن XQ55 لا يعتمد تصنيفها الآمن، فلم يُصنَّف آمنا.' }
@@ -2409,7 +2410,7 @@ try {
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
   $ci = $grid.Columns.Add('Safety', 'أمان الحذف')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
-  $grid.Columns[$ci].ToolTipText = 'خاكي معتمد للحذف من XQ55: راجعه XQ55 ويمكن حذفه بدون مشاكل. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55، وما تعدّه القائمة آمنا يبقى بحذر.'
+  $grid.Columns[$ci].ToolTipText = 'خاكي معتمد XQ55: راجعه XQ55 ويمكن حذفه بدون مشاكل. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55، وما تعدّه القائمة آمنا يبقى بحذر.'
   $ci = $grid.Columns.Add('State', 'الحالة')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150)
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
@@ -2883,7 +2884,7 @@ Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com
 Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'
 Set-Tip $logoBox 'XQ55.com'
 Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'
-Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «معتمد للحذف من XQ55» تعرض التطبيقات الموجودة في جهازك التي راجعها XQ55 ويمكن حذفها بدون مشاكل، فحدد ما تريد منها ثم اضغط حذف.'
+Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «معتمد XQ55» تعرض التطبيقات الموجودة في جهازك التي راجعها XQ55 ويمكن حذفها بدون مشاكل، فحدد ما تريد منها ثم اضغط حذف.'
 Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
 Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
 Set-Tip $bDisable 'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'
