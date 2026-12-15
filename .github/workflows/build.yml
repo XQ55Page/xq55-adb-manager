@@ -123,9 +123,60 @@ jobs:
         with:
           name: build-out
           path: out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: testspy
+          path: build/testspy.apk
+
+  # الأجهزة المنتشرة تعمل بإصدارات أقدم من 16 و17، فتجري الاختبارات نفسها على أندرويد 11 إلى 15
+  compat:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 31, 33, 34, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-out
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: testspy
+          path: build
+      - name: Put the helper where the tests expect it
+        run: mkdir -p build && cp out/xq55-helper.jar build/ && ls -la build
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on Android API ${{ matrix.api }}
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emu-test.sh ${{ matrix.api }}
+      - name: Keep the report
+        if: always()
+        run: |
+          mkdir -p rep
+          if [ -f build/test-api${{ matrix.api }}.txt ]; then cp build/test-api${{ matrix.api }}.txt rep/; else echo "== API ${{ matrix.api }}: emulator did not start" > rep/test-api${{ matrix.api }}.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-${{ matrix.api }}
+          path: rep/
 
   package:
-    needs: build
+    needs: [build, compat]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -136,6 +187,20 @@ jobs:
         with:
           name: build-out
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compat-*
+          path: compat
+          merge-multiple: true
+      - name: Add the older Android results to the test report
+        shell: pwsh
+        run: |
+          $all = @(Get-ChildItem compat -Filter 'test-api*.txt' -ErrorAction SilentlyContinue | Sort-Object { [int]($_.BaseName -replace '\D', '') })
+          $sum = foreach ($f in $all) { $r = (Select-String -Path $f.FullName -Pattern '^RESULT ' | Select-Object -Last 1).Line; if (-not $r) { $r = 'RESULT none' }; "$($f.BaseName): $r" }
+          $lines = @('', '== Older Android versions') + $sum
+          foreach ($f in $all) { $lines += ''; $lines += Get-Content $f.FullName }
+          Add-Content out\test-report.txt $lines
+          $sum
       - name: Build launcher and package
         shell: pwsh
         run: |
