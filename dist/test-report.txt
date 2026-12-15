@@ -1,8 +1,8 @@
-version 1.42  built Tue Dec 15 01:55:16 UTC 2026
+version 1.42  built Tue Dec 15 04:36:28 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 80.6 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 135.8 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797299665031
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1797299665398
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797309323747
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1797309324511
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=402, total=0.5ms, avg=0.001ms, max calls/s=88 max dur/s=0.2ms max time=0.2ms
+    LockGuard.guard(): count=422, total=0.4ms, avg=0.001ms, max calls/s=88 max dur/s=0.1ms max time=0.0ms
   
   Local Policies: 
     User 0:
@@ -109,7 +109,7 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1893 ms
+Install command complete in 1607 ms
       probe accessibility: null
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
@@ -124,6 +124,11 @@ PASS  Settings listed as system app
 PASS  safety: android is danger
 PASS  safety: community safe com.android.egg is caution
 PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
 PASS  safety: grilservice is danger
 PASS  XQ55 approved list loaded
 PASS  safety: YouTube is XQ55 approved
@@ -243,7 +248,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~sBGv6Gki6Hf4NywkTFAo_w==/com.xq55.testspy-MpJPmpGyGzycg-PUk4IbqQ==/base.apk
+      log: سُحب: /data/app/~~AXRvaHl51ToUBjhRRpZxOA==/com.xq55.testspy-V4aNOi0EMlP1fFTTL7JpMg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -252,4 +257,1331 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=66 fail=0
+RESULT pass=71 fail=0
+
+== Older Android versions
+test-api30: RESULT pass=71 fail=0
+test-api31: RESULT pass=71 fail=0
+test-api33: RESULT pass=71 fail=0
+test-api34: RESULT pass=47 fail=21
+test-api35: RESULT pass=71 fail=0
+
+== API 30
+sdk: 30 release: 11 type: userdebug
+shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 94.1 MB/s (8192 bytes in 0.000s)
+== version
+XQ55HELPER 2
+== list
+lines: 201
+packages: 200
+P	com.google.android.networkstack.tethering	Tethering	1	1	1
+P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
+P	com.google.android.youtube	YouTube	1	1	1
+P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
+P	com.google.android.ext.services	Android Services Library	1	1	1
+END	200
+== icons
+ICONS	200
+png files: 200
+== scan
+scan lines: 200
+A	com.android.egg	Android R Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1721858351000
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_EXTERNAL_STORAGE,READ_CONTACTS,ACCESS_FINE_LOCATION,CAMERA,READ_CALL_LOG	1721858531000
+END	200
+== security probes
+@@XQ@@
+null
+@@XQ@@
+com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+@@XQ@@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.googlequicksearchbox/com.google.android.voicesearch.ime.VoiceInputMethodService
+@@XQ@@
+null
+@@XQ@@
+Unknown command: get-role-holders
+@@XQ@@
+@@XQ@@
+No operations.
+@@XQ@@
+No operations.
+@@XQ@@
+Current Device Policy Manager state:
+  
+  
+  
+  Enabled Device Admins (User 0, provisioningState: 0):
+  
+    mPasswordOwner=-1
+    mUserControlDisabledPackages=[]
+    mAppsSuspended=false
+  
+  Constants:
+    DAS_DIED_SERVICE_RECONNECT_BACKOFF_SEC: 3600
+    DAS_DIED_SERVICE_RECONNECT_BACKOFF_INCREASE: 2.0
+    DAS_DIED_SERVICE_RECONNECT_MAX_BACKOFF_SEC: 86400
+    DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
+  
+  Stats:
+    LockGuard.guard(): count=870, total=0.8ms, avg=0.001ms, max calls/s=664 max dur/s=0.4ms max time=0.1ms
+  
+  Encryption Status: per-user
+  
+  Device policy cache:
+    Screen capture disabled: {0=false}
+    Password quality: {0=0}
+  
+  Device state cache:
+    Device provisioned: true
+== test package: com.android.egg
+-- pm uninstall -k --user 0
+Success
+installed after pm: 0
+Package com.android.egg installed for user: 0
+-- helper uninstall
+OK	com.android.egg	DELETE_SUCCEEDED
+installed after helper: 0
+-- cmd install-existing
+Package com.android.egg installed for user: 0
+installed after restore: 1
+-- helper uninstall again then helper reinstall
+OK	com.android.egg	DELETE_SUCCEEDED
+OK	com.android.egg	
+installed after helper reinstall: 1
+-- disable / enable
+Package com.android.egg new state: disabled-user
+Package com.android.egg new state: enabled
+== program functions on the device
+PASS  all tested functions found in the program
+device emulator-5554 sdk 30
+PASS  Compare-Version 1.31 > 1.30
+PASS  Compare-Version 1.4 < 1.31
+PASS  Compare-Version 2.0 = 2.0
+Performing Streamed Install
+Success
+Error: Unknown operation string: ACCESS_RESTRICTED_SETTINGS
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe usage: com.xq55.testspy
+      probe usage get: GET_USAGE_STATS: allow
+      log: الأداة المساعدة تعمل على الجهاز.
+PASS  helper starts on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  app list loaded
+PASS  test app listed as user app with its label
+PASS  Settings listed as system app
+PASS  safety: android is danger
+PASS  safety: community safe com.android.egg is caution
+PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
+PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
+PASS  explanation shows the XQ55 review line
+      accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
+      usage before scan: com.xq55.testspy
+      findings: 1
+      [3] System Service com.xq55.testspy :: مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك. | يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق. | يعرف التطبيقات التي تستخدمها ومتى تستخدمها. | اسمه System Service يوحي بأنه جزء من النظام، لكنه ليس من النظام. | يملك صلاحيات مراقبة: الميكروفون، قراءة الرسائل، استقبال الرسائل، سجل المكالمات، الموقع في الخلفية. | مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس. | يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر. | ثُبّت من ملف أو من كمبيوتر وليس من متجر.
+PASS  scan flags the test app as high
+PASS  scan sees accessibility service
+PASS  scan sees notification access
+PASS  scan sees hidden app
+PASS  scan sees monitoring permissions
+PASS  scan sees usage access
+PASS  no false alarms on a clean system
+PASS  known stalkerware list loaded
+PASS  permissions read: microphone granted
+PASS  permission names in Arabic
+      revoke: 
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+      log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
+      log: حُذف: com.xq55.testspy
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  user app deleted
+PASS  backup APK saved on the PC
+PASS  user app data kept on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  backup column shows the PC copy only
+PASS  operation recorded for undo
+      install-existing on user app: Package com.xq55.testspy installed for user: 0
+      log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
+      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  undo brings the user app back
+PASS  undo marked as done
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+      log: عُطّل: com.android.egg
+      log: انتهى «تعطيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  system app disabled
+PASS  table shows disabled
+      log: فُعّل: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  system app enabled again
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  system app deleted for the user
+PASS  table shows removed with device copy
+      log: استُعيد: com.android.egg
+      log: انتهى «استعادة»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  system app restored
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+      log: استُعيد: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  enable on a removed app restores it
+      info: هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:
+com.android.systemui
+PASS  protected package never deleted
+      info: هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:
+
+com.google.android.networkstack.tethering
+
+لحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.
+PASS  locked danger app not disabled (com.google.android.networkstack.tethering)
+      log: أُوقف: com.xq55.testspy
+      log: انتهى «إيقاف إجباري»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  force stop logged as success
+      log: مُسحت بياناته: com.xq55.testspy
+      log: انتهى «مسح البيانات»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  clear data succeeded
+      log: اسم حزمة غير صالح: bad;reboot
+      log: انتهى «تعطيل»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  unsafe package name refused
+      listing: dir:Sub Folder:4096 / file:it's.txt:6 / file:نغمة 1.mp3:5
+PASS  folder with a space listed
+PASS  Arabic file name read correctly
+PASS  file name with a quote read correctly
+PASS  folders listed first
+PASS  ringtone gets music icon
+PASS  system fonts listed
+      system audio:  هذا المجلد غير موجود في جهازك.
+PASS  internal storage listed
+PASS  protected folder gives a clear message
+PASS  a file is not opened as a folder
+PASS  installed apps listed with APK paths
+PASS  system apps marked as system
+PASS  writable place rules
+      log: سُحب: /sdcard/XQ55 Test/Sub Folder
+      log: سُحب: /sdcard/XQ55 Test/it's.txt
+      log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
+      log: سُحب: /system/fonts/DroidSans-Bold.ttf
+      log: سُحب: /data/app/~~5F8E1dmaEsO0Nq20M1e9hA==/com.xq55.testspy-JpAhtirmcsg2sKYVnaHb8Q==/base.apk
+      pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
+PASS  pull reports all succeeded
+PASS  Arabic file pulled
+PASS  file with quote pulled
+PASS  folder pulled with its content
+PASS  font pulled
+PASS  app pulled as APK
+PASS  upload to internal storage
+RESULT pass=71 fail=0
+
+== API 31
+sdk: 31 release: 12 type: userdebug
+shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 48.0 MB/s (8192 bytes in 0.000s)
+== version
+XQ55HELPER 2
+== list
+lines: 177
+packages: 176
+P	com.google.android.networkstack.tethering	Tethering	1	1	1
+P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
+P	com.google.android.youtube	YouTube	1	1	1
+P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
+P	com.google.android.ext.services	Android Services Library	1	1	1
+END	176
+== icons
+ICONS	176
+png files: 176
+== scan
+scan lines: 176
+A	com.android.egg	Android S Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1690402567000
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_EXTERNAL_STORAGE,READ_CONTACTS,ACCESS_FINE_LOCATION,CAMERA	1690402787000
+END	176
+== security probes
+@@XQ@@
+null
+@@XQ@@
+com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+@@XQ@@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.googlequicksearchbox/com.google.android.voicesearch.ime.VoiceInputMethodService:com.google.android.tts/com.google.android.apps.search.transcription.voiceime.standalone.VoiceInputMethodService
+@@XQ@@
+null
+@@XQ@@
+Unknown command: get-role-holders
+@@XQ@@
+@@XQ@@
+com.android.dialer
+com.google.android.googlequicksearchbox
+@@XQ@@
+No operations.
+@@XQ@@
+Current Device Policy Manager state:
+  Immutable state:
+    mHasFeature=true
+    mIsWatch=false
+    mIsAutomotive=false
+    mHasTelephonyFeature=true
+    mSafetyChecker=null
+  
+  
+  
+  Enabled Device Admins (User 0, provisioningState: 0):
+  
+    mPasswordOwner=-1
+    mUserControlDisabledPackages=[]
+    mAppsSuspended=false
+    mUserSetupComplete=true
+    mAffiliationIds={}
+    mNewUserDisclaimer=null
+  
+    PersonalAppsSuspensionHelper
+      critical packages: 7 apps
+        0: com.google.android.apps.wellbeing
+        1: com.android.vending
+        2: com.google.android.gms
+        3: com.android.systemui
+        4: com.android.settings
+        5: com.google.android.apps.pixelmigrate
+        6: com.google.android.apps.restore
+      launcher packages: 2 apps
+        0: com.google.android.apps.nexuslauncher
+        1: com.android.settings
+      accessibility services: empty
+      input method packages: 3 apps
+        0: com.google.android.inputmethod.latin
+        1: com.google.android.googlequicksearchbox
+        2: com.google.android.tts
+      SMS package: com.google.android.apps.messaging
+      Settings package: com.android.settings
+      Packages subject to suspension: 13 apps
+        0: com.google.android.youtube
+== test package: com.android.egg
+-- pm uninstall -k --user 0
+Success
+installed after pm: 0
+Package com.android.egg installed for user: 0
+-- helper uninstall
+OK	com.android.egg	DELETE_SUCCEEDED
+installed after helper: 0
+-- cmd install-existing
+Package com.android.egg installed for user: 0
+installed after restore: 1
+-- helper uninstall again then helper reinstall
+OK	com.android.egg	DELETE_SUCCEEDED
+OK	com.android.egg	
+installed after helper reinstall: 1
+-- disable / enable
+Package com.android.egg new state: disabled-user
+Package com.android.egg new state: enabled
+== program functions on the device
+PASS  all tested functions found in the program
+device emulator-5554 sdk 31
+PASS  Compare-Version 1.31 > 1.30
+PASS  Compare-Version 1.4 < 1.31
+PASS  Compare-Version 2.0 = 2.0
+Performing Streamed Install
+Success
+Error: Unknown operation string: ACCESS_RESTRICTED_SETTINGS
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe usage: com.xq55.testspy
+      probe usage get: GET_USAGE_STATS: allow
+      log: الأداة المساعدة تعمل على الجهاز.
+PASS  helper starts on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  app list loaded
+PASS  test app listed as user app with its label
+PASS  Settings listed as system app
+PASS  safety: android is danger
+PASS  safety: community safe com.android.egg is caution
+PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
+PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
+PASS  explanation shows the XQ55 review line
+      accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
+      usage before scan: com.xq55.testspy
+      findings: 1
+      [3] System Service com.xq55.testspy :: مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك. | يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق. | يعرف التطبيقات التي تستخدمها ومتى تستخدمها. | اسمه System Service يوحي بأنه جزء من النظام، لكنه ليس من النظام. | يملك صلاحيات مراقبة: الميكروفون، قراءة الرسائل، استقبال الرسائل، سجل المكالمات، الموقع في الخلفية. | مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس. | يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر. | ثُبّت من ملف أو من كمبيوتر وليس من متجر.
+PASS  scan flags the test app as high
+PASS  scan sees accessibility service
+PASS  scan sees notification access
+PASS  scan sees hidden app
+PASS  scan sees monitoring permissions
+PASS  scan sees usage access
+PASS  no false alarms on a clean system
+PASS  known stalkerware list loaded
+PASS  permissions read: microphone granted
+PASS  permission names in Arabic
+      revoke: 
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+      log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
+      log: حُذف: com.xq55.testspy
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  user app deleted
+PASS  backup APK saved on the PC
+PASS  user app data kept on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  backup column shows the PC copy only
+PASS  operation recorded for undo
+      install-existing on user app: Package com.xq55.testspy installed for user: 0
+      log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
+      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  undo brings the user app back
+PASS  undo marked as done
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+      log: عُطّل: com.android.egg
+      log: انتهى «تعطيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  system app disabled
+PASS  table shows disabled
+      log: فُعّل: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  system app enabled again
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  system app deleted for the user
+PASS  table shows removed with device copy
+      log: استُعيد: com.android.egg
+      log: انتهى «استعادة»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  system app restored
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+      log: استُعيد: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  enable on a removed app restores it
+      info: هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:
+com.android.systemui
+PASS  protected package never deleted
+      info: هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:
+
+com.google.android.networkstack.tethering
+
+لحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.
+PASS  locked danger app not disabled (com.google.android.networkstack.tethering)
+      log: أُوقف: com.xq55.testspy
+      log: انتهى «إيقاف إجباري»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  force stop logged as success
+      log: مُسحت بياناته: com.xq55.testspy
+      log: انتهى «مسح البيانات»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  clear data succeeded
+      log: اسم حزمة غير صالح: bad;reboot
+      log: انتهى «تعطيل»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  unsafe package name refused
+      listing: dir:Sub Folder:4096 / file:it's.txt:6 / file:نغمة 1.mp3:5
+PASS  folder with a space listed
+PASS  Arabic file name read correctly
+PASS  file name with a quote read correctly
+PASS  folders listed first
+PASS  ringtone gets music icon
+PASS  system fonts listed
+      system audio:  هذا المجلد غير موجود في جهازك.
+PASS  internal storage listed
+PASS  protected folder gives a clear message
+PASS  a file is not opened as a folder
+PASS  installed apps listed with APK paths
+PASS  system apps marked as system
+PASS  writable place rules
+      log: سُحب: /sdcard/XQ55 Test/Sub Folder
+      log: سُحب: /sdcard/XQ55 Test/it's.txt
+      log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
+      log: سُحب: /system/fonts/DroidSans-Bold.ttf
+      log: سُحب: /data/app/~~MqLQIgpwBJxFhyQKagiD5Q==/com.xq55.testspy-JlYuquaHlia6PmtfsaKlWQ==/base.apk
+      pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
+PASS  pull reports all succeeded
+PASS  Arabic file pulled
+PASS  file with quote pulled
+PASS  folder pulled with its content
+PASS  font pulled
+PASS  app pulled as APK
+PASS  upload to internal storage
+RESULT pass=71 fail=0
+
+== API 33
+sdk: 33 release: 13 type: userdebug
+shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 89.1 MB/s (8192 bytes in 0.000s)
+== version
+XQ55HELPER 2
+== list
+lines: 206
+packages: 205
+P	com.google.android.networkstack.tethering	Tethering	1	1	1
+P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
+P	com.google.android.youtube	YouTube	1	1	1
+P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
+P	com.google.android.ext.services	Android Services Library	1	1	1
+END	205
+== icons
+ICONS	205
+png files: 205
+== scan
+scan lines: 205
+A	com.android.egg	Android S Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1725922559000
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1725923193000
+END	205
+== security probes
+@@XQ@@
+null
+@@XQ@@
+com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+@@XQ@@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+@@XQ@@
+null
+@@XQ@@
+Unknown command: get-role-holders
+@@XQ@@
+@@XQ@@
+com.google.android.dialer
+com.google.android.googlequicksearchbox
+@@XQ@@
+No operations.
+@@XQ@@
+Current Device Policy Manager state:
+  Immutable state:
+    mHasFeature=true
+    mIsWatch=false
+    mIsAutomotive=false
+    mHasTelephonyFeature=true
+    mSafetyChecker=null
+  
+  
+  
+  Enabled Device Admins (User 0, provisioningState: 0):
+  
+    mPasswordOwner=-1
+    mPasswordTokenHandle=0
+    mAppsSuspended=false
+    mUserSetupComplete=true
+    mAffiliationIds={}
+    mNewUserDisclaimer=null
+  
+    PersonalAppsSuspensionHelper
+      critical packages: 7 apps
+        0: com.google.android.apps.wellbeing
+        1: com.android.vending
+        2: com.google.android.gms
+        3: com.android.systemui
+        4: com.android.settings
+        5: com.google.android.apps.pixelmigrate
+        6: com.google.android.apps.restore
+      launcher packages: 2 apps
+        0: com.google.android.apps.nexuslauncher
+        1: com.android.settings
+      accessibility services: empty
+      input method packages: 2 apps
+        0: com.google.android.inputmethod.latin
+        1: com.google.android.tts
+      SMS package: com.google.android.apps.messaging
+      Settings package: com.android.settings
+      Packages subject to suspension: 14 apps
+        0: com.google.android.youtube
+        1: com.google.android.googlequicksearchbox
+== test package: com.android.egg
+-- pm uninstall -k --user 0
+Success
+installed after pm: 0
+Package com.android.egg installed for user: 0
+-- helper uninstall
+OK	com.android.egg	DELETE_SUCCEEDED
+installed after helper: 0
+-- cmd install-existing
+Package com.android.egg installed for user: 0
+installed after restore: 1
+-- helper uninstall again then helper reinstall
+OK	com.android.egg	DELETE_SUCCEEDED
+OK	com.android.egg	
+installed after helper reinstall: 1
+-- disable / enable
+Package com.android.egg new state: disabled-user
+Package com.android.egg new state: enabled
+== program functions on the device
+PASS  all tested functions found in the program
+device emulator-5554 sdk 33
+PASS  Compare-Version 1.31 > 1.30
+PASS  Compare-Version 1.4 < 1.31
+PASS  Compare-Version 2.0 = 2.0
+Performing Streamed Install
+Success
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe usage: com.xq55.testspy
+      probe usage get: GET_USAGE_STATS: allow
+      log: الأداة المساعدة تعمل على الجهاز.
+PASS  helper starts on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  app list loaded
+PASS  test app listed as user app with its label
+PASS  Settings listed as system app
+PASS  safety: android is danger
+PASS  safety: community safe com.android.egg is caution
+PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
+PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
+PASS  explanation shows the XQ55 review line
+      accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
+      usage before scan: com.xq55.testspy
+      findings: 1
+      [3] System Service com.xq55.testspy :: مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك. | يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق. | يعرف التطبيقات التي تستخدمها ومتى تستخدمها. | اسمه System Service يوحي بأنه جزء من النظام، لكنه ليس من النظام. | يملك صلاحيات مراقبة: الميكروفون، قراءة الرسائل، استقبال الرسائل، سجل المكالمات، الموقع في الخلفية. | مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس. | يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر. | ثُبّت من ملف أو من كمبيوتر وليس من متجر.
+PASS  scan flags the test app as high
+PASS  scan sees accessibility service
+PASS  scan sees notification access
+PASS  scan sees hidden app
+PASS  scan sees monitoring permissions
+PASS  scan sees usage access
+PASS  no false alarms on a clean system
+PASS  known stalkerware list loaded
+PASS  permissions read: microphone granted
+PASS  permission names in Arabic
+      revoke: 
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+      log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
+      log: حُذف: com.xq55.testspy
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  user app deleted
+PASS  backup APK saved on the PC
+PASS  user app data kept on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  backup column shows the PC copy only
+PASS  operation recorded for undo
+      install-existing on user app: Package com.xq55.testspy installed for user: 0
+      log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
+      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  undo brings the user app back
+PASS  undo marked as done
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+      log: عُطّل: com.android.egg
+      log: انتهى «تعطيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  system app disabled
+PASS  table shows disabled
+      log: فُعّل: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  system app enabled again
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  system app deleted for the user
+PASS  table shows removed with device copy
+      log: استُعيد: com.android.egg
+      log: انتهى «استعادة»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  system app restored
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+      log: استُعيد: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  enable on a removed app restores it
+      info: هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:
+com.android.systemui
+PASS  protected package never deleted
+      info: هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:
+
+com.google.android.networkstack.tethering
+
+لحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.
+PASS  locked danger app not disabled (com.google.android.networkstack.tethering)
+      log: أُوقف: com.xq55.testspy
+      log: انتهى «إيقاف إجباري»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  force stop logged as success
+      log: مُسحت بياناته: com.xq55.testspy
+      log: انتهى «مسح البيانات»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  clear data succeeded
+      log: اسم حزمة غير صالح: bad;reboot
+      log: انتهى «تعطيل»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  unsafe package name refused
+      listing: dir:Sub Folder:4096 / file:it's.txt:6 / file:نغمة 1.mp3:5
+PASS  folder with a space listed
+PASS  Arabic file name read correctly
+PASS  file name with a quote read correctly
+PASS  folders listed first
+PASS  ringtone gets music icon
+PASS  system fonts listed
+      system audio:  هذا المجلد غير موجود في جهازك.
+PASS  internal storage listed
+PASS  protected folder gives a clear message
+PASS  a file is not opened as a folder
+PASS  installed apps listed with APK paths
+PASS  system apps marked as system
+PASS  writable place rules
+      log: سُحب: /sdcard/XQ55 Test/Sub Folder
+      log: سُحب: /sdcard/XQ55 Test/it's.txt
+      log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
+      log: سُحب: /system/fonts/DroidSans-Bold.ttf
+      log: سُحب: /data/app/~~vIqvzYfwA6nlaZoKe7ZRow==/com.xq55.testspy-YSVPNLTKapr4gDq_9-y2EA==/base.apk
+      pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
+PASS  pull reports all succeeded
+PASS  Arabic file pulled
+PASS  file with quote pulled
+PASS  folder pulled with its content
+PASS  font pulled
+PASS  app pulled as APK
+PASS  upload to internal storage
+RESULT pass=71 fail=0
+
+== API 34
+sdk: 34 release: 14 type: userdebug
+shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 110.6 MB/s (8192 bytes in 0.000s)
+== version
+XQ55HELPER 2
+== list
+lines: 224
+packages: 223
+P	com.google.android.networkstack.tethering	Tethering	1	1	1
+P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
+P	com.google.android.youtube	YouTube	1	1	1
+P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
+P	com.google.android.ext.services	Android Services Library	1	1	1
+END	223
+== icons
+ICONS	223
+png files: 223
+== scan
+scan lines: 223
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1720723459000
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA	1720723837000
+END	223
+== security probes
+@@XQ@@
+null
+@@XQ@@
+com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+@@XQ@@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+@@XQ@@
+null
+@@XQ@@
+com.google.android.apps.messaging
+@@XQ@@
+@@XQ@@
+com.google.android.dialer
+com.google.android.googlequicksearchbox
+@@XQ@@
+No operations.
+@@XQ@@
+Current Device Policy Manager state:
+  Immutable state:
+    mHasFeature=true
+    mIsWatch=false
+    mIsAutomotive=false
+    mHasTelephonyFeature=true
+    mSafetyChecker=null
+  
+  
+  
+  Enabled Device Admins (User 0, provisioningState: 0):
+  
+    mPasswordOwner=-1
+    mPasswordTokenHandle=0
+    mAppsSuspended=false
+    mUserSetupComplete=true
+    mAffiliationIds={}
+    mNewUserDisclaimer=null
+  
+    PersonalAppsSuspensionHelper
+      critical packages: 7 apps
+        0: com.google.android.apps.wellbeing
+        1: com.android.vending
+        2: com.google.android.gms
+        3: com.android.systemui
+        4: com.android.settings
+        5: com.google.android.apps.pixelmigrate
+        6: com.google.android.apps.restore
+      launcher packages: 2 apps
+        0: com.google.android.apps.nexuslauncher
+        1: com.android.settings
+      accessibility services: empty
+      input method packages: 2 apps
+        0: com.google.android.inputmethod.latin
+        1: com.google.android.tts
+      SMS package: com.google.android.apps.messaging
+      Settings package: com.android.settings
+      Packages subject to suspension: 14 apps
+        0: com.google.android.youtube
+        1: com.google.android.googlequicksearchbox
+== test package: com.android.egg
+-- pm uninstall -k --user 0
+Success
+installed after pm: 0
+Package com.android.egg installed for user: 0
+-- helper uninstall
+OK	com.android.egg	DELETE_SUCCEEDED
+installed after helper: 0
+-- cmd install-existing
+Package com.android.egg installed for user: 0
+installed after restore: 1
+-- helper uninstall again then helper reinstall
+OK	com.android.egg	DELETE_SUCCEEDED
+OK	com.android.egg	
+installed after helper reinstall: 1
+-- disable / enable
+Package com.android.egg new state: disabled-user
+Package com.android.egg new state: enabled
+== program functions on the device
+PASS  all tested functions found in the program
+device emulator-5554 sdk 34
+PASS  Compare-Version 1.31 > 1.30
+PASS  Compare-Version 1.4 < 1.31
+PASS  Compare-Version 2.0 = 2.0
+Performing Streamed Install
+Success
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe usage: com.xq55.testspy
+      probe usage get: GET_USAGE_STATS: allow
+      log: الأداة المساعدة تعمل على الجهاز.
+PASS  helper starts on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  app list loaded
+PASS  test app listed as user app with its label
+PASS  Settings listed as system app
+PASS  safety: android is danger
+PASS  safety: community safe com.android.egg is caution
+PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
+PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
+PASS  explanation shows the XQ55 review line
+      accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
+      usage before scan: com.xq55.testspy
+      findings: 1
+      [3] System Service com.xq55.testspy :: مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك. | يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق. | يعرف التطبيقات التي تستخدمها ومتى تستخدمها. | اسمه System Service يوحي بأنه جزء من النظام، لكنه ليس من النظام. | يملك صلاحيات مراقبة: الميكروفون، قراءة الرسائل، استقبال الرسائل، سجل المكالمات، الموقع في الخلفية. | مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس. | يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر. | ثُبّت من ملف أو من كمبيوتر وليس من متجر.
+PASS  scan flags the test app as high
+PASS  scan sees accessibility service
+PASS  scan sees notification access
+PASS  scan sees hidden app
+PASS  scan sees monitoring permissions
+PASS  scan sees usage access
+PASS  no false alarms on a clean system
+PASS  known stalkerware list loaded
+PASS  permissions read: microphone granted
+PASS  permission names in Arabic
+      revoke: 
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+      log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
+      log: الأداة المساعدة لم تحذفه: com.xq55.testspy ← FAIL	com.xq55.testspy	status 1 no result
+      log: فشل الحذف: com.xq55.testspy ← cmd: Failure calling service package: Broken pipe (32)
+      log: انتهى «حذف»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+cmd: Can't find service: package
+PASS  user app deleted
+PASS  backup APK saved on the PC
+cmd: Can't find service: package
+FAIL  user app data kept on the device  
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+PASS  backup column shows the PC copy only
+FAIL  operation recorded for undo  
+      install-existing on user app: cmd: Can't find service: package
+cmd: Can't find service: package
+      info: لا توجد عملية حذف أو تعطيل مسجلة لهذا الجهاز للتراجع عنها.
+cmd: Can't find service: package
+FAIL  undo brings the user app back  
+PASS  undo marked as done
+cmd: Can't find service: package
+cmd: Can't find service: package
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+cmd: Can't find service: package
+FAIL  system app disabled  
+InvalidOperation: /home/runner/work/xq55-adb-manager/xq55-adb-manager/tests/ps-integration.ps1:190
+Line |
+ 190 |  Check 'table shows disabled' ((Row $S)['State'] -eq $StDisabled)
+     |  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Cannot index into a null array.
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+cmd: Can't find service: package
+PASS  system app enabled again
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+cmd: Can't find service: package
+PASS  system app deleted for the user
+InvalidOperation: /home/runner/work/xq55-adb-manager/xq55-adb-manager/tests/ps-integration.ps1:197
+Line |
+ 197 |  Check 'table shows removed with device copy' ((Row $S)['State'] -eq $ …
+     |  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Cannot index into a null array.
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+cmd: Can't find service: package
+FAIL  system app restored  
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+cmd: Can't find service: package
+FAIL  enable on a removed app restores it  
+cmd: Can't find service: package
+      info: لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.
+FAIL  protected package never deleted  
+      log: فشل الإيقاف: com.xq55.testspy ← cmd: Can't find service: activity
+      log: انتهى «إيقاف إجباري»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+FAIL  force stop logged as success  
+      log: فشل مسح البيانات: com.xq55.testspy ← cmd: Can't find service: package
+      log: انتهى «مسح البيانات»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+FAIL  clear data succeeded  
+      log: اسم حزمة غير صالح: bad;reboot
+      log: انتهى «تعطيل»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: الأداة المساعدة لم تُرجع القائمة: ERR java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+java.lang.NullPointerException: Attempt to invoke virtual method 'java.util.List android.content.pm.PackageManager.getInstalledPackages(int)' on a null object reference
+	at xq55.Helper.packages(Helper.java:104)
+	at xq55.Helper.list(Helper.java:115)
+	at xq55.Helper.run(Helper.java:72)
+	at xq55.Helper.main(Helper.java:58)
+	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:359)
+      log: تم تحميل 0 تطبيق.
+      log: تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: 1
+PASS  unsafe package name refused
+rm: /sdcard/XQ55 Test/: Transport endpoint is not connected
+mkdir: '/sdcard/XQ55 Test': Transport endpoint is not connected
+/system/bin/sh: can't create /sdcard/XQ55 Test/نغمة 1.mp3: Transport endpoint is not connected
+/system/bin/sh: can't create /sdcard/XQ55 Test/it's.txt: Transport endpoint is not connected
+mkdir: '/sdcard/XQ55 Test': Transport endpoint is not connected
+/system/bin/sh: can't create /sdcard/XQ55 Test/Sub Folder/a.txt: Transport endpoint is not connected
+      listing: 
+FAIL  folder with a space listed  err= n=0
+FAIL  Arabic file name read correctly  
+FAIL  file name with a quote read correctly  
+FAIL  folders listed first  
+FAIL  ringtone gets music icon  
+PASS  system fonts listed
+      system audio:  هذا المجلد غير موجود في جهازك.
+FAIL  internal storage listed  err=
+PASS  protected folder gives a clear message
+FAIL  a file is not opened as a folder  
+PASS  installed apps listed with APK paths
+PASS  system apps marked as system
+PASS  writable place rules
+      log: سُحب: /system/fonts/DroidSans-Bold.ttf
+      log: سُحب: /data/app/~~c1qYp5h4Mq-1JUV-MMXVVw==/com.xq55.testspy-LHDwU1apBfd_fjrxz08D4Q==/base.apk
+      pulled: /com.xq55.testspy.apk, /DroidSans-Bold.ttf
+FAIL  pull reports all succeeded  ok=2 fail=0
+FAIL  Arabic file pulled  
+FAIL  file with quote pulled  
+FAIL  folder pulled with its content  
+PASS  font pulled
+PASS  app pulled as APK
+FAIL  upload to internal storage  adb: error: stat failed when trying to push to /sdcard/XQ55 Test/: Input/output error
+rm: /sdcard/XQ55 Test/: Transport endpoint is not connected
+RESULT pass=47 fail=21
+
+== API 35
+sdk: 35 release: 15 type: userdebug
+shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 115.4 MB/s (8192 bytes in 0.000s)
+== version
+XQ55HELPER 2
+== list
+lines: 242
+packages: 241
+P	com.google.android.networkstack.tethering	Tethering	1	1	1
+P	com.android.cts.priv.ctsshim	com.android.cts.priv.ctsshim	1	1	1
+P	com.google.android.youtube	YouTube	1	1	1
+P	com.android.internal.display.cutout.emulation.corner	Corner cutout	1	1	1
+P	com.google.android.ext.services	Android Services Library	1	1	1
+END	241
+== icons
+ICONS	241
+png files: 241
+== scan
+scan lines: 241
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797309751016
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1797309751541
+END	241
+== security probes
+@@XQ@@
+null
+@@XQ@@
+com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+@@XQ@@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;1594443099:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+@@XQ@@
+null
+@@XQ@@
+com.google.android.apps.messaging
+@@XQ@@
+@@XQ@@
+com.google.android.dialer
+com.google.android.odad
+com.google.android.googlequicksearchbox
+@@XQ@@
+No operations.
+@@XQ@@
+Current Device Policy Manager state:
+  Immutable state:
+    mHasFeature=true
+    mIsWatch=false
+    mIsAutomotive=false
+    mHasTelephonyFeature=true
+    mSafetyChecker=null
+  
+  
+  
+  Enabled Device Admins (User 0, provisioningState: 0):
+  
+    mPasswordOwner=-1
+    mPasswordTokenHandle=0
+    mAppsSuspended=false
+    mUserSetupComplete=true
+    mAffiliationIds={}
+    mNewUserDisclaimer=null
+  
+  
+  Constants:
+    DAS_DIED_SERVICE_RECONNECT_BACKOFF_SEC: 3600
+    DAS_DIED_SERVICE_RECONNECT_BACKOFF_INCREASE: 2.0
+    DAS_DIED_SERVICE_RECONNECT_MAX_BACKOFF_SEC: 86400
+    DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
+  
+  Stats:
+    LockGuard.guard(): count=171, total=6.2ms, avg=0.036ms, max calls/s=50 max dur/s=6.0ms max time=6.0ms
+  
+  Local Policies: 
+  
+  Global Policies: 
+  
+  Default admin policy size limit: -1
+  Current admin policy size limit: -1
+  Admin Policies size: 
+
+Encryption Status: per-user
+Logout user: -10000
+
+== test package: com.android.egg
+-- pm uninstall -k --user 0
+Success
+installed after pm: 0
+Package com.android.egg installed for user: 0
+-- helper uninstall
+OK	com.android.egg	DELETE_SUCCEEDED
+installed after helper: 0
+-- cmd install-existing
+Package com.android.egg installed for user: 0
+installed after restore: 1
+-- helper uninstall again then helper reinstall
+OK	com.android.egg	DELETE_SUCCEEDED
+OK	com.android.egg	
+installed after helper reinstall: 1
+-- disable / enable
+Package com.android.egg new state: disabled-user
+Package com.android.egg new state: enabled
+== program functions on the device
+PASS  all tested functions found in the program
+device emulator-5554 sdk 35
+PASS  Compare-Version 1.31 > 1.30
+PASS  Compare-Version 1.4 < 1.31
+PASS  Compare-Version 2.0 = 2.0
+Performing Streamed Install
+Success
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe usage: com.xq55.testspy
+      probe usage get: GET_USAGE_STATS: allow
+      log: الأداة المساعدة تعمل على الجهاز.
+PASS  helper starts on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  app list loaded
+PASS  test app listed as user app with its label
+PASS  Settings listed as system app
+PASS  safety: android is danger
+PASS  safety: community safe com.android.egg is caution
+PASS  safety: com.google.android.tag is caution
+PASS  oem: xiaomi security settings hint
+PASS  oem: xiaomi install via usb hint
+PASS  oem: oppo permission monitoring hint
+PASS  oem: protected package explained on any maker
+PASS  oem: no hint for a normal failure
+PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
+PASS  explanation shows the XQ55 review line
+      accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
+      usage before scan: com.xq55.testspy
+      findings: 1
+      [3] System Service com.xq55.testspy :: مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك. | يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق. | يعرف التطبيقات التي تستخدمها ومتى تستخدمها. | اسمه System Service يوحي بأنه جزء من النظام، لكنه ليس من النظام. | يملك صلاحيات مراقبة: الميكروفون، قراءة الرسائل، استقبال الرسائل، سجل المكالمات، الموقع في الخلفية. | مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس. | يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر. | ثُبّت من ملف أو من كمبيوتر وليس من متجر.
+PASS  scan flags the test app as high
+PASS  scan sees accessibility service
+PASS  scan sees notification access
+PASS  scan sees hidden app
+PASS  scan sees monitoring permissions
+PASS  scan sees usage access
+PASS  no false alarms on a clean system
+PASS  known stalkerware list loaded
+PASS  permissions read: microphone granted
+PASS  permission names in Arabic
+      revoke: 
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+      log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
+      log: حُذف: com.xq55.testspy
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  user app deleted
+PASS  backup APK saved on the PC
+PASS  user app data kept on the device
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  backup column shows the PC copy only
+PASS  operation recorded for undo
+      install-existing on user app: android.content.pm.PackageManager$NameNotFoundException: Package com.xq55.testspy doesn't exist
+      log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
+      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  undo brings the user app back
+PASS  undo marked as done
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+      log: عُطّل: com.android.egg
+      log: انتهى «تعطيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  system app disabled
+PASS  table shows disabled
+      log: فُعّل: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  system app enabled again
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  system app deleted for the user
+PASS  table shows removed with device copy
+      log: استُعيد: com.android.egg
+      log: انتهى «استعادة»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  system app restored
+      log: حُذف: com.android.egg
+      log: انتهى «حذف»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+      log: استُعيد: com.android.egg
+      log: انتهى «تفعيل»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  enable on a removed app restores it
+      info: هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:
+com.android.systemui
+PASS  protected package never deleted
+      info: هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:
+
+com.google.android.networkstack.tethering
+
+لحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.
+PASS  locked danger app not disabled (com.google.android.networkstack.tethering)
+      log: أُوقف: com.xq55.testspy
+      log: انتهى «إيقاف إجباري»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  force stop logged as success
+      log: مُسحت بياناته: com.xq55.testspy
+      log: انتهى «مسح البيانات»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  clear data succeeded
+      log: اسم حزمة غير صالح: bad;reboot
+      log: انتهى «تعطيل»: نجح 0، فشل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  unsafe package name refused
+      listing: dir:Sub Folder:4096 / file:it's.txt:6 / file:نغمة 1.mp3:5
+PASS  folder with a space listed
+PASS  Arabic file name read correctly
+PASS  file name with a quote read correctly
+PASS  folders listed first
+PASS  ringtone gets music icon
+PASS  system fonts listed
+      system audio:  هذا المجلد غير موجود في جهازك.
+PASS  internal storage listed
+PASS  protected folder gives a clear message
+PASS  a file is not opened as a folder
+PASS  installed apps listed with APK paths
+PASS  system apps marked as system
+PASS  writable place rules
+      log: سُحب: /sdcard/XQ55 Test/Sub Folder
+      log: سُحب: /sdcard/XQ55 Test/it's.txt
+      log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
+      log: سُحب: /system/fonts/DroidSans-Bold.ttf
+      log: سُحب: /data/app/~~orDyb9XoLg0QxPgX17Akjw==/com.xq55.testspy-5CJndh-O6sLK8a5cO1qcHA==/base.apk
+      pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
+PASS  pull reports all succeeded
+PASS  Arabic file pulled
+PASS  file with quote pulled
+PASS  folder pulled with its content
+PASS  font pulled
+PASS  app pulled as APK
+PASS  upload to internal storage
+RESULT pass=71 fail=0
