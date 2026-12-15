@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.40
+# الإصدار 1.41
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.40'
+$AppVersion = '1.41'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -67,6 +67,7 @@ $Theme = @{
   WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
   SafeFill      = [System.Drawing.Color]::FromArgb(209, 240, 209)
   DangerStrong  = [System.Drawing.Color]::FromArgb(250, 209, 212)
+  XqFill        = [System.Drawing.Color]::FromArgb(240, 230, 140)
   NeutralFill   = [System.Drawing.Color]::FromArgb(236, 236, 236)
 }
 # أسماء قديمة مربوطة بالرموز
@@ -591,6 +592,7 @@ function Restore-FromPc($p) {
 $SafeYes  = 'آمن'
 $SafeWarn = 'بحذر'
 $SafeNo   = 'خطر'
+$SafeXq   = 'معتمد للحذف من XQ55'
 $SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyDesc = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $SafetyWhy  = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -620,6 +622,78 @@ $XqStrict = @{
   'com.google.android.gms.location.history'             = @('C', 'سجل المواقع والمخطط الزمني في خرائط Google يتوقف بعد حذفه.')
   'com.google.android.tag'                              = @('C', 'يقرأ بطاقات NFC ويفتح محتواها، وحذفه يوقف قراءة هذه البطاقات.')
 }
+# قائمة «معتمد للحذف من XQ55»: تطبيقات راجعها XQ55 ويمكن حذفها بدون مشاكل، ولونها خاكي
+# لا تغلب الحزم الأساسية المحمية ولا تصنيف «خطر»
+$XqApproved = New-Object 'System.Collections.Generic.HashSet[string]' (,[string[]]@(
+  'com.google.android.apps.aiwallpapers'
+  'com.google.android.marvin.talkback'
+  'com.android.dreams.basic'
+  'com.samsung.android.bixby.agent'
+  'com.samsung.android.visionintelligence'
+  'com.samsung.android.bixbyvision.framework'
+  'com.facebook.katana'
+  'com.google.android.apps.docs'
+  'com.google.android.apps.youtube.music'
+  'com.google.android.videos'
+  'com.linkedin.android'
+  'com.microsoft.office.officehubrow'
+  'com.microsoft.office.outlook'
+  'com.netflix.mediaclient'
+  'com.samsung.android.app.find'
+  'com.samsung.android.app.spage'
+  'com.samsung.android.app.tips'
+  'com.samsung.android.app.watchmanager'
+  'com.samsung.android.galaxy'
+  'com.samsung.android.game.gamehome'
+  'com.samsung.android.oneconnect'
+  'com.samsung.android.voc'
+  'com.samsung.SMT.lang_es_us_l01'
+  'com.samsung.sree'
+  'com.sec.android.app.kidshome'
+  'com.sec.android.app.sbrowser'
+  'com.sec.android.app.shealth'
+  'com.sec.penup'
+  'com.spotify.music'
+  'com.samsung.android.app.sketchbook'
+  'com.sec.android.widgetapp.easymodecontactswidget'
+  'com.monotype.android.font.foundation'
+  'com.samsung.android.aremoji'
+  'com.samsung.accessory.budsunitemgr'
+  'com.samsung.storyservice'
+  'com.samsung.android.game.gametools'
+  'com.android.hotwordenrollment.xgoogle'
+  'com.microsoft.appmanager'
+  'com.samsung.android.mdx'
+  'com.google.android.feedback'
+  'com.google.android.apps.tachyon'
+  'com.facebook.system'
+  'com.facebook.appmanager'
+  'com.facebook.services'
+  'com.mygalaxy.service'
+  'com.microsoft.skydrive'
+  'com.samsung.android.app.parentalcare'
+  'com.monotype.android.font.samsungone'
+  'com.samsung.SMT.lang_pt_br_f00'
+  'com.samsung.SMT.lang_fr_fr_f00'
+  'com.samsung.SMT.lang_de_de_f00'
+  'com.samsung.SMT.lang_hi_in_f00'
+  'com.samsung.SMT.lang_id_id_f00'
+  'com.samsung.SMT.lang_it_it_f00'
+  'com.samsung.SMT.lang_es_mx_f00'
+  'com.samsung.SMT.lang_pl_pl_f00'
+  'com.samsung.SMT.lang_ru_ru_f00'
+  'com.samsung.SMT.lang_es_es_f00'
+  'com.samsung.SMT.lang_th_th_f00'
+  'com.samsung.SMT.lang_en_gb_f00'
+  'com.samsung.SMT.lang_es_us_f00'
+  'com.samsung.SMT.lang_vi_vn_f00'
+  'com.sec.android.easyMover.Agent'
+  'com.samsung.android.service.stplatform'
+  'com.google.android.gms.supervision'
+  'com.android.virtualization.terminal'
+  'com.google.android.apps.accessibility.voiceaccess'
+  'com.google.android.youtube'
+))
 function Get-XqRule([string]$Pkg) {
   if ($XqStrict.ContainsKey($Pkg)) { return $XqStrict[$Pkg] }
   if ($Pkg -match '^com\.google\.mainline\.') { return @('C', 'حزمة تتبع إصدار وحدات النظام التي تصل عبر تحديثات نظام Google Play، وحذفها قد يؤثر على هذه التحديثات.') }
@@ -634,6 +708,7 @@ function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
   if ($Label -and $Label -ne $Pkg) { $lines += "التطبيق: $Label" }
   $lines += "الحزمة: $Pkg"
   if ($Protected -contains $Pkg) { $lines += 'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.' }
+  elseif ($Safety -eq $SafeXq) { $lines += 'أمان الحذف: معتمد للحذف من XQ55. راجعه XQ55 ويمكن حذفه بدون مشاكل، ويمكن استعادته من زر استعادة المحذوفات إن احتجت إليه.' }
   elseif ($Safety -eq $SafeYes) { $lines += 'أمان الحذف: آمن حسب القائمة المجتمعية، ولا يوجد اختبار يضمن ذلك على كل جهاز.' }
   elseif ($Safety -eq $SafeNo) { $lines += 'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.' }
   elseif ($Safety -eq $SafeWarn) {
@@ -658,6 +733,7 @@ function Get-Safety([string]$Pkg) {
     $xv = $SafeWarn; if ($xr[0] -eq 'D') { $xv = $SafeNo }
     if ((Get-SafetyRank $xv) -gt (Get-SafetyRank $v)) { $v = $xv }
   }
+  if ($XqApproved.Contains($Pkg) -and $v -ne $SafeNo) { $v = $SafeXq }
   return $v
 }
 
@@ -757,8 +833,9 @@ function Apply-Filter {
     4 { $parts += "State = '$StDisabled'" }
     5 { $parts += "State = '$StRemoved'" }
     6 { $parts += "Safety = '$SafeYes' AND State <> '$StRemoved'" }
-    7 { $parts += "Safety = '$SafeWarn'" }
-    8 { $parts += "Safety = '$SafeNo'" }
+    7 { $parts += "Safety = '$SafeXq' AND State <> '$StRemoved'" }
+    8 { $parts += "Safety = '$SafeWarn'" }
+    9 { $parts += "Safety = '$SafeNo'" }
   }
   $Table.DefaultView.RowFilter = ($parts -join ' AND ')
   Render-Grid
@@ -2332,7 +2409,7 @@ try {
   $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
   $grid.Columns['Icon'].Visible = $script:ViewOpts.Icons
   Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
-  Set-FixedColumn 'Safety' @('آمن', 'بحذر', 'خطر')
+  Set-FixedColumn 'Safety' @($SafeYes, $SafeWarn, $SafeNo, $SafeXq)
   Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
   Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
   $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
@@ -2407,6 +2484,7 @@ $grid.Add_CellFormatting({
   elseif ($col -eq 'Safety' -or $col -eq 'Label') {
     $sv = [string]$grid.Rows[$e.RowIndex].Cells['Safety'].Value
     if ($sv -eq $SafeYes) { $e.CellStyle.BackColor = $Theme.SafeFill }
+    elseif ($sv -eq $SafeXq) { $e.CellStyle.BackColor = $Theme.XqFill }
     elseif ($sv -eq $SafeNo) { $e.CellStyle.BackColor = $Theme.DangerStrong }
     elseif ($sv -eq $SafeWarn -and $col -eq 'Safety') { $e.CellStyle.BackColor = $Theme.WarningFill }
   }
@@ -2445,7 +2523,7 @@ Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
 $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.ControlFill
 Set-ComboRtl $cbFilter
-[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', 'قائمة الحذف الآمن', 'بحذر', 'خطر حذفها'))
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', 'قائمة الحذف الآمن', $SafeXq, 'بحذر', 'خطر حذفها'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $ColWhite
 $btnNone = New-Btn 'إلغاء التحديد' $ColWhite

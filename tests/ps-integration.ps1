@@ -17,7 +17,7 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
   'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
-  'SafeYes', 'SafeWarn', 'SafeNo', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
+  'SafeYes', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear')
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($st in $ast.EndBlock.Statements) {
@@ -112,6 +112,10 @@ Check 'safety: android is danger' ((Get-Safety 'android') -eq $SafeNo)
 Check 'safety: com.android.egg is safe' ((Get-Safety 'com.android.egg') -eq $SafeYes)
 Check 'safety: com.google.android.tag is caution' ((Get-Safety 'com.google.android.tag') -eq $SafeWarn)
 Check 'safety: grilservice is danger' ((Get-Safety 'com.google.android.grilservice') -eq $SafeNo)
+Check 'XQ55 approved list loaded' ($XqApproved.Count -eq 68) "n=$($XqApproved.Count)"
+Check 'safety: YouTube is XQ55 approved' ((Get-Safety 'com.google.android.youtube') -eq $SafeXq)
+Check 'safety: unlisted Samsung voice is XQ55 approved' ((Get-Safety 'com.samsung.SMT.lang_fr_fr_f00') -eq $SafeXq)
+Check 'safety: approved list never beats danger' ((Get-Safety 'android') -eq $SafeNo)
 $ex = Get-AppExplain 'com.google.android.tag' 'Tags' $SafeWarn
 Check 'explanation shows the XQ55 review line' ($ex -match 'مراجعة XQ55')
 
