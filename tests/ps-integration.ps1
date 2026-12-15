@@ -112,7 +112,7 @@ Check 'safety: android is danger' ((Get-Safety 'android') -eq $SafeNo)
 Check 'safety: community safe com.android.egg is caution' ((Get-Safety 'com.android.egg') -eq $SafeWarn -and $CommunitySafe.Contains('com.android.egg'))
 Check 'safety: com.google.android.tag is caution' ((Get-Safety 'com.google.android.tag') -eq $SafeWarn)
 Check 'safety: grilservice is danger' ((Get-Safety 'com.google.android.grilservice') -eq $SafeNo)
-Check 'XQ55 approved list loaded' ($XqApproved.Count -eq 68) "n=$($XqApproved.Count)"
+Check 'XQ55 approved list loaded' ($XqApproved.Count -eq 94) "n=$($XqApproved.Count)"
 Check 'safety: YouTube is XQ55 approved' ((Get-Safety 'com.google.android.youtube') -eq $SafeXq)
 Check 'safety: unlisted Samsung voice is XQ55 approved' ((Get-Safety 'com.samsung.SMT.lang_fr_fr_f00') -eq $SafeXq)
 Check 'safety: approved list never beats danger' ((Get-Safety 'android') -eq $SafeNo)
