@@ -1,8 +1,8 @@
-version 1.40  built Tue Dec 15 01:13:32 UTC 2026
+version 1.41  built Tue Dec 15 01:36:03 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 106.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 54.7 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797297127605
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1797297128350
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797298484703
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1797298485563
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=509, total=0.5ms, avg=0.001ms, max calls/s=70 max dur/s=0.1ms max time=0.0ms
+    LockGuard.guard(): count=688, total=2.5ms, avg=0.004ms, max calls/s=91 max dur/s=1.4ms max time=1.4ms
   
   Local Policies: 
     User 0:
@@ -109,8 +109,8 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 3147 ms
-      probe accessibility: null
+Install command complete in 2510 ms
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -122,9 +122,13 @@ PASS  app list loaded
 PASS  test app listed as user app with its label
 PASS  Settings listed as system app
 PASS  safety: android is danger
-PASS  safety: com.android.egg is safe
+PASS  safety: community safe com.android.egg is caution
 PASS  safety: com.google.android.tag is caution
 PASS  safety: grilservice is danger
+PASS  XQ55 approved list loaded
+PASS  safety: YouTube is XQ55 approved
+PASS  safety: unlisted Samsung voice is XQ55 approved
+PASS  safety: approved list never beats danger
 PASS  explanation shows the XQ55 review line
       accessibility before scan: com.xq55.testspy/com.xq55.testspy.Acc
       usage before scan: com.xq55.testspy
@@ -239,7 +243,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~of4IdIoGiyvRKHArv_Hv7A==/com.xq55.testspy-IecsDdKxlfqU-pO_e6cYUg==/base.apk
+      log: سُحب: /data/app/~~tstRDIypTkZIxFFN98YTOA==/com.xq55.testspy-_933gAIZsBLx8o07yYuVlg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -248,4 +252,4 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=62 fail=0
+RESULT pass=66 fail=0

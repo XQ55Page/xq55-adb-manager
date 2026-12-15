@@ -1,15 +1,15 @@
-FLASH CASCADIA_HOSTING_WINDOW_CLASS 'Terminal' on screen from 275 ms to 385 ms
-FLASH PseudoConsoleWindow '' on screen from 354 ms to 370 ms
-  3000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
-  5000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
-  8000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
- 12000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
- 20000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
- 30000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
- 40000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.2661f1c_r8_ad1 'XQ55 ADB Manager 1.40   -   XQ55.com' ON SCREEN
-proc conhost 840 ''
-proc conhost 4572 ''
-proc conhost 6780 ''
-proc powershell 3220 'XQ55 ADB Manager 1.40   -   XQ55.com'
-proc powershell 3708 ''
-proc powershell 4124 ''
+FLASH CASCADIA_HOSTING_WINDOW_CLASS 'Terminal' on screen from 263 ms to 376 ms
+FLASH PseudoConsoleWindow '' on screen from 340 ms to 356 ms
+  3000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+  5000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+  8000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+ 12000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+ 20000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+ 30000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+ 40000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.38134b_r8_ad1 'XQ55 ADB Manager 1.41   -   XQ55.com' ON SCREEN
+proc conhost 4964 ''
+proc conhost 4996 ''
+proc conhost 7036 ''
+proc powershell 5952 'XQ55 ADB Manager 1.41   -   XQ55.com'
+proc powershell 6468 ''
+proc powershell 6824 ''
