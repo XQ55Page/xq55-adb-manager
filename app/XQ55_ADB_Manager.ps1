@@ -327,7 +327,8 @@ function Set-Shortcut([string]$Path) {
   $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
   $sc.WorkingDirectory = $PSScriptRoot
   $sc.IconLocation = "$LogoPath,0"
-  $sc.WindowStyle = 1
+  # 7 يبدأ نافذة الأوامر مصغرة، فلا تظهر على الشاشة قبل أن يخفيها PowerShell
+  $sc.WindowStyle = 7
   $sc.Description = 'XQ55 ADB Manager - XQ55.com'
   $sc.Save()
 }
@@ -338,7 +339,7 @@ function Check-Shortcut {
       # موجود: نجعله يشير إلى هذا الإصدار
       $ws = New-Object -ComObject WScript.Shell
       $old = $ws.CreateShortcut($lnk)
-      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$') { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
+      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
       return
     }
     $flag = Join-Path $SettingsDir 'no-shortcut.txt'
@@ -3005,6 +3006,9 @@ $miUpdAuto.Add_CheckedChanged({ Safe {
 $updBtn.Add_Click({ Safe { Start-Process $script:UpdateUrl } })
 
 $form.Add_Shown({
+  # نافذة الأوامر تبدأ مصغرة، فإن ورثت النافذة الرئيسية ذلك تعود إلى حجمها
+  if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+  if (-not $env:XQ55_PREVIEW) { $form.Activate() }
   Set-TitleBar $form
   if (-not $env:XQ55_PREVIEW -and $script:ViewOpts.AutoUpdate) { Start-UpdateCheck }
   Do-Layout

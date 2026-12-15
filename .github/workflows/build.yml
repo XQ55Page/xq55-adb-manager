@@ -265,7 +265,7 @@ jobs:
           $ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut($lnkPath)
           $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
           $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$start`""
-          $sc.WorkingDirectory = Split-Path $start; $sc.WindowStyle = 1; $sc.Save()
+          $sc.WorkingDirectory = Split-Path $start; $sc.WindowStyle = 7; $sc.Save()
           Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat x -Launch $lnkPath -Out "dist\console-check-shortcut.txt"
@@ -285,6 +285,13 @@ jobs:
           Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat x -Launch $lnkPath -Out "dist\console-check-old-shortcut.txt"
+      - name: Arabic file names with the Windows adb
+        shell: powershell
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          Get-Process adb -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\adb-names.ps1 -Root (Get-Location).Path -AdbPath "pkg\XQ55_ADB_Manager_$ver\files\platform-tools\adb.exe" -Out "dist\adb-names.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Scan the package with Microsoft Defender
         shell: powershell
         run: |

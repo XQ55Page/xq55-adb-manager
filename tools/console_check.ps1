@@ -23,13 +23,39 @@ public static class ConWin {
     }, IntPtr.Zero);
     return string.Join(" | ", res);
   }
+  static bool IsConsole(string cls) { return cls == "ConsoleWindowClass" || cls == "CASCADIA_HOSTING_WINDOW_CLASS" || cls == "PseudoConsoleWindow"; }
+  // Polls every few milliseconds and records each console window that is drawn on screen, even for a moment
+  public static string[] Watch(int ms) {
+    var first = new Dictionary<IntPtr, long>(); var last = new Dictionary<IntPtr, long>(); var names = new Dictionary<IntPtr, string>();
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    while (sw.ElapsedMilliseconds < ms) {
+      long now = sw.ElapsedMilliseconds;
+      EnumWindows((h, l) => {
+        if (IsWindowVisible(h) && !IsIconic(h)) {
+          var c = new StringBuilder(256); GetClassName(h, c, 256);
+          if (IsConsole(c.ToString())) {
+            var t = new StringBuilder(256); GetWindowText(h, t, 256);
+            if (!first.ContainsKey(h)) { first[h] = now; names[h] = c + " '" + t + "'"; }
+            last[h] = now;
+          }
+        }
+        return true;
+      }, IntPtr.Zero);
+      System.Threading.Thread.Sleep(5);
+    }
+    var res = new List<string>();
+    foreach (var h in first.Keys) res.Add(string.Format("FLASH {0} on screen from {1} ms to {2} ms", names[h], first[h], last[h]));
+    if (res.Count == 0) res.Add("no console window on screen in the first " + ms + " ms (checked every 5 ms)");
+    return res.ToArray();
+  }
 }
 "@
 $before = @(Get-Process powershell -ErrorAction SilentlyContinue | ForEach-Object Id)
 $lines = @()
 $sw = [Diagnostics.Stopwatch]::StartNew()
 if ($Launch) { Start-Process -FilePath $Launch } else { Start-Process -FilePath $Bat }
-foreach ($ms in 500, 1000, 2000, 3000, 5000, 8000, 12000, 20000, 30000, 40000) {
+$lines += [ConWin]::Watch(3000)
+foreach ($ms in 3000, 5000, 8000, 12000, 20000, 30000, 40000) {
   while ($sw.ElapsedMilliseconds -lt $ms) { Start-Sleep -Milliseconds 50 }
   $lines += ("{0,6} ms: {1}" -f $ms, [ConWin]::Snap())
   if ($ms -in 3000, 20000) {

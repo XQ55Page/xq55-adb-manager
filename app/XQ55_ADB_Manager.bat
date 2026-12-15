@@ -14,4 +14,5 @@ if not errorlevel 1 (
 )
 rem Start the program in the classic console host, which XQ55_Start.ps1 can close at once
 rem (Windows Terminal ignores hidden or minimized windows), and close this window right away.
-start "XQ55 ADB Manager" conhost.exe powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File "%~dp0files\XQ55_Start.ps1"
+rem /min: the console starts minimized, so it is never drawn on screen before PowerShell hides it.
+start "XQ55 ADB Manager" /min conhost.exe powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File "%~dp0files\XQ55_Start.ps1"
