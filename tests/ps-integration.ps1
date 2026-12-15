@@ -1,0 +1,267 @@
+# Runs the program's own functions against a real Android emulator (CI only, PowerShell 7 on Linux).
+# The functions are taken unchanged from app/XQ55_ADB_Manager.ps1; only the Windows UI parts are replaced by stubs.
+param([string]$Root = (Split-Path $PSScriptRoot -Parent))
+$ErrorActionPreference = 'Continue'
+$script:Pass = 0; $script:Fail = 0
+function Check([string]$Name, [bool]$Ok, [string]$Info = '') {
+  if ($Ok) { $script:Pass++; Write-Host "PASS  $Name" } else { $script:Fail++; Write-Host "FAIL  $Name  $Info" }
+}
+
+# ---------- take functions and data from the program ----------
+$src = Get-Content "$Root/app/XQ55_ADB_Manager.ps1" -Raw
+$tk = $null; $er = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
+$fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Test-PcBackup', 'Save-Backup', 'Restore-FromPc',
+  'Get-XqRule', 'Get-SafetyRank', 'Get-AppExplain', 'Get-Safety', 'Add-AppRow', 'Add-PcOnlyRows', 'Load-Apps', 'Get-SelectedPackages',
+  'Get-HistoryFile', 'Add-OpHistory', 'Get-LastOperation', 'Undo-LastOperation', 'Invoke-OnSelected', 'Get-AppPermissions',
+  'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
+  'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName')
+$vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
+  'SafeYes', 'SafeWarn', 'SafeNo', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
+  'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear')
+$parts = New-Object System.Collections.Generic.List[string]
+foreach ($st in $ast.EndBlock.Statements) {
+  if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $st.Name) { $parts.Add($st.Extent.Text); continue }
+  if ($st -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+    $left = $st.Left.Extent.Text -replace '^\$(script:)?', ''
+    if ($vars -contains $left) { $parts.Add($st.Extent.Text) }
+    continue
+  }
+  if ($st -is [System.Management.Automation.Language.IfStatementAst] -and ($st.Extent.Text -match '^if \(Test-Path \$(safetyFile|spyFile)\)')) { $parts.Add($st.Extent.Text) }
+}
+$code = ($parts -join "`n").Replace("'assets\", "'assets/").Replace('$PSScriptRoot', "'$Root/app'").Replace('[System.Windows.Forms.Application]::DoEvents()', '$null')
+$missing = @($fn | Where-Object { $code -notmatch "function $([regex]::Escape($_))\b" })
+Check 'all tested functions found in the program' ($missing.Count -eq 0) ($missing -join ', ')
+. ([scriptblock]::Create($code))
+
+# ---------- stand-ins for the Windows parts ----------
+$script:Log = New-Object System.Collections.Generic.List[string]
+function Write-Log([string]$Text) { $script:Log.Add($Text); Write-Host "      log: $Text" }
+function Set-Busy($b) { }
+function Apply-Filter { }
+function Render-Grid { }
+function Load-Icons { }
+function Update-Count { }
+function Show-Info([string]$Text, [string]$Icon = '') { Write-Host "      info: $Text" }
+function Ask-YesNo([string]$Text) { return $true }
+function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) { return $true }
+function Test-DeviceReady { return $true }
+function Invoke-Adb {
+  param([string]$Arguments, [switch]$NoSerial)
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = 'adb'
+  if (-not $NoSerial -and $script:Serial) { $Arguments = "-s $($script:Serial) $Arguments" }
+  $psi.Arguments = $Arguments
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+  $p.WaitForExit()
+  return [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result; Text = ("$($o.Result) $($e.Result)").Trim() }
+}
+$Table = New-Object System.Data.DataTable
+foreach ($c in 'Label', 'Package', 'Type', 'Safety', 'State', 'Backup') { [void]$Table.Columns.Add($c, [string]) }
+[void]$Table.Columns.Add('Sel', [bool]); $Table.Columns['Sel'].SetOrdinal(0)
+$Table.PrimaryKey = @($Table.Columns['Package'])
+$BackupRoot = '/tmp/xq55-test/backups'; $HistoryDir = '/tmp/xq55-test/history'
+Remove-Item /tmp/xq55-test -Recurse -Force -ErrorAction SilentlyContinue
+$script:Adb = 'adb'
+$script:Serial = ((adb devices | Select-String '^(\S+)\s+device$' | Select-Object -First 1).Matches[0].Groups[1].Value)
+$script:SerialState = 'device'
+$script:Sdk = [int](adb shell getprop ro.build.version.sdk).Trim()
+$script:HelperLocal = "$Root/build/xq55-helper.jar"; $script:HelperRemote = '/data/local/tmp/xq55-helper.jar'
+$script:DangerUnlocked = $false
+Write-Host "device $($script:Serial) sdk $($script:Sdk)"
+
+function Select-Only([string[]]$Pkgs) {
+  foreach ($r in $Table.Rows) { $r['Sel'] = ($Pkgs -contains [string]$r['Package']) }
+}
+function Row([string]$Pkg) { return $Table.Rows.Find($Pkg) }
+function Installed([string]$Pkg) { return [bool]((adb shell pm list packages --user 0 $Pkg) -match "^package:$([regex]::Escape($Pkg))$") }
+function Enabled([string]$Pkg) { return -not [bool]((adb shell pm list packages -d --user 0 $Pkg) -match "^package:$([regex]::Escape($Pkg))$") }
+
+# ---------- version compare ----------
+Check 'Compare-Version 1.31 > 1.30' ((Compare-Version '1.31' '1.30') -gt 0)
+Check 'Compare-Version 1.4 < 1.31' ((Compare-Version '1.4' '1.31') -lt 0)
+Check 'Compare-Version 2.0 = 2.0' ((Compare-Version '2.0' '2.0') -eq 0)
+
+# ---------- spy-like test app ----------
+$T = 'com.xq55.testspy'
+adb install -r -g "$Root/build/testspy.apk" | Write-Host
+# Android 13+ blocks accessibility for sideloaded apps unless restricted settings are allowed
+adb shell appops set $T ACCESS_RESTRICTED_SETTINGS allow | Out-Null
+adb shell settings put secure enabled_accessibility_services "$T/$T.Acc" | Out-Null
+adb shell settings put secure accessibility_enabled 1 | Out-Null
+adb shell cmd notification allow_listener "$T/$T.Nls" | Out-Null
+adb shell appops set --user 0 $T GET_USAGE_STATS allow | Out-Null
+
+Write-Host ('      probe accessibility: ' + (adb shell settings get secure enabled_accessibility_services))
+Write-Host ('      probe listeners: ' + (adb shell settings get secure enabled_notification_listeners))
+Write-Host ('      probe usage: ' + ((adb shell cmd appops query-op --user 0 GET_USAGE_STATS allow) -join ' / '))
+Write-Host ('      probe usage get: ' + ((adb shell appops get $T GET_USAGE_STATS) -join ' / '))
+
+# ---------- helper and app list ----------
+Init-Helper
+Check 'helper starts on the device' $script:HelperReady
+Load-Apps
+Check 'app list loaded' ($Table.Rows.Count -gt 100) "rows=$($Table.Rows.Count)"
+$r = Row $T
+Check 'test app listed as user app with its label' ($r -and $r['Type'] -eq $TypeUser -and $r['Label'] -eq 'System Service') "$($r.ItemArray -join '|')"
+$r = Row 'com.android.settings'
+Check 'Settings listed as system app' ($r -and $r['Type'] -eq $TypeSystem)
+Check 'safety: android is danger' ((Get-Safety 'android') -eq $SafeNo)
+Check 'safety: com.android.egg is safe' ((Get-Safety 'com.android.egg') -eq $SafeYes)
+Check 'safety: com.google.android.tag is caution' ((Get-Safety 'com.google.android.tag') -eq $SafeWarn)
+Check 'safety: grilservice is danger' ((Get-Safety 'com.google.android.grilservice') -eq $SafeNo)
+$ex = Get-AppExplain 'com.google.android.tag' 'Tags' $SafeWarn
+Check 'explanation shows the XQ55 review line' ($ex -match 'مراجعة XQ55')
+
+# ---------- suspicious apps check ----------
+# Android may clear the setting for a test service it does not bind, so it is set again right before the scan
+adb shell settings put secure enabled_accessibility_services "$T/$T.Acc" | Out-Null
+Write-Host ('      accessibility before scan: ' + (adb shell settings get secure enabled_accessibility_services))
+Write-Host ('      usage before scan: ' + ((adb shell cmd appops query-op --user 0 GET_USAGE_STATS allow) -join ' / '))
+$res = @(Get-ScanFindings)
+Write-Host "      findings: $($res.Count)"
+foreach ($x in $res) { Write-Host ("      [{0}] {1} {2} :: {3}" -f $x.Level, $x.Label, $x.Package, ($x.Why -replace "`r`n", ' | ')) }
+$spy = @($res | Where-Object { $_.Package -eq $T })
+Check 'scan flags the test app as high' ($spy.Count -eq 1 -and $spy[0].Level -eq 3)
+Check 'scan sees accessibility service' ($spy.Count -eq 1 -and $spy[0].Why -match 'إمكانية الوصول')
+Check 'scan sees notification access' ($spy.Count -eq 1 -and $spy[0].Why -match 'إشعاراتك')
+Check 'scan sees hidden app' ($spy.Count -eq 1 -and $spy[0].Why -match 'مخفي')
+Check 'scan sees monitoring permissions' ($spy.Count -eq 1 -and $spy[0].Why -match 'صلاحيات مراقبة')
+Check 'scan sees usage access' ($spy.Count -eq 1 -and $spy[0].Why -match 'التطبيقات التي تستخدمها')
+$sysHigh = @($res | Where-Object { $_.Package -ne $T -and $_.Level -ge 2 })
+Check 'no false alarms on a clean system' ($sysHigh.Count -eq 0) (($sysHigh | ForEach-Object { $_.Package }) -join ', ')
+# a package from the known stalkerware list, matched by name
+$known = @($SpyPkg.Keys)[0]
+Check 'known stalkerware list loaded' ($SpyPkg.Count -gt 500 -and $SpyCert.Count -gt 400) "pkgs=$($SpyPkg.Count) certs=$($SpyCert.Count)"
+
+# ---------- permissions ----------
+$perms = Get-AppPermissions $T
+$mic = @($perms | Where-Object { $_.Perm -eq 'android.permission.RECORD_AUDIO' })
+Check 'permissions read: microphone granted' ($mic.Count -eq 1 -and $mic[0].Granted) "count=$($perms.Count)"
+Check 'permission names in Arabic' ($mic.Count -eq 1 -and $mic[0].Name -eq 'الميكروفون')
+Write-Host ('      revoke: ' + ((adb shell pm revoke --user 0 $T android.permission.RECORD_AUDIO 2>&1) -join ' / '))
+Write-Host ('      dumpsys after revoke: ' + (((adb shell dumpsys package $T) | Select-String 'RECORD_AUDIO') -join ' / '))
+$perms2 = Get-AppPermissions $T
+$mic = @($perms2 | Where-Object { $_.Perm -eq 'android.permission.RECORD_AUDIO' })
+Check 'permission revoke is seen' ($mic.Count -eq 1 -and -not $mic[0].Granted)
+adb shell pm grant --user 0 $T android.permission.RECORD_AUDIO | Out-Null
+
+# ---------- delete a user app, backup, undo ----------
+adb shell settings put secure enabled_accessibility_services '""' | Out-Null
+Load-Apps
+Select-Only @($T)
+Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected
+Check 'user app deleted' (-not (Installed $T))
+Check 'backup APK saved on the PC' (Test-PcBackup $T)
+Check 'user app data kept on the device' ([bool]((adb shell pm list packages -u --user 0 $T) -match "package:$T"))
+Load-Apps
+Check 'backup column shows the PC copy only' ((Row $T)['Backup'] -eq $BkPc) "$((Row $T)['Backup'])"
+$op = Get-LastOperation
+Check 'operation recorded for undo' ($op -and @($op.Items).Count -eq 1 -and $op.Items[0][3] -eq $T)
+Write-Host ('      install-existing on user app: ' + ((adb shell cmd package install-existing --user 0 $T 2>&1) -join ' / '))
+adb shell pm uninstall -k --user 0 $T | Out-Null
+Undo-LastOperation
+Check 'undo brings the user app back' (Installed $T)
+Check 'undo marked as done' ($null -eq (Get-LastOperation))
+
+# ---------- system app: disable, enable, delete, restore ----------
+$S = 'com.android.egg'
+if (-not (Installed $S)) { adb shell cmd package install-existing --user 0 $S | Out-Null }
+Load-Apps
+Select-Only @($S)
+Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected
+Check 'system app disabled' (-not (Enabled $S))
+Check 'table shows disabled' ((Row $S)['State'] -eq $StDisabled)
+Select-Only @($S)
+Invoke-OnSelected -Title 'تفعيل' -Action $ActEnable
+Check 'system app enabled again' (Enabled $S)
+Select-Only @($S)
+Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected
+Check 'system app deleted for the user' (-not (Installed $S))
+Check 'table shows removed with device copy' ((Row $S)['State'] -eq $StRemoved -and (Row $S)['Backup'] -eq $BkDevice)
+Select-Only @($S)
+Invoke-OnSelected -Title 'استعادة' -Action $ActRestore
+Check 'system app restored' (Installed $S)
+
+Select-Only @($S)
+Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected
+Select-Only @($S)
+Invoke-OnSelected -Title 'تفعيل' -Action $ActEnable
+Check 'enable on a removed app restores it' (Installed $S)
+
+# ---------- danger lock and protected packages ----------
+Select-Only @('com.android.systemui')
+$before = Installed 'com.android.systemui'
+Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected
+Check 'protected package never deleted' ($before -and (Installed 'com.android.systemui'))
+$dz = @($Table.Rows | Where-Object { $_['Safety'] -eq $SafeNo -and $Protected -notcontains $_['Package'] -and $_['State'] -eq $StEnabled } | Select-Object -First 1)
+if ($dz.Count) {
+  $dp = [string]$dz[0]['Package']
+  Select-Only @($dp)
+  Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected
+  Check "locked danger app not disabled ($dp)" (Enabled $dp)
+}
+
+# ---------- clear data, force stop ----------
+Select-Only @($T)
+Invoke-OnSelected -Title 'إيقاف إجباري' -Action $ActForceStop
+Check 'force stop logged as success' (@($script:Log | Where-Object { $_ -match 'أُوقف' }).Count -gt 0)
+Select-Only @($T)
+Invoke-OnSelected -Title 'مسح البيانات' -Action $ActClear -BlockProtected
+Check 'clear data succeeded' (@($script:Log | Where-Object { $_ -match 'مُسحت بياناته' }).Count -gt 0)
+
+# ---------- invalid package name is refused ----------
+[void]$Table.Rows.Add($true, 'bad', 'bad;reboot', $TypeUser, '', $StEnabled, '')
+Select-Only @('bad;reboot')
+Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected
+Check 'unsafe package name refused' (@($script:Log | Where-Object { $_ -match 'اسم حزمة غير صالح' }).Count -gt 0)
+
+# ---------- device files ----------
+$D = '/sdcard/XQ55 Test/'
+adb shell ("rm -rf " + (ConvertTo-DevicePath $D) + "; mkdir -p " + (ConvertTo-DevicePath $D)) | Out-Null
+adb shell ("echo XQ55 > " + (ConvertTo-DevicePath ($D + 'نغمة 1.mp3'))) | Out-Null
+adb shell ("echo quote > " + (ConvertTo-DevicePath ($D + "it's.txt"))) | Out-Null
+adb shell ("mkdir -p " + (ConvertTo-DevicePath ($D + 'Sub Folder')) + "; echo in > " + (ConvertTo-DevicePath ($D + 'Sub Folder/a.txt'))) | Out-Null
+$ls = Get-RemoteDir $D
+Write-Host ('      listing: ' + (($ls.Items | ForEach-Object { "$($_.Kind):$($_.Name):$($_.Size)" }) -join ' / '))
+Check 'folder with a space listed' ($ls.Error -eq '' -and $ls.Items.Count -eq 3) "err=$($ls.Error) n=$($ls.Items.Count)"
+Check 'Arabic file name read correctly' (@($ls.Items | Where-Object { $_.Name -eq 'نغمة 1.mp3' -and $_.Kind -eq 'file' -and $_.Size -eq 5 }).Count -eq 1)
+Check 'file name with a quote read correctly' (@($ls.Items | Where-Object { $_.Name -eq "it's.txt" }).Count -eq 1)
+Check 'folders listed first' ($ls.Items[0].Kind -eq 'dir' -and $ls.Items[0].Name -eq 'Sub Folder')
+Check 'ringtone gets music icon' ((Get-FileIconName ($ls.Items | Where-Object { $_.Name -eq 'نغمة 1.mp3' })) -eq 'music')
+$fonts = Get-RemoteDir '/system/fonts'
+Check 'system fonts listed' (@($fonts.Items | Where-Object { $_.Name -match '\.(ttf|otf|ttc)$' }).Count -gt 10) "n=$($fonts.Items.Count) err=$($fonts.Error)"
+$aud = Get-RemoteDir '/system/media/audio/'
+Write-Host ('      system audio: ' + (($aud.Items | ForEach-Object { $_.Name }) -join ', ') + ' ' + $aud.Error)
+$sd = Get-RemoteDir '/sdcard/'
+Check 'internal storage listed' (@($sd.Items | Where-Object { $_.Name -eq 'Download' }).Count -eq 1) "err=$($sd.Error)"
+$dt = Get-RemoteDir '/data/'
+Check 'protected folder gives a clear message' ($dt.Items.Count -eq 0 -and $dt.Error -match 'صلاحية') "err=$($dt.Error)"
+$nf = Get-RemoteDir ($D + "it's.txt")
+Check 'a file is not opened as a folder' ($nf.Error -eq 'notdir')
+$apps = Get-InstalledApkItems
+Check 'installed apps listed with APK paths' (@($apps.Items | Where-Object { $_.Package -eq $T -and $_.Kind -eq 'app' -and $_.Path -match 'base\.apk$' }).Count -eq 1)
+Check 'system apps marked as system' (@($apps.Items | Where-Object { $_.Package -eq 'com.android.settings' -and $_.Kind -eq 'sysapp' }).Count -eq 1)
+Check 'writable place rules' ((Test-WritablePlace '/sdcard/Download/') -and -not (Test-WritablePlace '/system/fonts/'))
+$P = '/tmp/xq55-test/pull'; New-Item -ItemType Directory -Path $P -Force | Out-Null
+$pick = @($ls.Items | Where-Object { $_.Name -eq 'نغمة 1.mp3' -or $_.Name -eq 'Sub Folder' -or $_.Name -eq "it's.txt" })
+$pick += @($fonts.Items | Where-Object { $_.Name -match '\.ttf$' } | Select-Object -First 1)
+$pick += @($apps.Items | Where-Object { $_.Package -eq $T })
+$res = Invoke-PullItems $pick $P
+Write-Host ('      pulled: ' + ((Get-ChildItem -Recurse $P | ForEach-Object { $_.FullName.Substring($P.Length) }) -join ', '))
+Check 'pull reports all succeeded' ($res[0] -eq 5 -and $res[1] -eq 0) "ok=$($res[0]) fail=$($res[1])"
+Check 'Arabic file pulled' (Test-Path "$P/نغمة 1.mp3")
+Check 'file with quote pulled' (Test-Path "$P/it's.txt")
+Check 'folder pulled with its content' (Test-Path "$P/Sub Folder/a.txt")
+Check 'font pulled' (@(Get-ChildItem $P -Filter '*.ttf').Count -eq 1)
+Check 'app pulled as APK' (Test-Path "$P/$T.apk")
+$up = "$P/رفع تجربة.txt"; Set-Content -Path $up -Value 'up'
+$pr = Invoke-Adb ("push `"$up`" `"" + ($D -replace '"', '\"') + "`"")
+Check 'upload to internal storage' ($pr.Code -eq 0 -and @((Get-RemoteDir $D).Items | Where-Object { $_.Name -eq 'رفع تجربة.txt' }).Count -eq 1) $pr.Text
+adb shell ("rm -rf " + (ConvertTo-DevicePath $D)) | Out-Null
+
+# ---------- cleanup ----------
+adb shell pm uninstall $T | Out-Null
+Write-Host "RESULT pass=$($script:Pass) fail=$($script:Fail)"

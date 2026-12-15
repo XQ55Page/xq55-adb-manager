@@ -1,0 +1,7 @@
+package com.xq55.testspy;
+import android.accessibilityservice.AccessibilityService;
+import android.view.accessibility.AccessibilityEvent;
+public class Acc extends AccessibilityService {
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+    @Override public void onInterrupt() { }
+}

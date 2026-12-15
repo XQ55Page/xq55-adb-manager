@@ -1,0 +1,322 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['dist/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build helper
+        run: |
+          set -e
+          PLAT=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "platform: $PLAT"; echo "build-tools: $BT"
+          mkdir -p build/classes build/dex
+          javac -source 8 -target 8 -Xlint:-options -bootclasspath "$PLAT/android.jar" -cp "$PLAT/android.jar" -d build/classes $(find helper/src -name '*.java')
+          "$BT/d8" --min-api 30 --lib "$PLAT/android.jar" --output build/dex $(find build/classes -name '*.class')
+          (cd build/dex && zip -q ../xq55-helper.jar classes.dex)
+          ls -la build/xq55-helper.jar
+
+      - name: Build test app for the suspicious apps check
+        run: |
+          set -e
+          PLAT=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          T=build/testapp; mkdir -p $T/gen $T/classes $T/dex
+          "$BT/aapt2" compile --dir tests/testapp/res -o $T/res.zip
+          "$BT/aapt2" link -o $T/unsigned.apk -I "$PLAT/android.jar" --manifest tests/testapp/AndroidManifest.xml --java $T/gen $T/res.zip
+          javac -source 8 -target 8 -Xlint:-options -bootclasspath "$PLAT/android.jar" -cp "$PLAT/android.jar" -d $T/classes $(find tests/testapp/src $T/gen -name '*.java')
+          "$BT/d8" --min-api 26 --lib "$PLAT/android.jar" --output $T/dex $(find $T/classes -name '*.class')
+          (cd $T/dex && zip -q ../unsigned.apk classes.dex)
+          "$BT/zipalign" -f 4 $T/unsigned.apk $T/aligned.apk
+          keytool -genkeypair -keystore $T/k.jks -storepass android -keypass android -alias t -keyalg RSA -keysize 2048 -validity 3650 -dname CN=XQ55Test >/dev/null 2>&1
+          "$BT/apksigner" sign --ks $T/k.jks --ks-pass pass:android --out build/testspy.apk $T/aligned.apk
+          ls -la build/testspy.apk
+
+      - name: Check PowerShell syntax
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem app -Filter *.ps1) {
+            $t = $null; $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$t, [ref]$e)
+            if ($e.Count) { $bad++; $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)" } }
+            else { "$($f.Name): parse OK" }
+          }
+          if ($bad) { exit 1 }
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: List Android 17 system images
+        run: sdkmanager --list --channel=3 2>/dev/null | grep -E "system-images;android-37|platforms;android-37" | sort -u | head -20 || true
+
+      - name: Test on Android 17 emulator
+        id: emu37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emu-test.sh 37
+
+      - name: Test on Android 17 emulator canary
+        id: emu37c
+        if: steps.emu37.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          system-image-api-level: '37.0'
+          channel: canary
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emu-test.sh 37
+
+      - name: Test on Android 16 emulator
+        if: steps.emu37.outcome == 'failure' && steps.emu37c.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emu-test.sh 36
+
+      - name: Save build outputs
+        run: |
+          mkdir -p out
+          cp build/xq55-helper.jar out/
+          { echo "version $(tr -d '[:space:]' < VERSION)  built $(date -u)"; cat build/test-api*.txt 2>/dev/null || echo "no emulator test output"; } > out/test-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-out
+          path: out/
+
+  package:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-out
+          path: out
+      - name: Build launcher and package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          $root = Join-Path $PWD "pkg\$name"
+          $files = Join-Path $root 'files'
+          New-Item -ItemType Directory -Force "$files\helper", "$files\assets" | Out-Null
+          # launcher exe with the logo
+          $src = Get-Content app\launcher\Launcher.cs -Raw -Encoding utf8
+          $src = $src.Replace('@VER@', $ver)
+          Set-Content launcher.cs $src -Encoding utf8BOM
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          New-Item -ItemType Directory -Force "$files\native" | Out-Null
+          & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
+          if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
+          # program files
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1 $files
+          Copy-Item app\XQ55_ADB_Manager.bat "$root\XQ55 ADB Manager.bat"
+          Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
+          Copy-Item app\assets\icons "$files\assets\icons" -Recurse
+          Copy-Item out\xq55-helper.jar "$files\helper\"
+          Copy-Item app\README_AR.txt, app\README_EN.txt $root
+          Copy-Item LICENSE.txt $root
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          Expand-Archive pt.zip -DestinationPath ptx
+          # البرنامج يحتاج adb فقط: نأخذه مع مكتبتيه وملفات الترخيص، ونترك أدوات fastboot وsqlite3 وmke2fs وغيرها
+          New-Item -ItemType Directory -Force "$files\platform-tools" | Out-Null
+          Copy-Item ptx\platform-tools\adb.exe, ptx\platform-tools\AdbWinApi.dll, ptx\platform-tools\AdbWinUsbApi.dll, ptx\platform-tools\NOTICE.txt, ptx\platform-tools\source.properties "$files\platform-tools\"
+          # بصمات SHA-256 للتحقق من سلامة الملفات
+          $sums = Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.FullName.Substring($root.Length + 1).Replace('\','/'))"
+          }
+          Set-Content "$root\SHA256SUMS.txt" $sums -Encoding ascii
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # ملف الإصدار المنشور لا يتغير بعد نشره، حتى تبقى بصمته المعلنة في XQ55.com صحيحة
+          # لإعادة بنائه بنفس الرقم يكتب [rebuild] في رسالة الحفظ
+          $msg = git log -1 --format=%B
+          if ((Test-Path "dist\$name.7z") -and ($msg -notmatch '\[rebuild\]')) {
+            Write-Host "dist\$name.7z exists, kept as published"
+          } else {
+            # 7z بدل zip، وZIP يبقى للاختبار فقط ولا ينشر
+            Remove-Item "dist\$name.7z" -ErrorAction SilentlyContinue
+            # المجلد وحده في جذر الملف، وفلتر BCJ العادي حتى يفتحه ويندوز 11 وكل البرامج
+            Push-Location pkg
+            & 7z a -t7z -m0=lzma2 -mx=9 -mf=BCJ "..\dist\$name.7z" $name | Out-Null
+            $code = $LASTEXITCODE
+            Pop-Location
+            if ($code -ne 0) { throw "7z failed" }
+          }
+          "$((Get-FileHash "dist\$name.7z" -Algorithm SHA256).Hash.ToLower())  $name.7z" | Set-Content "dist\$name.7z.sha256" -Encoding ascii
+          Copy-Item out\test-report.txt dist\
+          Get-ChildItem -Recurse pkg | Select-Object -First 30 FullName
+      - name: Start through the launcher and take screenshots
+        shell: powershell
+        run: |
+          # شاشة المشغل 1024 في 768، فنحاول رفعها إلى FHD لتصوير البرنامج كما يظهر عند المستخدم
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
+          try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
+          Remove-Item $shot, ($shot -replace '\.png$', '_clean.png'), ($shot -replace '\.png$', '_explain.png'), ($shot -replace '\.png$', '_perms.png'), ($shot -replace '\.png$', '_risk.png'), ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
+          $env:XQ55_PREVIEW = $shot
+          $env:XQ55_WA = '1920x1032'
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
+          $t = 0
+          while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
+          # نفس البرنامج بمعامل 150% لمحاكاة شاشة FHD بتكبير 150%
+          $shot2 = Join-Path (Resolve-Path dist) "preview_${ver}_s150.png"
+          Remove-Item $shot2, ($shot2 -replace '\.png$', '_wifi.png') -ErrorAction SilentlyContinue
+          $env:XQ55_PREVIEW = $shot2; $env:XQ55_SCALE = '1.5'
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
+          $t = 0
+          while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
+          Get-ChildItem dist
+      - name: Connection diagnosis runs on Windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $src = Get-Content app\XQ55_ADB_Manager.ps1 -Raw -Encoding UTF8
+          $tk = $null; $er = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
+          $AdbIfGuid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'
+          $script:EnumRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum'
+          foreach ($fn in ($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -in 'Get-UsbDiagnosis','Get-IfGuids','New-AdbGuidFixScript' })) { . ([scriptblock]::Create($fn.Extent.Text)) }
+          # إصلاح المعرّف على مفتاح تجريبي: يضيف معرّف ADB ويبقي الموجود ولا يكرره
+          $tr = 'HKCU:\Software\XQ55Test\Enum'; $tid = 'USB\VID_339B&PID_107D&MI_01\6&DEMO&0&0001'
+          Remove-Item $tr -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -Path (Join-Path $tr ($tid + '\Device Parameters')) -Force | Out-Null
+          Set-ItemProperty -LiteralPath (Join-Path $tr ($tid + '\Device Parameters')) -Name DeviceInterfaceGUIDs -Value ([string[]]@('{11111111-2222-3333-4444-555555555555}')) -Type MultiString
+          $script:EnumRoot = $tr
+          $before = Get-IfGuids $tid
+          foreach ($i in 1..2) { $pr = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((New-AdbGuidFixScript @($tid) -Root $tr -NoRestart))))" -Wait -PassThru -WindowStyle Hidden; "fix run $i exit=$($pr.ExitCode)" }
+          $after = Get-IfGuids $tid
+          "GUID before: $($before -join ',')"; "GUID after: $($after -join ',')"
+          if (($after -contains $AdbIfGuid) -and ($after -contains '{11111111-2222-3333-4444-555555555555}') -and $after.Count -eq 2 -and -not ($before -contains $AdbIfGuid)) { 'GUIDFIX PASS' } else { 'GUIDFIX FAIL'; exit 1 }
+          Remove-Item 'HKCU:\Software\XQ55Test' -Recurse -Force -ErrorAction SilentlyContinue
+          $script:EnumRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum'
+          $script:Adb = (Resolve-Path "pkg\*\files\platform-tools\adb.exe" | Select-Object -First 1).Path
+          $out = cmd /c "`"$script:Adb`" devices -l 2>&1" | Out-String
+          $res = Get-UsbDiagnosis $out
+          $lines = @("adb: $out") + @($res) + @("GuidFixIds: $($script:GuidFixIds -join ',')")
+          $lines += '--- USB/WPD/Android devices seen by Windows:'
+          $lines += @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID -like 'USB\*' -or $_.PNPClass -eq 'AndroidUsbDeviceClass' -or $_.PNPClass -eq 'WPD' } | ForEach-Object { "$($_.PNPClass) | $($_.Name) | $($_.PNPDeviceID) | err=$($_.ConfigManagerErrorCode)" })
+          $lines | Set-Content -Encoding UTF8 dist\usb-diagnosis.txt
+          $lines
+          cmd /c "`"$script:Adb`" kill-server 2>&1" | Out-Null
+          exit 0
+
+      - name: Check that no console window stays on screen
+        shell: powershell
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          Remove-Item env:XQ55_PREVIEW, env:XQ55_SCALE, env:XQ55_WA -ErrorAction SilentlyContinue
+          Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat "pkg\XQ55_ADB_Manager_$ver\XQ55 ADB Manager.bat" -Out "dist\console-check.txt"
+          # the desktop shortcut the program creates: same target and arguments as Set-Shortcut
+          $start = (Resolve-Path "pkg\XQ55_ADB_Manager_$ver\files\XQ55_Start.ps1").Path
+          $lnkPath = Join-Path $env:TEMP 'XQ55 test.lnk'
+          $ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut($lnkPath)
+          $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+          $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$start`""
+          $sc.WorkingDirectory = Split-Path $start; $sc.WindowStyle = 1; $sc.Save()
+          Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat x -Launch $lnkPath -Out "dist\console-check-shortcut.txt"
+          # the same shortcut when Windows refuses the helper DLL
+          $dll = "pkg\XQ55_ADB_Manager_$ver\files\native\XQ55.Native.dll"
+          Rename-Item $dll 'XQ55.Native.dll.off'
+          Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat x -Launch $lnkPath -Out "dist\console-check-shortcut-nodll.txt"
+          Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat "pkg\XQ55_ADB_Manager_$ver\XQ55 ADB Manager.bat" -Out "dist\console-check-bat-nodll.txt"
+          Rename-Item "$dll.off" 'XQ55.Native.dll'
+          # the old shortcut style for comparison: powershell.exe directly
+          $sc.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $sc.Arguments = "-NoProfile -ExecutionPolicy RemoteSigned -STA -File `"$start`""; $sc.Save()
+          Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\console_check.ps1 -Bat x -Launch $lnkPath -Out "dist\console-check-old-shortcut.txt"
+      - name: Scan the package with Microsoft Defender
+        shell: powershell
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Out-Null
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          $bad = @()
+          foreach ($f in @(Get-Item "dist\$name.7z") + @(Get-ChildItem "pkg\$name" -Recurse -File)) {
+            $o = & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation | Out-String
+            if ($o -notmatch 'found no threats') { $bad += $f.FullName; Write-Host $o }
+          }
+          $sig = (Get-MpComputerStatus).AntivirusSignatureVersion
+          if ($bad.Count) { "Defender $sig : threats in $($bad -join ', ')" | Set-Content dist\defender-scan.txt; throw "Defender found threats" }
+          "Defender $sig : $name and every file inside: no threats" | Set-Content dist\defender-scan.txt
+          Get-Content dist\defender-scan.txt
+      - name: Explanation screenshots for the site
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $name = "XQ55_ADB_Manager_$ver"
+          Copy-Item "dist\$name.7z" "$env:TEMP\$name.7z"
+          New-Item -ItemType Directory -Force site-shots | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tools\site_shots.ps1 -Zip "$env:TEMP\$name.7z" -Folder "pkg\$name" -Out (Resolve-Path site-shots).Path
+          Copy-Item site-shots\*.png dist\ -ErrorAction SilentlyContinue
+      - name: Commit build
+        shell: bash
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add dist
+          git commit -m "Build $(tr -d '[:space:]' < VERSION)" || exit 0
+          git pull --rebase origin main
+          git push

@@ -1,0 +1,3091 @@
+﻿# XQ55 ADB Manager
+# الإصدار 1.39
+# حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
+# Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
+# يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
+# إدارة تطبيقات أندرويد من الكمبيوتر عبر ADB، مع دعم قيود أندرويد 17 وما بعده
+# XQ55.com
+
+$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+$AppVersion = '1.39'
+$AppName = 'XQ55 ADB Manager'
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+# ---------- ثوابت ----------
+$TypeSystem = 'نظام'
+$TypeUser   = 'مستخدم'
+$StEnabled  = 'مفعّل'
+$StDisabled = 'معطّل'
+$StRemoved  = 'محذوف للمستخدم'
+
+# حزم أساسية يمنع البرنامج تعطيلها أو حذفها لأن ذلك قد يعطّل الجهاز
+$Protected = @(
+  'android','com.android.systemui','com.android.settings','com.android.phone',
+  'com.android.shell','com.android.providers.settings','com.android.providers.telephony',
+  'com.android.providers.media','com.android.providers.media.module',
+  'com.google.android.providers.media.module','com.android.externalstorage',
+  'com.android.packageinstaller','com.google.android.packageinstaller',
+  'com.android.permissioncontroller','com.google.android.permissioncontroller',
+  'com.android.server.telecom','com.android.keychain','com.android.networkstack',
+  'com.google.android.networkstack','com.android.bluetooth','com.android.se',
+  'com.android.inputdevices','com.android.location.fused','com.miui.securitycenter',
+  'com.samsung.android.providers.context','com.sec.android.app.launcher'
+)
+
+# ---------- رموز التصميم: كل الألوان من هنا فقط ----------
+function Mix($a, $b, [double]$t) {
+  return [System.Drawing.Color]::FromArgb(
+    [int]($a.R + ($b.R - $a.R) * $t), [int]($a.G + ($b.G - $a.G) * $t), [int]($a.B + ($b.B - $a.B) * $t))
+}
+# لون التمييز من إعدادات ويندوز للمستخدم
+$Accent = [System.Drawing.Color]::FromArgb(0, 103, 192)
+try {
+  $av = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' -Name AccentColor -ErrorAction Stop).AccentColor
+  $ab = [BitConverter]::GetBytes([int]$av)
+  $Accent = [System.Drawing.Color]::FromArgb($ab[0], $ab[1], $ab[2])
+} catch { }
+$White = [System.Drawing.Color]::White
+$Theme = @{
+  Surface       = [System.Drawing.Color]::FromArgb(243, 243, 243)
+  Card          = $White
+  Stroke        = [System.Drawing.Color]::FromArgb(229, 229, 229)
+  ControlStroke = [System.Drawing.Color]::FromArgb(209, 209, 209)
+  TextPrimary   = [System.Drawing.Color]::Black
+  TextSecondary = [System.Drawing.Color]::FromArgb(59, 59, 59)
+  TextDisabled  = [System.Drawing.Color]::FromArgb(140, 140, 140)
+  Accent        = $Accent
+  AccentFill    = (Mix $White $Accent 0.16)
+  AccentSelect  = (Mix $White $Accent 0.22)
+  ControlFill   = $White
+  DisabledFill  = [System.Drawing.Color]::FromArgb(245, 245, 245)
+  DangerFill    = [System.Drawing.Color]::FromArgb(253, 231, 233)
+  SuccessFill   = [System.Drawing.Color]::FromArgb(223, 246, 221)
+  WarningFill   = [System.Drawing.Color]::FromArgb(255, 244, 206)
+  SafeFill      = [System.Drawing.Color]::FromArgb(209, 240, 209)
+  DangerStrong  = [System.Drawing.Color]::FromArgb(250, 209, 212)
+  NeutralFill   = [System.Drawing.Color]::FromArgb(236, 236, 236)
+}
+# أسماء قديمة مربوطة بالرموز
+$ColBack   = $Theme.Surface
+$ColWhite  = $Theme.Card
+$ColText   = $Theme.TextPrimary
+$ColDanger = $Theme.DangerFill
+$ColSafe   = $Theme.SuccessFill
+# مساعد صغير مبني مسبقا: دقة الشاشة ودمج شريط العنوان، يُحمَّل دون أي ترجمة عند التشغيل
+$script:Native = $false
+$nativeDll = Join-Path $PSScriptRoot 'native\XQ55.Native.dll'
+$script:NativeError = ''
+if (Test-Path $nativeDll) {
+  try { if (-not ('XQ55Native' -as [type])) { Add-Type -Path $nativeDll }; $script:Native = $true }
+  catch {
+    $ex = $_.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }
+    $script:NativeError = $ex.Message
+  }
+} else { $script:NativeError = 'الملف غير موجود' }
+# ---------- دقة الشاشة ----------
+# البرنامج يرسم نفسه بدقة الشاشة الحقيقية بدل أن يمدّه ويندوز فيصبح ضبابيا عند تكبير 125% و150% وما فوق
+if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
+# نافذة الأوامر التي فتحها ملف التشغيل تُخفى هنا، بدل تشغيل PowerShell مخفيا من البداية
+if ($script:Native) { try { [XQ55Native]::HideConsole() } catch { } }
+$Scale = 1.0
+try { $gd = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $gd.DpiX / 96.0; $gd.Dispose() } catch { }
+if ($env:XQ55_SCALE) { $Scale = [double]$env:XQ55_SCALE }
+$Scale = [math]::Max(1.0, [math]::Min(3.0, $Scale))
+# كل المقاسات مكتوبة لدقة 100% وتُضرب في معامل الشاشة
+function S([double]$v) { return [int][math]::Round($v * $Scale) }
+
+# شعار البرنامج بجانب الأزرار، يُحسب مقاسه بعد معرفة دقة الشاشة
+$LogoPath = Join-Path $PSScriptRoot 'assets\xq55.ico'
+$AppIcon = $null
+$LogoImage = $null
+if (Test-Path $LogoPath) {
+  try {
+    $AppIcon = New-Object System.Drawing.Icon($LogoPath)
+    $png = Join-Path $PSScriptRoot 'assets\xq55-32.png'
+    $png256 = Join-Path $PSScriptRoot 'assets\xq55-256.png'
+    $ls = [int][math]::Round(32 * $Scale)
+    if ($ls -gt 32 -and (Test-Path $png256)) { $png = $png256 }
+    if (Test-Path $png) {
+      $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($png))
+      $tmp = [System.Drawing.Image]::FromStream($ms)
+      $LogoImage = New-Object System.Drawing.Bitmap($ls, $ls)
+      $lg = [System.Drawing.Graphics]::FromImage($LogoImage)
+      $lg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $lg.DrawImage($tmp, 0, 0, $ls, $ls); $lg.Dispose()
+      $tmp.Dispose(); $ms.Dispose()
+    }
+  } catch { }
+}
+
+# الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي
+$Px = [System.Drawing.GraphicsUnit]::Pixel
+$UiFont      = New-Object System.Drawing.Font('Segoe UI', (14 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
+$CaptionFont = New-Object System.Drawing.Font('Segoe UI', (12 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
+$StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
+$MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
+
+function Set-TitleBar($frm) {
+  if (-not $script:Native) { return }
+  $rgb = { param($c) ([int]$c.R * 65536) + ([int]$c.G * 256) + [int]$c.B }
+  [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $Theme.Surface), (& $rgb $Theme.TextPrimary), (& $rgb $Theme.Stroke))
+}
+
+$script:Adb = $null
+$script:Serial = $null
+$script:SerialState = $null
+$script:Sdk = 0
+$script:Maker = ''
+$script:Serials = @()
+
+# ---------- أدوات عامة ----------
+function Show-Info([string]$Text, [string]$Icon = 'Information') {
+  [void][System.Windows.Forms.MessageBox]::Show($Text, $AppName, 'OK', $Icon, 'Button1', [System.Windows.Forms.MessageBoxOptions]'RightAlign, RtlReading')
+}
+function Ask-YesNo([string]$Text) {
+  $r = [System.Windows.Forms.MessageBox]::Show($Text, $AppName, 'YesNo', 'Question', 'Button2', [System.Windows.Forms.MessageBoxOptions]'RightAlign, RtlReading')
+  return ($r -eq 'Yes')
+}
+# كل سطر في السجل باتجاه لغته: العربي من اليمين، والإنجليزي مثل أوامر adb ونتائجها من اليسار
+$script:LogPending = New-Object System.Collections.Generic.List[string]
+$script:LogParas = New-Object System.Collections.Generic.List[string]
+function Add-LogLine([string]$Line) {
+  # قبل أن يُنشأ مربع السجل تُحفظ الأسطر وتظهر عند إنشائه، حتى لا يضيع أي سطر
+  if (-not $logBox.IsHandleCreated) { $script:LogPending.Add($Line); return }
+  $ar = $ArabicRx.IsMatch($Line)
+  # علامة اتجاه بعد النقطتين في السطر العربي، حتى تبقى بجانب الكلمة العربية ولا تقفز بعد اسم الحزمة الإنجليزي
+  if ($ar) { $Line = [regex]::Replace($Line, '([:؛،])(\s)', ('$1' + [char]0x200F + '$2')) }
+  # كل سطر فقرة باتجاهها بصيغة RTF، ويُبنى السجل كاملا في كل مرة فيبقى كل سطر في مكانه
+  # هذا لا يحتاج ملف المساعد الذي قد يمنعه ويندوز
+  $sb = New-Object System.Text.StringBuilder
+  if ($ar) { [void]$sb.Append('\pard\rtlpar\qr ') } else { [void]$sb.Append('\pard\ltrpar\ql ') }
+  foreach ($ch in $Line.ToCharArray()) {
+    $c = [int]$ch
+    if ($ch -eq '\' -or $ch -eq '{' -or $ch -eq '}') { [void]$sb.Append('\').Append($ch) }
+    elseif ($c -lt 128) { [void]$sb.Append($ch) }
+    else { $n = $c; if ($n -gt 32767) { $n -= 65536 }; [void]$sb.Append('\u').Append($n).Append('?') }
+  }
+  $script:LogParas.Add($sb.ToString())
+  while ($script:LogParas.Count -gt 800) { $script:LogParas.RemoveAt(0) }
+  $fs = [int][math]::Round($logBox.Font.SizeInPoints * 2)
+  $logBox.Rtf = '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + $logBox.Font.Name + ';}}\f0\fs' + $fs + ' ' + ($script:LogParas -join '\par ') + '}'
+  Show-LogEnd
+}
+# يظهر آخر السجل، وإن كان السجل كله يتسع يبقى أوله ظاهرا
+function Show-LogEnd {
+  $logBox.Select(0, 0); $logBox.ScrollToCaret()
+  $logBox.Select($logBox.TextLength, 0); $logBox.ScrollToCaret()
+}
+function Write-Log([string]$Text) {
+  $stamp = (Get-Date).ToString('HH:mm:ss')
+  $first = $true
+  foreach ($ln in ([string]$Text -split "`r?`n")) {
+    # الوقت في أول السطر من جهة بدايته: يمين العربي ويسار الإنجليزي
+    if ($first) { Add-LogLine "[$stamp] $ln"; $first = $false } else { Add-LogLine $ln }
+  }
+}
+function Safe([scriptblock]$Block) {
+  try { & $Block }
+  catch {
+    Write-Log ('خطأ: ' + $_.Exception.Message + ' ، السطر ' + $_.InvocationInfo.ScriptLineNumber)
+    Set-Busy $false
+  }
+}
+function Test-PackageName([string]$Name) { return ($Name -match '^[A-Za-z0-9_.]+$') }
+
+function Find-Adb {
+  $local = Join-Path $PSScriptRoot 'platform-tools\adb.exe'
+  if (Test-Path $local) { return $local }
+  $cmd = Get-Command adb.exe -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  return $null
+}
+
+function Install-PlatformTools {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $zip = Join-Path $env:TEMP 'platform-tools-latest-windows.zip'
+  Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -UseBasicParsing
+  Expand-Archive -Path $zip -DestinationPath $PSScriptRoot -Force
+  Remove-Item $zip -Force -ErrorAction SilentlyContinue
+}
+
+function Invoke-Adb {
+  param([string]$Arguments, [switch]$NoSerial)
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $script:Adb
+  if (-not $NoSerial -and $script:Serial) { $Arguments = "-s $($script:Serial) $Arguments" }
+  $psi.Arguments = $Arguments
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.CreateNoWindow = $true
+  $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+  $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $o = $p.StandardOutput.ReadToEndAsync()
+  $e = $p.StandardError.ReadToEndAsync()
+  while (-not $p.HasExited) {
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 30
+  }
+  $p.WaitForExit()
+  $out = $o.Result; $err = $e.Result
+  return [pscustomobject]@{ Code = $p.ExitCode; Out = $out; Err = $err; Text = ("$out $err").Trim() }
+}
+
+# ---------- الأداة المساعدة على الجهاز ----------
+$script:HelperLocal  = Join-Path $PSScriptRoot 'helper\xq55-helper.jar'
+$script:HelperRemote = '/data/local/tmp/xq55-helper.jar'
+$script:HelperReady  = $false
+$script:Icons = @{}
+$script:IconsFor = $null
+
+function Invoke-Helper([string]$Cmd) {
+  return Invoke-Adb "shell `"CLASSPATH=$($script:HelperRemote) app_process /system/bin xq55.Helper $Cmd`""
+}
+
+function Init-Helper {
+  $script:HelperReady = $false
+  if (-not (Test-Path $script:HelperLocal)) { Write-Log 'الأداة المساعدة غير موجودة في مجلد helper بجانب البرنامج.'; return }
+  $r = Invoke-Adb "push `"$($script:HelperLocal)`" $($script:HelperRemote)"
+  if ($r.Code -ne 0) { Write-Log ('تعذّر نقل الأداة المساعدة إلى الجهاز: ' + $r.Text); return }
+  $v = Invoke-Helper 'version'
+  if ($v.Out -match 'XQ55HELPER') { $script:HelperReady = $true; Write-Log 'الأداة المساعدة تعمل على الجهاز.' }
+  else { Write-Log ('الأداة المساعدة لم تعمل: ' + $v.Text) }
+}
+
+function Load-Icons {
+  if (-not $script:HelperReady -or -not $script:ViewOpts.Icons) { return }
+  if ($script:IconsFor -eq $script:Serial -and $script:Icons.Count -gt 0) { return }
+  Set-Busy $true
+  Write-Log 'جارٍ تحميل الأيقونات...'
+  $r = Invoke-Helper 'icons 40 /data/local/tmp/xq55icons'
+  $dir = Join-Path $env:TEMP ('xq55icons_' + ($script:Serial -replace '[^A-Za-z0-9]', '_'))
+  if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+  New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  $p = Invoke-Adb "pull /data/local/tmp/xq55icons `"$dir`""
+  foreach ($old in $script:Icons.Values) { try { $old.Dispose() } catch { } }
+  $script:Icons = @{}
+  foreach ($f in (Get-ChildItem -Path $dir -Recurse -Filter '*.png' -ErrorAction SilentlyContinue)) {
+    try {
+      $bytes = [IO.File]::ReadAllBytes($f.FullName)
+      $ms = New-Object IO.MemoryStream(,$bytes)
+      $img = [System.Drawing.Image]::FromStream($ms)
+      $script:Icons[$f.BaseName] = New-Object System.Drawing.Bitmap($img)
+      $img.Dispose(); $ms.Dispose()
+    } catch { }
+  }
+  $script:IconsFor = $script:Serial
+  Write-Log "تم تحميل $($script:Icons.Count) أيقونة."
+  Set-Busy $false
+  Render-Grid
+}
+
+function Set-Busy([bool]$Busy) {
+  $devicePanel.Enabled = -not $Busy
+  $filterPanel.Enabled = -not $Busy
+  $actionsTable.Enabled = -not $Busy
+  $shellPanel.Enabled = -not $Busy
+  $grid.Enabled = -not $Busy
+  if ($Busy) { $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor }
+  else { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
+}
+
+# ---------- اختصار سطح المكتب بشعار XQ55 ----------
+# الاختصار يشغّل PowerShell الموقّع من مايكروسوفت، فلا يحجبه ويندوز كما يحجب ملفات exe غير الموقعة
+$SettingsDir = Join-Path $env:APPDATA 'XQ55 ADB Manager'
+# خيارات العرض: أيقونات التطبيقات وشرح التطبيق عند المرور، مفعلة افتراضيا
+$OptionsFile = Join-Path $SettingsDir 'options.json'
+$script:ViewOpts = @{ Icons = $true; Tips = $true; AutoUpdate = $true }
+try {
+  if (-not $env:XQ55_PREVIEW -and (Test-Path $OptionsFile)) {
+    $o = Get-Content $OptionsFile -Raw | ConvertFrom-Json
+    if ($null -ne $o.Icons) { $script:ViewOpts.Icons = [bool]$o.Icons }
+    if ($null -ne $o.Tips) { $script:ViewOpts.Tips = [bool]$o.Tips }
+    if ($null -ne $o.AutoUpdate) { $script:ViewOpts.AutoUpdate = [bool]$o.AutoUpdate }
+  }
+} catch { }
+function Save-ViewOpts {
+  try {
+    New-Item -ItemType Directory -Force $SettingsDir | Out-Null
+    Set-Content $OptionsFile ([pscustomobject]$script:ViewOpts | ConvertTo-Json) -Encoding UTF8
+  } catch { }
+}
+# الاختصار يشغل ملف البدء الصغير، فلا تبقى نافذة الأوامر ظاهرة
+$StartScript = Join-Path $PSScriptRoot 'XQ55_Start.ps1'
+if (-not (Test-Path $StartScript)) { $StartScript = $PSCommandPath }
+function Get-ShortcutPath { return (Join-Path ([Environment]::GetFolderPath('Desktop')) 'XQ55 ADB Manager.lnk') }
+function Set-Shortcut([string]$Path) {
+  $ws = New-Object -ComObject WScript.Shell
+  $sc = $ws.CreateShortcut($Path)
+  # نافذة الأوامر الكلاسيكية يستطيع البرنامج إغلاقها، أما Windows Terminal في ويندوز 11 فتبقى نافذته ظاهرة
+  $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  # PowerShell يخفي نافذة الأوامر بنفسه، فلا يعتمد الاختصار على ملف المساعد
+  $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
+  $sc.WorkingDirectory = $PSScriptRoot
+  $sc.IconLocation = "$LogoPath,0"
+  $sc.WindowStyle = 1
+  $sc.Description = 'XQ55 ADB Manager - XQ55.com'
+  $sc.Save()
+}
+function Check-Shortcut {
+  try {
+    $lnk = Get-ShortcutPath
+    if (Test-Path $lnk) {
+      # موجود: نجعله يشير إلى هذا الإصدار
+      $ws = New-Object -ComObject WScript.Shell
+      $old = $ws.CreateShortcut($lnk)
+      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$') { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
+      return
+    }
+    $flag = Join-Path $SettingsDir 'no-shortcut.txt'
+    if (Test-Path $flag) { return }
+    if (Ask-YesNo 'هل تريد اختصارا على سطح المكتب يحمل شعار XQ55 لتشغيل البرنامج منه في المرات القادمة؟') {
+      Set-Shortcut $lnk
+      Write-Log 'أُنشئ اختصار XQ55 ADB Manager على سطح المكتب.'
+    } else {
+      New-Item -ItemType Directory -Force $SettingsDir | Out-Null
+      Set-Content $flag 'declined'
+    }
+  } catch { Write-Log ('تعذّر إنشاء الاختصار: ' + $_.Exception.Message) }
+}
+
+# ---------- الأجهزة ----------
+# ---------- تشخيص الاتصال حين لا يظهر الجهاز ----------
+# يبحث عن السبب في الكمبيوتر نفسه: نسخة ADB أخرى تعمل، أو جهاز موصول بلا تعريف ADB، أو جهاز لا يراه الكمبيوتر أصلا
+# معرّف واجهة ADB الذي تبحث عنه أداة adb في ويندوز
+$AdbIfGuid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'
+# أين يحفظ ويندوز معرّفات واجهة الجهاز. يمكن تغييره في الاختبار
+$script:EnumRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum'
+
+# معرّفات الواجهة المسجلة لجهاز في ويندوز
+function Get-IfGuids([string]$InstanceId) {
+  $k = Join-Path $script:EnumRoot ($InstanceId + '\Device Parameters')
+  $g = @()
+  try {
+    $it = Get-ItemProperty -LiteralPath $k -ErrorAction Stop
+    if ($it.DeviceInterfaceGUIDs) { $g += @($it.DeviceInterfaceGUIDs) }
+    if ($it.DeviceInterfaceGUID) { $g += [string]$it.DeviceInterfaceGUID }
+  } catch { }
+  return ,@($g | Where-Object { $_ } | ForEach-Object { $_.Trim() })
+}
+
+# نص الإصلاح الذي يعمل بصلاحية المدير: يضيف معرّف ADB إلى الواجهة مع إبقاء الموجود ثم يعيد تشغيلها
+function New-AdbGuidFixScript([string[]]$Ids, [string]$Root = 'HKLM:\SYSTEM\CurrentControlSet\Enum', [switch]$NoRestart) {
+  $list = ($Ids | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ','
+  $rs = '$true'; if ($NoRestart) { $rs = '$false' }
+  return @"
+`$ErrorActionPreference = 'Stop'
+`$guid = '$AdbIfGuid'
+`$ok = 0
+foreach (`$id in @($list)) {
+  try {
+    `$k = Join-Path '$Root' (`$id + '\Device Parameters')
+    if (-not (Test-Path -LiteralPath `$k)) { New-Item -Path `$k -Force | Out-Null }
+    `$old = @()
+    try { `$v = (Get-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -ErrorAction Stop).DeviceInterfaceGUIDs; if (`$v) { `$old = @(`$v) } } catch { }
+    `$new = @(@(`$guid) + @(`$old | Where-Object { `$_ -and `$_.Trim() -ne `$guid }))
+    Set-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -Value ([string[]]`$new) -Type MultiString
+    if ($rs) {
+      `$r = & pnputil.exe /restart-device "`$id" 2>&1
+      if (`$LASTEXITCODE -ne 0) {
+        try { Disable-PnpDevice -InstanceId `$id -Confirm:`$false; Start-Sleep 1; Enable-PnpDevice -InstanceId `$id -Confirm:`$false } catch { }
+      }
+    }
+    `$ok++
+  } catch { }
+}
+exit `$ok
+"@
+}
+
+# تشغيل الإصلاح بصلاحية المدير، ويعيد عدد الواجهات التي أصلحت أو -1 إذا رفض المستخدم
+function Invoke-AdbGuidFix([string[]]$Ids) {
+  $code = New-AdbGuidFixScript $Ids
+  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+  try {
+    $pr = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $enc" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+    return [int]$pr.ExitCode
+  } catch { return -1 }
+}
+
+function Get-UsbDiagnosis([string]$AdbText) {
+  $msgs = New-Object System.Collections.Generic.List[string]
+  $script:GuidFixIds = @()
+  # أولا: برنامج آخر يشغل نسخة ADB مختلفة، مثل Honor Suite أو HiSuite أو برامج الهواتف الأخرى
+  if ($AdbText -match "doesn't match this client|server version|failed to start daemon|cannot connect to daemon") {
+    $msgs.Add('برنامج آخر في الكمبيوتر يشغل نسخة مختلفة من ADB فيتعارض مع هذا البرنامج.')
+  }
+  $mine = ''; try { $mine = [IO.Path]::GetFullPath($script:Adb) } catch { }
+  $others = @()
+  try {
+    $others = @(Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ([IO.Path]::GetFullPath($_.Path) -ne $mine) } | ForEach-Object { $_.Path } | Select-Object -Unique)
+  } catch { }
+  foreach ($o in $others) { $msgs.Add("نسخة ADB أخرى تعمل الآن من هذا المسار: $o") }
+  $suites = @()
+  try {
+    $suites = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '(?i)hisuite|honorsuite|honor.?suite|pcmanager|hnpcmanager|magicsync|smartswitch|mi.?assistant|phoneclone' } | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
+  } catch { }
+  if ($suites.Count) { $msgs.Add('برامج تعمل الآن قد تأخذ اتصال الجهاز: ' + ($suites -join '، ') + '. أغلقها من شريط المهام ثم اضغط «تحديث الأجهزة».') }
+  elseif ($others.Count) { $msgs.Add('أغلق البرنامج الذي يستعمل نسخة ADB الأخرى ثم اضغط «تحديث الأجهزة».') }
+
+  # ثانيا: ما يراه ويندوز من أجهزة USB
+  $pnp = @()
+  try { $pnp = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.PNPDeviceID -like 'USB\*' -or $_.PNPClass -eq 'AndroidUsbDeviceClass' -or $_.PNPClass -eq 'WPD' }) } catch { }
+  $adbIf = @($pnp | Where-Object { $_.PNPClass -eq 'AndroidUsbDeviceClass' -or $_.Name -match '(?i)\badb\b|android composite|android debug' })
+  # جهاز محمول موصول فعلا بمنفذ USB، لا الأجهزة الافتراضية
+  $phones = @($pnp | Where-Object { ($_.PNPClass -eq 'WPD' -and $_.PNPDeviceID -match 'USB') -or ($_.PNPDeviceID -like 'USB\*' -and $_.Name -match '(?i)honor|huawei|android|mtp|pixel|galaxy|xiaomi|redmi|oppo|vivo|oneplus|realme') })
+  $broken = @($pnp | Where-Object { $_.ConfigManagerErrorCode -and $_.ConfigManagerErrorCode -ne 0 -and ($_.Name -match '(?i)adb|android|honor|huawei|phone|mtp|composite' -or -not $_.Name) })
+  # وصف كل واجهة ADB: اسمها ورقم الشركة المصنعة ومن صنع تعريفها، دون الرقم التسلسلي
+  $drv = @()
+  if ($adbIf.Count) { try { $drv = @(Get-CimInstance Win32_PnPSignedDriver -ErrorAction Stop | Where-Object { $_.DeviceID }) } catch { } }
+  foreach ($a in $adbIf) {
+    $vp = ''; if ($a.PNPDeviceID -match '(VID_[0-9A-F]{4}&PID_[0-9A-F]{4})') { $vp = $Matches[1] }
+    $d = $drv | Where-Object { $_.DeviceID -eq $a.PNPDeviceID } | Select-Object -First 1
+    $prov = ''; if ($d) { $prov = "$($d.DriverProviderName) $($d.DriverVersion) $($d.InfName)".Trim() }
+    $st = 'يعمل'; if ($a.ConfigManagerErrorCode) { $st = "خطأ $($a.ConfigManagerErrorCode)" }
+    $gs = Get-IfGuids $a.PNPDeviceID
+    $gt = 'غير مسجل'
+    if ($gs -contains $AdbIfGuid) { $gt = 'معرّف ADB مسجل' }
+    elseif ($gs.Count) { $gt = 'معرّف آخر غير معرّف ADB' }
+    $msgs.Add("واجهة ADB في ويندوز: $($a.Name) | $vp | التعريف: $prov | الحالة: $st | المعرّف: $gt")
+    if (-not $a.ConfigManagerErrorCode -and -not ($gs -contains $AdbIfGuid) -and ($prov -match '(?i)winusb' -or -not $prov)) { $script:GuidFixIds += ,[string]$a.PNPDeviceID }
+  }
+  if ($script:GuidFixIds.Count) {
+    $msgs.Add('السبب: واجهة جهازك تعمل بتعريف ويندوز العام WinUSB، لكنها غير مسجلة بمعرّف ADB الذي تبحث عنه أداة adb، فلا تراها. هذا يحدث غالبا بعد تحديث من ويندوز. البرنامج يستطيع إصلاحها بإضافة معرّف ADB إليها، ويحتاج ذلك صلاحية المدير.')
+  } elseif ($adbIf | Where-Object { -not $_.ConfigManagerErrorCode }) {
+    $msgs.Add('ويندوز يرى واجهة ADB لكن ADB لا يجد الجهاز. هذا يحدث إذا كان تعريف الشركة يحجز الواجهة لبرنامجها، أو إذا كانت الواجهة لبرنامج الشركة لا لـ ADB. جرّب: اضغط «تعريفات USB» وثبت تعريف Google، ثم في «إدارة الأجهزة» اضغط على الواجهة بزر الفأرة الأيمن واختر «تحديث برنامج التشغيل» ثم اختر تعريف Android ADB Interface. وإن ظهرت نافذة السماح في جهازك فوافق عليها.')
+  } elseif ($broken.Count) {
+    $msgs.Add('جهازك موصول لكن تعريف ADB غير مثبت أو لا يعمل: ' + (($broken | ForEach-Object { if ($_.Name) { $_.Name } else { $_.PNPDeviceID } }) -join '، ') + '. اضغط «تعريفات USB» وثبت التعريف ثم صل الجهاز من جديد.')
+  } elseif ($phones.Count) {
+    $msgs.Add('ويندوز يرى جهازك لكن بدون واجهة تصحيح الأخطاء ADB. تأكد أن «تصحيح أخطاء USB» مفعل في خيارات المطور. في أجهزة Honor وHuawei فعّل أيضا «السماح بتصحيح ADB في وضع الشحن فقط»، أو اسحب الإشعارات في جهازك واختر «نقل الملفات» بدل «الشحن فقط».')
+  } else {
+    $msgs.Add('الكمبيوتر لا يرى جهازك موصولا. جرّب سلكا آخر يدعم نقل البيانات ومنفذ USB آخر، فبعض الأسلاك للشحن فقط.')
+  }
+  return ,$msgs
+}
+
+function Refresh-Devices {
+  $r = Invoke-Adb 'devices -l' -NoSerial
+  $cbDevices.Items.Clear()
+  $script:Serials = @()
+  foreach ($line in ($r.Out -split "`r?`n")) {
+    if ($line -match '^(\S+)\s+(device|unauthorized|offline|recovery|sideload|authorizing)\b(.*)$') {
+      $serial = $Matches[1]; $state = $Matches[2]; $rest = $Matches[3]
+      $model = ''
+      if ($rest -match 'model:(\S+)') { $model = $Matches[1] -replace '_', ' ' }
+      $stateAr = switch ($state) {
+        'device'       { 'متصل' }
+        'unauthorized' { 'بانتظار السماح من الجهاز' }
+        'offline'      { 'غير متجاوب' }
+        default        { $state }
+      }
+      [void]$cbDevices.Items.Add("$stateAr   •   $model   •   $serial")
+      $script:Serials += ,@($serial, $state)
+    }
+  }
+  if ($cbDevices.Items.Count -eq 0) {
+    $script:Serial = $null; $script:SerialState = $null
+    $lblInfo.Text = 'لا يوجد جهاز متصل. صِل الجهاز بكيبل USB مع تفعيل تصحيح أخطاء USB، وإن لم تفعّله بعد فاضغط «تفعيل وضع المطوّر» لترى الشرح.'
+    Write-Log 'لم يُعثر على أي جهاز. جارٍ البحث عن السبب...'
+    foreach ($ln in (($r.Text -split "`r?`n") | Where-Object { $_.Trim() })) { Add-LogLine $ln }
+    foreach ($m in (Get-UsbDiagnosis $r.Text)) { Write-Log $m }
+    if ($script:GuidFixIds.Count -and -not $script:GuidFixAsked) {
+      $script:GuidFixAsked = $true
+      if (Ask-YesNo "ويندوز يرى واجهة ADB في جهازك، لكنها غير مسجلة بمعرّف ADB فلا تراها أداة adb.`r`n`r`nهل تريد إصلاحها الآن؟ سيطلب ويندوز صلاحية المدير، ثم تُعاد تهيئة الواجهة. لا يُحذف شيء من التعريفات.") {
+        Write-Log 'جارٍ إصلاح واجهة ADB بصلاحية المدير...'
+        $n = Invoke-AdbGuidFix $script:GuidFixIds
+        if ($n -lt 0) { Write-Log 'لم يتم الإصلاح لأن طلب صلاحية المدير لم يُقبل.' }
+        elseif ($n -eq 0) { Write-Log 'تعذّر الإصلاح. اتبع الطريقة اليدوية: «إدارة الأجهزة» ثم الواجهة ثم «تحديث برنامج التشغيل» واختر Android ADB Interface من تعريف Google.' }
+        else {
+          Write-Log 'تم إصلاح واجهة ADB. إن ظهرت نافذة السماح في جهازك فوافق عليها.'
+          [void](Invoke-Adb 'kill-server' -NoSerial)
+          Start-Sleep -Seconds 3
+          Refresh-Devices
+          if ($cbDevices.Items.Count -eq 0) { Write-Log 'إن لم يظهر جهازك بعد، افصله وصله من جديد ثم اضغط «تحديث الأجهزة».' }
+        }
+      }
+    }
+  } else {
+    $cbDevices.SelectedIndex = 0
+    if (@($script:Serials | Where-Object { $_[1] -eq 'unauthorized' }).Count) {
+      Write-Log 'جهازك ينتظر السماح: افتح شاشته ووافق على نافذة «السماح بتصحيح أخطاء USB». إن لم تظهر النافذة: من خيارات المطور اضغط «إلغاء تفويضات تصحيح أخطاء USB» ثم افصل الجهاز وصله من جديد.'
+    }
+  }
+}
+
+function Load-DeviceInfo {
+  $r = Invoke-Adb 'shell "getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk"'
+  $v = @($r.Out -split "`r?`n")
+  if ($v.Count -lt 4) { $lblInfo.Text = 'تعذّرت قراءة معلومات الجهاز.'; return }
+  $script:Maker = $v[0].Trim()
+  $sdk = 0; [void][int]::TryParse($v[3].Trim(), [ref]$sdk); $script:Sdk = $sdk
+  $txt = "الشركة: $($v[0].Trim())   •   الطراز: $($v[1].Trim())   •   إصدار أندرويد: $($v[2].Trim())   •   مستوى SDK: $sdk"
+  if ($sdk -ge 37) {
+    $txt += "`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."
+    if ($script:Maker -match 'xiaomi|redmi|poco') {
+      $txt += ' تنبيه: في شاومي مع HyperOS قد يُمنع التعطيل أيضا.'
+    }
+  }
+  $lblInfo.Text = $txt
+  Write-Log "الجهاز: $($v[1].Trim()) - أندرويد $($v[2].Trim()) - SDK $sdk"
+}
+
+function Test-DeviceReady {
+  if (-not $script:Serial) { Show-Info 'لا يوجد جهاز محدد.' 'Warning'; return $false }
+  if ($script:SerialState -ne 'device') {
+    Show-Info 'الجهاز غير جاهز. إن ظهرت في جهازك نافذة السماح بتصحيح الأخطاء فاضغط سماح، ثم اضغط تحديث الأجهزة.' 'Warning'
+    return $false
+  }
+  return $true
+}
+
+# ---------- النسخ الاحتياطية ----------
+# تُحفظ في المستندات حتى لا تضيع عند حذف مجلد البرنامج أو الانتقال لإصدار أحدث
+$BackupRoot = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'XQ55 ADB Manager\backups'
+$BkDevice = 'على الجهاز'
+$BkPc     = 'على الكمبيوتر'
+$BkBoth   = 'على الجهاز والكمبيوتر'
+
+function Get-BackupDir([string]$Pkg) {
+  $dev = 'device'
+  if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  $d = Join-Path $BackupRoot $dev
+  if ($Pkg) { $d = Join-Path $d $Pkg }
+  return $d
+}
+function Test-PcBackup([string]$Pkg) {
+  $d = Get-BackupDir $Pkg
+  return ((Test-Path $d) -and @(Get-ChildItem -Path $d -Filter '*.apk' -ErrorAction SilentlyContinue).Count -gt 0)
+}
+function Save-Backup($p) {
+  $r = Invoke-Adb "shell pm path --user 0 $($p.Package)"
+  $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+  if ($paths.Count -eq 0) { return $false }
+  $dest = Get-BackupDir $p.Package
+  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
+  New-Item -ItemType Directory -Path $dest -Force | Out-Null
+  foreach ($ap in $paths) {
+    $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
+    if ($pr.Code -ne 0) { return $false }
+  }
+  [IO.File]::WriteAllText((Join-Path $dest 'label.txt'), [string]$p.Label, (New-Object System.Text.UTF8Encoding($false)))
+  return $true
+}
+function Restore-FromPc($p) {
+  $d = Get-BackupDir $p.Package
+  $apks = @(Get-ChildItem -Path $d -Filter '*.apk' -ErrorAction SilentlyContinue | ForEach-Object { "`"$($_.FullName)`"" })
+  if ($apks.Count -eq 0) { return $false }
+  if ($apks.Count -eq 1) { $r = Invoke-Adb "install -r $($apks[0])" } else { $r = Invoke-Adb "install-multiple -r $($apks -join ' ')" }
+  if ($r.Text -match 'Success') { return $true }
+  Write-Log "فشل التثبيت من النسخة الاحتياطية: $($p.Package) ← $($r.Text)"
+  return $false
+}
+
+# ---------- أمان الحذف ----------
+# التصنيف من القائمة المجتمعية Universal Android Debloater Next Generation، ومعها قائمة الحزم الأساسية في البرنامج
+$SafeYes  = 'آمن'
+$SafeWarn = 'بحذر'
+$SafeNo   = 'خطر'
+$SafetyMap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$SafetyDesc = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$SafetyWhy  = New-Object 'System.Collections.Generic.HashSet[string]'
+$safetyFile = Join-Path $PSScriptRoot 'assets\safety.tsv'
+if (Test-Path $safetyFile) {
+  foreach ($ln in [IO.File]::ReadAllLines($safetyFile)) {
+    if ($ln.StartsWith('#')) { continue }
+    $f = $ln.Split("`t")
+    if ($f.Count -ge 2 -and $f[0]) {
+      $v = $SafeWarn
+      if ($f[1] -eq 'S') { $v = $SafeYes } elseif ($f[1] -eq 'D') { $v = $SafeNo }
+      $SafetyMap[$f[0]] = $v
+      if ($f.Count -ge 3 -and $f[2] -eq 'r') { [void]$SafetyWhy.Add($f[0]) }
+      if ($f.Count -ge 4 -and $f[3]) { $SafetyDesc[$f[0]] = $f[3] }
+    }
+  }
+}
+# مراجعة XQ55 فوق القائمة المجتمعية: تشدد التصنيف فقط ولا ترفع أي تطبيق إلى «آمن»
+$XqStrict = @{
+  'com.google.android.grilservice'                      = @('D', 'مرتبط بخدمة المودم في أجهزة Pixel. حذفه قد يؤثر على الشبكة والاتصال.')
+  'com.google.android.overlay.udfpsoverlay'             = @('D', 'يحمل إعدادات حساس البصمة تحت الشاشة. حذفه قد يفسد البصمة.')
+  'com.google.android.ondevicepersonalization.services' = @('C', 'وحدة من وحدات النظام التي تحدثها Google، ويعتمد عليها جزء من خدمات الخصوصية.')
+  'com.google.android.federatedcompute'                 = @('C', 'وحدة من وحدات النظام التي تحدثها Google، ويعتمد عليها جزء من خدمات الخصوصية.')
+  'com.google.android.turboadapter'                     = @('C', 'تابع لخدمة صحة البطارية في Pixel. حذفه قد يغير إدارة البطارية.')
+  'com.google.android.adservices.api'                   = @('C', 'وحدة من وحدات النظام التي تحدثها Google وتخص خصوصية الإعلانات، وبعض التطبيقات قد تعتمد عليها.')
+  'com.google.android.apps.scone'                       = @('C', 'خدمة الاتصال التكيفي. تعالج مشكلات الاتصال وتبدل بين Wi-Fi وبيانات الجوال للحصول على أفضل اتصال مع توفير البطارية.')
+  'com.google.android.gms.location.history'             = @('C', 'سجل المواقع والمخطط الزمني في خرائط Google يتوقف بعد حذفه.')
+  'com.google.android.tag'                              = @('C', 'يقرأ بطاقات NFC ويفتح محتواها، وحذفه يوقف قراءة هذه البطاقات.')
+}
+function Get-XqRule([string]$Pkg) {
+  if ($XqStrict.ContainsKey($Pkg)) { return $XqStrict[$Pkg] }
+  if ($Pkg -match '^com\.google\.mainline\.') { return @('C', 'حزمة تتبع إصدار وحدات النظام التي تصل عبر تحديثات نظام Google Play، وحذفها قد يؤثر على هذه التحديثات.') }
+  if ($Pkg -match 'omadm') { return @('C', 'خدمة إعداد الشبكة من المشغل، وبعض المشغلين يحتاجونها لتفعيل خدمات الشبكة.') }
+  if ($Pkg -match 'cellbroadcast') { return @('C', 'مرتبط بتنبيهات الطوارئ الحكومية. حذفه قد يوقف وصولها أو يغير إعداداتها.') }
+  if ($Pkg -match 'auto_generated_rro|(^|\.)overlay(\.|$)|overlay$') { return @('C', 'حزمة إعدادات تغير سلوك جزء آخر من النظام. حذفها يعيد تلك الإعدادات إلى قيمها الأصلية، والنتيجة تختلف من جهاز لآخر.') }
+  return $null
+}
+function Get-SafetyRank([string]$V) { if ($V -eq $SafeNo) { return 2 } elseif ($V -eq $SafeWarn) { return 1 } else { return 0 } }
+function Get-AppExplain([string]$Pkg, [string]$Label, [string]$Safety) {
+  $lines = @()
+  if ($Label -and $Label -ne $Pkg) { $lines += "التطبيق: $Label" }
+  $lines += "الحزمة: $Pkg"
+  if ($Protected -contains $Pkg) { $lines += 'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.' }
+  elseif ($Safety -eq $SafeYes) { $lines += 'أمان الحذف: آمن حسب القائمة المجتمعية، ولا يوجد اختبار يضمن ذلك على كل جهاز.' }
+  elseif ($Safety -eq $SafeNo) { $lines += 'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.' }
+  elseif ($Safety -eq $SafeWarn) {
+    if ($SafetyWhy.Contains($Pkg)) { $lines += 'أمان الحذف: بحذر. القائمة تعدّه قابلا للحذف، لكن وصفه يذكر تحذيرا أو اعتمادا عليه أو شكا، فلم يُصنَّف آمنا.' }
+    else { $lines += 'أمان الحذف: بحذر. حذفه قد يوقف ميزة تعتمد عليها.' }
+  } else { $lines += 'أمان الحذف: غير مصنّف. التطبيق ليس في القائمة المجتمعية.' }
+  $xr = Get-XqRule $Pkg
+  if ($xr -and -not ($Protected -contains $Pkg)) { $lines += ('مراجعة XQ55: ' + $xr[1]) }
+  $d = $null
+  if ($SafetyDesc.TryGetValue($Pkg, [ref]$d)) {
+    $d = ($d -replace '\(?\s*https?://[^\s)]+\s*\)?', '' -replace '\[([^\]]*)\]', '$1' -replace '\s{2,}', ' ').Trim()
+    if ($d) { $lines += 'الوصف من القائمة المجتمعية:'; $lines += $d }
+  }
+  return ($lines -join "`r`n")
+}
+function Get-Safety([string]$Pkg) {
+  if ($Protected -contains $Pkg) { return $SafeNo }
+  $v = $null
+  if (-not $SafetyMap.TryGetValue($Pkg, [ref]$v)) { $v = '' }
+  $xr = Get-XqRule $Pkg
+  if ($xr) {
+    $xv = $SafeWarn; if ($xr[0] -eq 'D') { $xv = $SafeNo }
+    if ((Get-SafetyRank $xv) -gt (Get-SafetyRank $v)) { $v = $xv }
+  }
+  return $v
+}
+
+# ---------- التطبيقات ----------
+function Add-AppRow([string]$Pkg, [string]$Label, [bool]$IsSys, [bool]$Installed, [bool]$Enabled, [bool]$OnDevice = $true) {
+  if ($IsSys) { $type = $TypeSystem } else { $type = $TypeUser }
+  if (-not $Installed) { $st = $StRemoved } elseif (-not $Enabled) { $st = $StDisabled } else { $st = $StEnabled }
+  if (-not $Label) { $Label = $Pkg }
+  $pc = Test-PcBackup $Pkg
+  $bk = ''
+  # تطبيق النظام المحذوف تبقى نسخته في الجهاز. تطبيق المستخدم المحذوف يبقى منه بياناته فقط، فاسترجاعه من نسخة الكمبيوتر
+  if (-not $Installed -and $OnDevice -and $IsSys -and $pc) { $bk = $BkBoth }
+  elseif (-not $Installed -and $OnDevice -and $IsSys) { $bk = $BkDevice }
+  elseif ($pc) { $bk = $BkPc }
+  [void]$Table.Rows.Add($false, $Label, $Pkg, $type, (Get-Safety $Pkg), $st, $bk)
+}
+
+# تطبيقات حُذفت من الجهاز كليا ولها نسخة على الكمبيوتر
+function Add-PcOnlyRows {
+  $root = Get-BackupDir ''
+  if (-not (Test-Path $root)) { return 0 }
+  $n = 0
+  foreach ($d in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+    if ($Table.Rows.Find($d.Name)) { continue }
+    if (-not (Test-PcBackup $d.Name)) { continue }
+    $lf = Join-Path $d.FullName 'label.txt'
+    $label = ''
+    if (Test-Path $lf) { $label = [IO.File]::ReadAllText($lf) }
+    Add-AppRow $d.Name $label $false $false $true $false
+    $n++
+  }
+  return $n
+}
+
+function Load-Apps {
+  if (-not (Test-DeviceReady)) { return }
+  Set-Busy $true
+  Write-Log 'جارٍ تحميل قائمة التطبيقات...'
+  $Table.BeginLoadData()
+  $Table.Rows.Clear()
+  $count = 0
+  if ($script:HelperReady) {
+    $r = Invoke-Helper 'list'
+    foreach ($line in ($r.Out -split "`r?`n")) {
+      $f = $line.Split("`t")
+      if ($f.Count -ge 6 -and $f[0] -eq 'P') {
+        Add-AppRow $f[1] $f[2] ($f[3] -eq '1') ($f[4] -eq '1') ($f[5] -eq '1')
+        $count++
+      }
+    }
+    if ($count -eq 0) { Write-Log ('الأداة المساعدة لم تُرجع القائمة: ' + $r.Text) }
+  }
+  if ($count -eq 0) {
+    $sep = '===XQ==='
+    $cmd = "shell `"pm list packages -s -u --user 0; echo $sep; pm list packages -d --user 0; echo $sep; pm list packages -u --user 0; echo $sep; pm list packages --user 0`""
+    $r = Invoke-Adb $cmd
+    $parts = @($r.Out -split [regex]::Escape($sep))
+    if ($parts.Count -ge 4) {
+      $sets = @()
+      for ($i = 0; $i -lt 4; $i++) {
+        $h = New-Object 'System.Collections.Generic.HashSet[string]'
+        foreach ($line in ($parts[$i] -split "`r?`n")) { if ($line -match '^package:(\S+)') { [void]$h.Add($Matches[1]) } }
+        $sets += ,$h
+      }
+      $union = New-Object 'System.Collections.Generic.SortedSet[string]'
+      foreach ($x in $sets[2]) { [void]$union.Add($x) }
+      foreach ($x in $sets[3]) { [void]$union.Add($x) }
+      foreach ($pkg in $union) {
+        Add-AppRow $pkg '' $sets[0].Contains($pkg) $sets[3].Contains($pkg) (-not $sets[1].Contains($pkg))
+        $count++
+      }
+    } else {
+      Write-Log ('تعذّرت قراءة القائمة: ' + $r.Text)
+    }
+  }
+  $pcOnly = Add-PcOnlyRows
+  $Table.EndLoadData()
+  Set-Busy $false
+  Apply-Filter
+  Write-Log "تم تحميل $count تطبيق."
+  if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly" }
+  Load-Icons
+}
+
+function Apply-Filter {
+  $parts = @()
+  $t = $tbSearch.Text.Trim()
+  if ($t) {
+    $e = $t.Replace("'", "''")
+    $e = [regex]::Replace($e, '[\[\]\*%]', { param($m) '[' + $m.Value + ']' })
+    $parts += "(Package LIKE '%$e%' OR Label LIKE '%$e%')"
+  }
+  switch ($cbFilter.SelectedIndex) {
+    1 { $parts += "Type = '$TypeUser'" }
+    2 { $parts += "Type = '$TypeSystem'" }
+    3 { $parts += "State = '$StEnabled'" }
+    4 { $parts += "State = '$StDisabled'" }
+    5 { $parts += "State = '$StRemoved'" }
+    6 { $parts += "Safety = '$SafeYes' AND State <> '$StRemoved'" }
+    7 { $parts += "Safety = '$SafeWarn'" }
+    8 { $parts += "Safety = '$SafeNo'" }
+  }
+  $Table.DefaultView.RowFilter = ($parts -join ' AND ')
+  Render-Grid
+}
+
+function Render-Grid {
+  $script:Rendering = $true
+  $grid.SuspendLayout()
+  $grid.Rows.Clear()
+  foreach ($drv in $Table.DefaultView) {
+    $pkg = [string]$drv.Row['Package']
+    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
+  }
+  $grid.ResumeLayout()
+  $script:Rendering = $false
+  Update-Count
+}
+
+function Update-Count {
+  $sel = 0
+  foreach ($drv in $Table.DefaultView) { if ($drv.Row['Sel'] -eq $true) { $sel++ } }
+  $lblCount.Text = "المعروض: $($Table.DefaultView.Count)   •   المحدد: $sel"
+}
+
+function Get-SelectedPackages {
+  $list = New-Object System.Collections.ArrayList
+  foreach ($drv in $Table.DefaultView) {
+    if ($drv.Row['Sel'] -eq $true) {
+      [void]$list.Add([pscustomobject]@{
+        Package  = [string]$drv.Row['Package']
+        IsSystem = ($drv.Row['Type'] -eq $TypeSystem)
+        State    = [string]$drv.Row['State']
+        Label    = [string]$drv.Row['Label']
+        Backup   = [string]$drv.Row['Backup']
+        Safety   = [string]$drv.Row['Safety']
+      })
+    }
+  }
+  return $list
+}
+
+# ---------- نقطة الاستعادة ----------
+# كل حذف أو تعطيل يُسجَّل مع رقم العملية، فيمكن التراجع عن آخر عملية كاملة بضغطة واحدة
+$HistoryDir = Join-Path $env:APPDATA 'XQ55 ADB Manager\history'
+function Get-HistoryFile {
+  $dev = 'device'; if ($script:Serial) { $dev = $script:Serial -replace '[^A-Za-z0-9._-]', '_' }
+  return (Join-Path $HistoryDir "$dev.tsv")
+}
+function Add-OpHistory([string]$OpId, [string]$Kind, $p) {
+  try {
+    New-Item -ItemType Directory -Force $HistoryDir | Out-Null
+    $line = "$OpId`t$((Get-Date).ToString('yyyy-MM-dd HH:mm'))`t$Kind`t$($p.Package)`t$(([string]$p.Label) -replace "`t", ' ')"
+    [IO.File]::AppendAllText((Get-HistoryFile), $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+  } catch { }
+}
+function Get-LastOperation {
+  $f = Get-HistoryFile
+  if (-not (Test-Path $f)) { return $null }
+  $undone = New-Object 'System.Collections.Generic.HashSet[string]'
+  $rows = @()
+  foreach ($ln in [IO.File]::ReadAllLines($f)) {
+    $x = $ln.Split("`t")
+    if ($x[0] -eq '#undone') { [void]$undone.Add($x[1]); continue }
+    if ($x.Count -ge 4) { $rows += ,$x }
+  }
+  for ($i = $rows.Count - 1; $i -ge 0; $i--) {
+    $op = $rows[$i][0]
+    if (-not $undone.Contains($op)) { return @{ Id = $op; Time = $rows[$i][1]; Items = @($rows | Where-Object { $_[0] -eq $op }) } }
+  }
+  return $null
+}
+function Undo-LastOperation {
+  if (-not (Test-DeviceReady)) { return }
+  $op = Get-LastOperation
+  if (-not $op) { Show-Info 'لا توجد عملية حذف أو تعطيل مسجلة لهذا الجهاز للتراجع عنها.'; return }
+  $names = (@($op.Items | Select-Object -First 15) | ForEach-Object { if ($_[4]) { $_[4] } else { $_[3] } }) -join "`r`n"
+  $msg = "آخر عملية كانت في $($op.Time)، وفيها $($op.Items.Count) تطبيق:`r`n`r`n$names"
+  if ($op.Items.Count -gt 15) { $msg += "`r`n... و$($op.Items.Count - 15) غيرها" }
+  $msg += "`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"
+  if (-not (Ask-YesNo $msg)) { return }
+  Set-Busy $true
+  $ok = 0; $fail = 0
+  foreach ($it in $op.Items) {
+    $p = [pscustomobject]@{ Package = $it[3]; IsSystem = $true; State = $StRemoved; Label = $it[4] }
+    if ($it[2] -eq 'uninstall') { $res = & $ActRestore $p } else { $res = & $ActEnable $p }
+    if ($res -eq $true) { $ok++ } else { $fail++ }
+    [System.Windows.Forms.Application]::DoEvents()
+  }
+  # لا تُعلَّم العملية منتهية إلا إذا عاد كل شيء، حتى يمكن إعادة المحاولة لما فشل
+  if ($fail -eq 0) { [IO.File]::AppendAllText((Get-HistoryFile), "#undone`t$($op.Id)`r`n", (New-Object System.Text.UTF8Encoding($false))) }
+  Set-Busy $false
+  Write-Log "انتهى التراجع عن آخر عملية: نجح $ok، فشل $fail."
+  if ($fail -gt 0) { Show-Info "لم يعد $fail تطبيق. السبب مكتوب في السجل أسفل النافذة، ويمكنك الضغط على «التراجع عن آخر عملية» مرة أخرى لإعادة المحاولة." 'Warning' }
+  Load-Apps
+}
+
+# تحذير واضح لمن لا يعرف شيئا عن التطبيقات قبل حذف أو تعطيل ما فيه خطر
+function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
+  $danger = @($Pkgs | Where-Object { $_.Safety -eq $SafeNo })
+  $warn = @($Pkgs | Where-Object { $_.Safety -eq $SafeWarn })
+  if ($danger.Count -eq 0 -and $warn.Count -eq 0) { return $true }
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = $AppName
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $f.ClientSize = New-Object System.Drawing.Size((S 640), (S 560))
+  $W = (S 608); $x = (S 16); $y = (S 12)
+  if ($danger.Count) {
+    $head = "تحذير شديد: قد يتوقف جهازك عن العمل"
+    $body = "اخترت $($danger.Count) تطبيق مصنف «خطر». هذه التطبيقات جزء من نظام جهازك نفسه، وليست تطبيقات عادية.`r`n`r`n$Title هذه التطبيقات قد يجعل جهازك يعلق عند التشغيل ولا يفتح، أو يفقد الشبكة أو الاتصال أو الشاشة. إذا حدث ذلك فقد لا يمكن إصلاحه إلا بإعادة ضبط المصنع، وإعادة ضبط المصنع تمسح كل صورك ورسائلك وبياناتك.`r`n`r`nإذا لم تكن تعرف ما هذا التطبيق بالضبط فلا تكمل، واضغط «إلغاء»."
+  } else {
+    $head = "تنبيه: قد تتوقف ميزة تستخدمها"
+    $body = "اخترت $($warn.Count) تطبيق مصنف «بحذر». $Title هذه التطبيقات قد يوقف ميزة تستخدمها، مثل الإشعارات أو الحساب أو المزامنة أو الكاميرا.`r`n`r`nإذا لاحظت مشكلة بعد ذلك تستطيع إعادتها من زر «التراجع عن آخر عملية» أو «استعادة المحذوف»."
+  }
+  $lh = New-RtlLabel $head; $lh.Dock = 'None'; $lh.Font = $StrongFont
+  if ($danger.Count) { $lh.ForeColor = [System.Drawing.Color]::FromArgb(196, 43, 28) } else { $lh.ForeColor = [System.Drawing.Color]::FromArgb(157, 93, 0) }
+  $lh.SetBounds($x, $y, $W, (S 32)); $y += (S 36)
+  $bh = (Measure-Text $body $UiFont $W).Height + (S 8)
+  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 6)
+  # جدول التطبيقات: التصنيف واسم التطبيق بالعربي، واسم الحزمة من اليسار
+  $list = New-Object System.Windows.Forms.DataGridView
+  $list.AllowUserToAddRows = $false; $list.AllowUserToDeleteRows = $false; $list.AllowUserToResizeRows = $false; $list.ReadOnly = $true
+  $list.RowHeadersVisible = $false; $list.ColumnHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
+  $list.BackgroundColor = $Theme.Card; $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'; $list.GridColor = $Theme.Stroke
+  $list.RowTemplate.Height = (S 34); $list.ShowCellToolTips = $false; $list.RightToLeft = 'Yes'
+  $list.DefaultCellStyle.SelectionBackColor = $Theme.Card; $list.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+  $i0 = $list.Columns.Add('Cls', ''); $list.Columns[$i0].Width = (S 64)
+  $i1 = $list.Columns.Add('Name', ''); $list.Columns[$i1].Width = (S 200)
+  $i2 = $list.Columns.Add('Pkg', ''); $list.Columns[$i2].AutoSizeMode = 'Fill'
+  foreach ($p in $danger) { $ri = $list.Rows.Add('خطر', $p.Label, $p.Package); $list.Rows[$ri].Cells[0].Style.BackColor = $Theme.DangerFill; $list.Rows[$ri].Cells[0].Style.SelectionBackColor = $Theme.DangerFill }
+  foreach ($p in $warn) { $ri = $list.Rows.Add('بحذر', $p.Label, $p.Package); $list.Rows[$ri].Cells[0].Style.BackColor = $Theme.WarningFill; $list.Rows[$ri].Cells[0].Style.SelectionBackColor = $Theme.WarningFill }
+  $list.Columns[0].DefaultCellStyle.Alignment = 'MiddleCenter'
+  $list.Add_CellPainting({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
+    $e2.PaintBackground($e2.CellBounds, $false)
+    $r = $e2.CellBounds; $r.Inflate(-(S 10), 0)
+    [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, $Theme.TextSecondary, [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
+    $e2.Handled = $true
+  })
+  $list.Add_SelectionChanged({ $list.ClearSelection() })
+  $chk = New-Object System.Windows.Forms.CheckBox
+  $chk.RightToLeft = 'Yes'; $chk.Text = 'فهمت أن جهازي قد يتوقف عن العمل، وأتحمل المسؤولية'; $chk.Font = $StrongFont
+  $bCancel = New-Btn 'إلغاء، لا أريد' $Theme.AccentFill
+  $bGo = New-Btn "$Title رغم التحذير" $Theme.DangerFill
+  if ($danger.Count) { $bGo.Tag.Fill = $Theme.DangerStrong }
+  $bottom = (S 560) - (S 16) - (S 36)
+  $chkH = 0; if ($danger.Count) { $chkH = (S 36) }
+  $list.SetBounds($x, $y, $W, ($bottom - $chkH - (S 8) - $y))
+  if ($danger.Count) { $chk.SetBounds($x, ($bottom - $chkH), $W, (S 30)); $bGo.Enabled = $false; $chk.Add_CheckedChanged({ $bGo.Enabled = $chk.Checked; $bGo.Invalidate() }) }
+  $half = [int](($W - (S 12)) / 2)
+  $bCancel.SetBounds(($x + $W - $half), $bottom, $half, (S 36))
+  $bGo.SetBounds($x, $bottom, $half, (S 36))
+  $bCancel.DialogResult = 'Cancel'; $bGo.DialogResult = 'OK'
+  $f.Controls.AddRange(@($lh, $lb, $list, $bCancel, $bGo))
+  if ($danger.Count) { $f.Controls.Add($chk) }
+  $f.CancelButton = $bCancel; $f.AcceptButton = $bCancel
+  $f.Add_Shown({ Set-TitleBar $this; $bCancel.Focus(); if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
+  $r = $f.ShowDialog($form)
+  if ($r -eq 'OK') {
+    if ($danger.Count) { Write-Log "وافق المستخدم على $Title $($danger.Count) تطبيق مصنف خطر." }
+    return $true
+  }
+  return $false
+}
+
+$script:DangerUnlocked = $false
+function Invoke-OnSelected {
+  param([string]$Title, [scriptblock]$Action, [switch]$BlockProtected, [string]$Warning = '')
+  if (-not (Test-DeviceReady)) { return }
+  $pkgs = @(Get-SelectedPackages)
+  if ($pkgs.Count -eq 0) { Show-Info 'لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.' 'Warning'; return }
+  if ($BlockProtected) {
+    $bad = @($pkgs | Where-Object { $Protected -contains $_.Package })
+    if ($bad.Count -gt 0) {
+      Show-Info ("هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:`r`n" + (($bad | ForEach-Object { $_.Package }) -join "`r`n")) 'Warning'
+      $pkgs = @($pkgs | Where-Object { $Protected -notcontains $_.Package })
+      if ($pkgs.Count -eq 0) { return }
+    }
+    if (-not $script:DangerUnlocked) {
+      $locked = @($pkgs | Where-Object { $_.Safety -eq $SafeNo })
+      if ($locked.Count -gt 0) {
+        Show-Info ("هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:`r`n`r`n" + ((@($locked | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n") + "`r`n`r`nلحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار.") 'Warning'
+        $pkgs = @($pkgs | Where-Object { $_.Safety -ne $SafeNo })
+        if ($pkgs.Count -eq 0) { return }
+      }
+    }
+  }
+  if ($BlockProtected) { if (-not (Confirm-Risky $pkgs $Title)) { return } }
+  $msg = "سيُنفّذ «$Title» على $($pkgs.Count) تطبيق:`r`n`r`n" + ((@($pkgs | Select-Object -First 15) | ForEach-Object { $_.Package }) -join "`r`n")
+  if ($pkgs.Count -gt 15) { $msg += "`r`n... و$($pkgs.Count - 15) غيرها" }
+  if ($Warning) { $msg += "`r`n`r`n$Warning" }
+  $msg += "`r`n`r`nهل تتابع؟"
+  if (-not (Ask-YesNo $msg)) { return }
+
+  Set-Busy $true
+  $ok = 0; $fail = 0
+  $opId = (Get-Date).ToString('yyyyMMddHHmmss')
+  foreach ($p in $pkgs) {
+    $script:ActKind = ''
+    if (-not (Test-PackageName $p.Package)) { Write-Log "اسم حزمة غير صالح: $($p.Package)"; $fail++; continue }
+    $res = & $Action $p
+    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-OpHistory $opId $script:ActKind $p } } else { $fail++ }
+    [System.Windows.Forms.Application]::DoEvents()
+  }
+  Set-Busy $false
+  Write-Log "انتهى «$Title»: نجح $ok، فشل $fail."
+  Load-Apps
+}
+
+# ---------- الإجراءات ----------
+$ActDisable = {
+  param($p)
+  $r = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
+  $ok = ($r.Text -match 'new state')
+  if ($ok) { $script:ActKind = 'disable'; Write-Log "عُطّل: $($p.Package)" } else { Write-Log "فشل التعطيل: $($p.Package) ← $($r.Text)" }
+  return $ok
+}
+$ActEnable = {
+  param($p)
+  # التطبيق المحذوف لا يعود بالتفعيل، بل بالاستعادة
+  if ($p.State -eq $StRemoved) { return (& $ActRestore $p) }
+  $r = Invoke-Adb "shell pm enable --user 0 $($p.Package)"
+  $ok = ($r.Text -match 'new state')
+  if ($ok) { Write-Log "فُعّل: $($p.Package)" } else { Write-Log "فشل التفعيل: $($p.Package) ← $($r.Text)" }
+  return $ok
+}
+$ActUninstall = {
+  param($p)
+  if (-not $p.IsSystem -and $p.State -ne $StRemoved) {
+    if (Save-Backup $p) { Write-Log "حُفظت نسخة احتياطية على الكمبيوتر: $($p.Package)" }
+    else { Write-Log "تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"; return $false }
+  }
+  if ($script:HelperReady) {
+    $h = Invoke-Helper "uninstall $($p.Package)"
+    if ($h.Out -match '(?m)^OK\t') { $script:ActKind = 'uninstall'; Write-Log "حُذف: $($p.Package)"; return $true }
+    Write-Log "الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"
+  }
+  $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
+  if ($r.Text -match 'Success') { $script:ActKind = 'uninstall'; Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
+  if ($p.IsSystem) {
+    $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
+    if ($r2.Text -match 'new state') {
+      $script:ActKind = 'disable'
+      if ($script:Sdk -ge 37) { Write-Log "أندرويد 17 منع الحذف، فعُطّل بدلا منه: $($p.Package)" }
+      else { Write-Log "تعذّر الحذف، فعُطّل بدلا منه: $($p.Package)" }
+      return $true
+    }
+    Write-Log "فشل الحذف والتعطيل: $($p.Package) ← $($r.Text) $($r2.Text)"
+    return $false
+  }
+  Write-Log "فشل الحذف: $($p.Package) ← $($r.Text)"
+  return $false
+}
+# هل التطبيق مثبت فعلا للمستخدم الحالي؟ النجاح يُحكم عليه بهذا فقط، لا برسائل الأوامر
+function Test-Installed([string]$Pkg) {
+  $r = Invoke-Adb "shell pm list packages --user 0 $Pkg"
+  return ($r.Out -match "(?m)^package:$([regex]::Escape($Pkg))\s*$")
+}
+$ActRestore = {
+  param($p)
+  # أولا من نسخة الجهاز، ثم بالأداة المساعدة، ثم من النسخة الاحتياطية على الكمبيوتر
+  $r = Invoke-Adb "shell cmd package install-existing --user 0 $($p.Package)"
+  $how = ''
+  if (Test-Installed $p.Package) { $how = 'device' }
+  if (-not $how -and $script:HelperReady) {
+    $h = Invoke-Helper "reinstall $($p.Package)"
+    if (Test-Installed $p.Package) { $how = 'device' }
+  }
+  if (-not $how -and (Test-PcBackup $p.Package)) {
+    if ((Restore-FromPc $p) -and (Test-Installed $p.Package)) { $how = 'pc' }
+  }
+  if ($how) {
+    # إن كان معطلا يُفعَّل أيضا
+    [void](Invoke-Adb "shell pm enable --user 0 $($p.Package)")
+    if ($how -eq 'pc') { Write-Log "استُعيد من النسخة الاحتياطية على الكمبيوتر: $($p.Package)" } else { Write-Log "استُعيد: $($p.Package)" }
+    return $true
+  }
+  Write-Log "فشلت الاستعادة: $($p.Package) ← $($r.Text)"
+  return $false
+}
+$ActForceStop = {
+  param($p)
+  $r = Invoke-Adb "shell am force-stop $($p.Package)"
+  $ok = ($r.Code -eq 0 -and -not $r.Err.Trim())
+  if ($ok) { Write-Log "أُوقف: $($p.Package)" } else { Write-Log "فشل الإيقاف: $($p.Package) ← $($r.Text)" }
+  return $ok
+}
+$ActClear = {
+  param($p)
+  $r = Invoke-Adb "shell pm clear --user 0 $($p.Package)"
+  $ok = ($r.Text -match 'Success')
+  if ($ok) { Write-Log "مُسحت بياناته: $($p.Package)" } else { Write-Log "فشل مسح البيانات: $($p.Package) ← $($r.Text)" }
+  return $ok
+}
+
+function Export-Apks {
+  if (-not (Test-DeviceReady)) { return }
+  $pkgs = @(Get-SelectedPackages)
+  if ($pkgs.Count -eq 0) { Show-Info 'لم تحدد أي تطبيق.' 'Warning'; return }
+  $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+  $dlg.Description = 'اختر مجلد حفظ ملفات APK'
+  if ($dlg.ShowDialog($form) -ne 'OK') { return }
+  Set-Busy $true
+  $ok = 0; $fail = 0
+  foreach ($p in $pkgs) {
+    $r = Invoke-Adb "shell pm path --user 0 $($p.Package)"
+    $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+    if ($paths.Count -eq 0) { Write-Log "لا يوجد ملف APK: $($p.Package) ← $($r.Text)"; $fail++; continue }
+    $dest = Join-Path $dlg.SelectedPath $p.Package
+    New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    $good = $true
+    foreach ($ap in $paths) {
+      $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
+      if ($pr.Code -ne 0) { $good = $false; Write-Log "فشل سحب ${ap}: $($p.Package) ← $($pr.Text)" }
+    }
+    if ($good) { $ok++; Write-Log "حُفظ في ${dest}: $($p.Package)" } else { $fail++ }
+  }
+  Set-Busy $false
+  Write-Log "انتهى استخراج APK: نجح $ok، فشل $fail."
+}
+
+function Install-Apks {
+  if (-not (Test-DeviceReady)) { return }
+  $dlg = New-Object System.Windows.Forms.OpenFileDialog
+  $dlg.Filter = 'APK (*.apk)|*.apk'
+  $dlg.Multiselect = $true
+  $dlg.Title = 'اختر ملف APK أو أكثر'
+  if ($dlg.ShowDialog($form) -ne 'OK') { return }
+  $files = @($dlg.FileNames)
+  $split = $false
+  if ($files.Count -gt 1) {
+    $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'
+  }
+  Set-Busy $true
+  if ($split) {
+    $quoted = ($files | ForEach-Object { "`"$_`"" }) -join ' '
+    Write-Log 'جارٍ تثبيت الأجزاء معا...'
+    $r = Invoke-Adb "install-multiple -r $quoted"
+    Write-Log ('النتيجة: ' + $r.Text)
+  } else {
+    foreach ($f in $files) {
+      Write-Log "جارٍ تثبيت $([IO.Path]::GetFileName($f))..."
+      $r = Invoke-Adb "install -r `"$f`""
+      Write-Log ('النتيجة: ' + $r.Text)
+    }
+  }
+  Set-Busy $false
+  Load-Apps
+}
+
+function Save-List {
+  $pkgs = @(Get-SelectedPackages)
+  if ($pkgs.Count -eq 0) { Show-Info 'لم تحدد أي تطبيق لحفظه في القائمة.' 'Warning'; return }
+  $dlg = New-Object System.Windows.Forms.SaveFileDialog
+  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  $dlg.FileName = 'XQ55_List.txt'
+  if ($dlg.ShowDialog($form) -ne 'OK') { return }
+  [IO.File]::WriteAllLines($dlg.FileName, [string[]]($pkgs | ForEach-Object { $_.Package }), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Log "حُفظت قائمة من $($pkgs.Count) تطبيق في $($dlg.FileName)"
+}
+
+function Load-List {
+  if ($Table.Rows.Count -eq 0) { Show-Info 'حمّل قائمة التطبيقات من الجهاز أولا.' 'Warning'; return }
+  $dlg = New-Object System.Windows.Forms.OpenFileDialog
+  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  if ($dlg.ShowDialog($form) -ne 'OK') { return }
+  $wanted = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($l in [IO.File]::ReadAllLines($dlg.FileName)) { $x = $l.Trim(); if ($x -and -not $x.StartsWith('#')) { [void]$wanted.Add($x) } }
+  $found = 0
+  foreach ($row in $Table.Rows) {
+    if ($wanted.Contains([string]$row['Package'])) { $row['Sel'] = $true; $found++ }
+  }
+  $cbFilter.SelectedIndex = 0; $tbSearch.Text = ''
+  Apply-Filter
+  Write-Log "القائمة فيها $($wanted.Count) حزمة، وُجد منها في الجهاز $found وحُددت."
+}
+
+function Set-AllVisible([bool]$Value) {
+  foreach ($drv in $Table.DefaultView) { $drv.Row['Sel'] = $Value }
+  Render-Grid
+}
+
+# ---------- نافذة Wi-Fi ----------
+function Show-WifiDialog([string]$PreviewPath = '') {
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'الاتصال عبر Wi-Fi'
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $ColBack; $f.ForeColor = $ColText
+  $f.ClientSize = New-Object System.Drawing.Size((S 560), (S 330))
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
+  $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+
+  $info = New-RtlLabel
+  $info.Dock = 'None'
+  $info.Location = New-Object System.Drawing.Point((S 16), (S 12))
+  $info.Text = "في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`nأولا: أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`nثانيا: أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."
+  $info.Size = New-Object System.Drawing.Size((S 528), ((Measure-Text $info.Text $UiFont (S 528)).Height + (S 4)))
+  $f.Controls.Add($info)
+  $y0 = $info.Bottom + (S 12)
+
+  $mk = {
+    param($y, $label)
+    $l = New-RtlLabel $label
+    $l.Dock = 'None'
+    $l.Location = New-Object System.Drawing.Point((S 356), $y); $l.Size = New-Object System.Drawing.Size((S 188), (S 32))
+    $ib = New-InputBox $true
+    $ib[0].Dock = 'None'
+    $ib[0].Location = New-Object System.Drawing.Point((S 16), $y); $ib[0].Size = New-Object System.Drawing.Size((S 332), (S 32))
+    $f.Controls.Add($l); $f.Controls.Add($ib[0])
+    return $ib[1]
+  }
+  $tbPair = & $mk $y0 'عنوان الإقران IP:Port'
+  $tbCode = & $mk ($y0 + (S 44)) 'رمز الإقران'
+  $tbConn = & $mk ($y0 + (S 88)) 'عنوان الاتصال IP:Port'
+  $yb = $y0 + (S 140)
+  $f.ClientSize = New-Object System.Drawing.Size((S 560), ($yb + (S 48)))
+
+  $btnPair = New-Btn 'إقران' $Theme.ControlFill; $btnPair.Size = New-Object System.Drawing.Size((S 160), (S 32))
+  $btnPair.Location = New-Object System.Drawing.Point((S 384), $yb); $btnPair.BackColor = $ColWhite
+  $btnConn = New-Btn 'اتصال' $Theme.ControlFill; $btnConn.Size = New-Object System.Drawing.Size((S 160), (S 32))
+  $btnConn.Location = New-Object System.Drawing.Point((S 200), $yb); $btnConn.BackColor = $ColWhite
+  $btnClose = New-Btn 'إغلاق' $Theme.ControlFill; $btnClose.Size = New-Object System.Drawing.Size((S 160), (S 32))
+  $btnClose.Location = New-Object System.Drawing.Point((S 16), $yb); $btnClose.BackColor = $ColWhite
+  $btnClose.DialogResult = 'Cancel'
+  $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
+  $btnPair.Tag.Fill = $Theme.AccentFill
+  Set-BtnIcon $btnPair 'link'; Set-BtnIcon $btnConn 'wireless'
+  $f.Add_Shown({ Set-TitleBar $this })
+  $f.CancelButton = $btnClose
+
+  $btnPair.Add_Click({ Safe {
+    $a = $tbPair.Text.Trim(); $c = $tbCode.Text.Trim()
+    if ($a -notmatch '^[0-9A-Za-z\.\-:\[\]]+:\d+$' -or $c -notmatch '^\d{4,10}$') { Show-Info 'تحقق من عنوان الإقران ورمز الإقران.' 'Warning'; return }
+    $r = Invoke-Adb "pair $a $c" -NoSerial
+    Write-Log ('الإقران: ' + $r.Text)
+    Show-Info $r.Text
+  } })
+  $btnConn.Add_Click({ Safe {
+    $a = $tbConn.Text.Trim()
+    if ($a -notmatch '^[0-9A-Za-z\.\-:\[\]]+:\d+$') { Show-Info 'تحقق من عنوان الاتصال.' 'Warning'; return }
+    $r = Invoke-Adb "connect $a" -NoSerial
+    Write-Log ('الاتصال: ' + $r.Text)
+    Refresh-Devices
+    for ($i = 0; $i -lt $script:Serials.Count; $i++) { if ($script:Serials[$i][0] -eq $a) { $cbDevices.SelectedIndex = $i } }
+    Show-Info $r.Text
+  } })
+  if ($PreviewPath) {
+    $tbPair.Text = '192.168.1.20:37123'; $tbCode.Text = '482913'; $tbConn.Text = '192.168.1.20:41555'
+    $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(40, 40)
+    $f.Show(); [void]$btnClose.Focus(); Save-Shot $f $PreviewPath
+    # قياس: المسافة بين حبر النص وأعلى المربع وأسفله
+    $lines = @()
+    foreach ($tbx in @($tbPair, $tbCode, $tbConn)) {
+      $pn = $tbx.Parent
+      $bmp = New-Object System.Drawing.Bitmap($pn.Width, $pn.Height)
+      $pn.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $pn.Width, $pn.Height)))
+      $top = -1; $bottom = -1
+      for ($yy = 3; $yy -lt $pn.Height - 3; $yy++) {
+        for ($xx = 10; $xx -lt $pn.Width - 10; $xx++) { if ($bmp.GetPixel($xx, $yy).R -lt 140) { if ($top -lt 0) { $top = $yy }; $bottom = $yy; break } }
+      }
+      $lines += "box=$($pn.Height) gapTop=$top gapBottom=$($pn.Height - 1 - $bottom) tbTop=$($tbx.Top) tbH=$($tbx.Height)"
+      $bmp.Dispose()
+    }
+    $lines += "inkCenter=$(Get-InkCenter $tbPair.Font)"
+    Set-Content ($PreviewPath -replace '_wifi\.png$', '_metrics.txt') $lines
+    $f.Close(); return
+  }
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- صلاحيات التطبيق ----------
+$PermNames = @{
+  'CAMERA'='الكاميرا'; 'RECORD_AUDIO'='الميكروفون'; 'ACCESS_FINE_LOCATION'='الموقع الدقيق'; 'ACCESS_COARSE_LOCATION'='الموقع التقريبي'
+  'ACCESS_BACKGROUND_LOCATION'='الموقع في الخلفية'; 'READ_CONTACTS'='قراءة جهات الاتصال'; 'WRITE_CONTACTS'='تعديل جهات الاتصال'; 'GET_ACCOUNTS'='الحسابات'
+  'READ_CALENDAR'='قراءة التقويم'; 'WRITE_CALENDAR'='تعديل التقويم'; 'READ_PHONE_STATE'='حالة الهاتف'; 'READ_PHONE_NUMBERS'='أرقام الهاتف'
+  'CALL_PHONE'='إجراء المكالمات'; 'ANSWER_PHONE_CALLS'='الرد على المكالمات'; 'READ_CALL_LOG'='قراءة سجل المكالمات'; 'WRITE_CALL_LOG'='تعديل سجل المكالمات'
+  'SEND_SMS'='إرسال الرسائل'; 'RECEIVE_SMS'='استقبال الرسائل'; 'READ_SMS'='قراءة الرسائل'; 'RECEIVE_MMS'='استقبال رسائل الوسائط'
+  'READ_EXTERNAL_STORAGE'='قراءة الملفات'; 'WRITE_EXTERNAL_STORAGE'='كتابة الملفات'; 'READ_MEDIA_IMAGES'='الصور'; 'READ_MEDIA_VIDEO'='الفيديو'
+  'READ_MEDIA_AUDIO'='الصوتيات'; 'READ_MEDIA_VISUAL_USER_SELECTED'='الصور المختارة'; 'ACCESS_MEDIA_LOCATION'='موقع التصوير في الصور'
+  'POST_NOTIFICATIONS'='الإشعارات'; 'BODY_SENSORS'='مستشعرات الجسم'; 'BODY_SENSORS_BACKGROUND'='مستشعرات الجسم في الخلفية'
+  'ACTIVITY_RECOGNITION'='النشاط البدني'; 'BLUETOOTH_CONNECT'='الاتصال بأجهزة بلوتوث'; 'BLUETOOTH_SCAN'='البحث عن أجهزة بلوتوث'
+  'BLUETOOTH_ADVERTISE'='الظهور لأجهزة بلوتوث'; 'NEARBY_WIFI_DEVICES'='أجهزة Wi-Fi القريبة'; 'UWB_RANGING'='أجهزة UWB القريبة'
+}
+function Get-AppPermissions([string]$Pkg) {
+  $r = Invoke-Adb "shell dumpsys package $Pkg"
+  $list = New-Object System.Collections.ArrayList
+  $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+  $inUser0 = $false; $inRuntime = $false
+  foreach ($ln in ($r.Out -split "`r?`n")) {
+    if ($ln -match '^\s+User (\d+):') { $inUser0 = ($Matches[1] -eq '0'); $inRuntime = $false; continue }
+    if ($ln -match '^\s+runtime permissions:') { $inRuntime = $inUser0; continue }
+    if ($inRuntime -and $ln -match '^\s+([\w.]+\.permission\.[\w.]+): granted=(true|false)') {
+      if ($seen.Add($Matches[1])) {
+        $short = $Matches[1].Substring($Matches[1].LastIndexOf('.') + 1)
+        $ar = $PermNames[$short]; if (-not $ar) { $ar = $short }
+        [void]$list.Add([pscustomobject]@{ Perm = $Matches[1]; Name = $ar; Granted = ($Matches[2] -eq 'true') })
+      }
+    } elseif ($inRuntime -and $ln -notmatch '^\s{6,}') { $inRuntime = $false }
+  }
+  return ,$list
+}
+function Show-Permissions([string]$Shot) {
+  if (-not (Test-DeviceReady)) { return }
+  $sel = @(Get-SelectedPackages)
+  if ($sel.Count -ne 1) { Show-Info 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.' 'Warning'; return }
+  $p = $sel[0]
+  if ($p.State -eq $StRemoved) { Show-Info 'التطبيق محذوف للمستخدم الحالي، فلا صلاحيات له الآن.' 'Warning'; return }
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = "صلاحيات $($p.Label)"
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $f.ClientSize = New-Object System.Drawing.Size((S 640), (S 520))
+  $hint = New-RtlLabel 'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'
+  $hint.Dock = 'None'; $hint.Font = $CaptionFont
+  $hint.SetBounds((S 16), (S 8), (S 608), (S 48))
+  $pg = New-Object System.Windows.Forms.DataGridView
+  $pg.SetBounds((S 16), (S 60), (S 608), (S 392))
+  $pg.AllowUserToAddRows = $false; $pg.AllowUserToDeleteRows = $false; $pg.AllowUserToResizeRows = $false
+  $pg.RowHeadersVisible = $false; $pg.SelectionMode = 'FullRowSelect'; $pg.MultiSelect = $false
+  $pg.BackgroundColor = $Theme.Card; $pg.BorderStyle = 'FixedSingle'; $pg.CellBorderStyle = 'SingleHorizontal'; $pg.GridColor = $Theme.Stroke
+  $pg.EnableHeadersVisualStyles = $false; $pg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+  $pg.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card; $pg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $pg.ColumnHeadersHeight = (S 40)
+  $pg.RowTemplate.Height = (S 36); $pg.DefaultCellStyle.SelectionBackColor = $Theme.AccentSelect; $pg.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+  $pg.ShowCellToolTips = $false
+  $c0 = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $c0.HeaderText = 'مسموح'; $c0.Width = (S 72); $c0.ReadOnly = $true
+  [void]$pg.Columns.Add($c0)
+  $i1 = $pg.Columns.Add('Name', 'الصلاحية'); $pg.Columns[$i1].ReadOnly = $true; $pg.Columns[$i1].Width = (S 200)
+  $i2 = $pg.Columns.Add('Perm', 'الاسم في النظام'); $pg.Columns[$i2].ReadOnly = $true; $pg.Columns[$i2].AutoSizeMode = 'Fill'
+  $pg.Columns[$i2].DefaultCellStyle.Font = $CaptionFont; $pg.Columns[$i2].DefaultCellStyle.Alignment = 'MiddleLeft'
+  foreach ($c in $pg.Columns) { $c.Resizable = 'False'; $c.SortMode = 'NotSortable' }
+  # اسم الصلاحية في النظام إنجليزي، فيُكتب من اليسار
+  $pg.Add_CellPainting({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
+    $e2.PaintBackground($e2.CellBounds, $true)
+    $r = $e2.CellBounds; $r.Inflate(-(S 10), 0)
+    [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, $Theme.TextPrimary, [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
+    $e2.Handled = $true
+  })
+  $fill = {
+    $pg.Rows.Clear()
+    foreach ($x in (Get-AppPermissions $p.Package)) { [void]$pg.Rows.Add($x.Granted, $x.Name, $x.Perm) }
+    if ($pg.Rows.Count -eq 0) { $hint.Text = 'هذا التطبيق لا يطلب صلاحيات يمكن التحكم فيها.' }
+  }
+  $pg.Add_CellMouseClick({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 0) { return }
+    $perm = [string]$pg.Rows[$e2.RowIndex].Cells[2].Value
+    $now = ($pg.Rows[$e2.RowIndex].Cells[0].Value -eq $true)
+    if ($now) { $cmd = 'revoke' } else { $cmd = 'grant' }
+    $r = Invoke-Adb "shell pm $cmd --user 0 $($p.Package) $perm"
+    if ($r.Code -eq 0 -and -not $r.Err.Trim()) {
+      $pg.Rows[$e2.RowIndex].Cells[0].Value = -not $now
+      if ($now) { Write-Log "سُحبت صلاحية $perm من $($p.Package)" } else { Write-Log "مُنحت صلاحية $perm لـ $($p.Package)" }
+    } else { Show-Info ("لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text) 'Warning' }
+  })
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill
+  $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
+  $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose
+  $f.Add_Shown({ Set-TitleBar $this; if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
+  & $fill
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- فحص التطبيقات المشبوهة ----------
+# يبحث عن علامات تطبيقات التجسس والمراقبة والتطبيقات المدسوسة والصلاحيات الأعلى من الطبيعي، ولا يغير شيئا في الجهاز
+$SpyPkg  = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$SpyCert = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$spyFile = Join-Path $PSScriptRoot 'assets\stalkerware.tsv'
+if (Test-Path $spyFile) {
+  foreach ($ln in [IO.File]::ReadAllLines($spyFile)) {
+    if ($ln.StartsWith('#')) { continue }
+    $f = $ln.Split("`t")
+    if ($f.Count -ge 3) {
+      if ($f[0] -eq 'P') { $SpyPkg[$f[1]] = $f[2] } elseif ($f[0] -eq 'C') { $SpyCert[$f[1].ToUpperInvariant()] = $f[2] }
+    }
+  }
+}
+$KnownStores = @('com.android.vending', 'com.sec.android.app.samsungapps', 'com.huawei.appmarket', 'com.xiaomi.market', 'com.xiaomi.mipicks',
+  'com.heytap.market', 'com.oppo.market', 'com.bbk.appstore', 'com.amazon.venezia', 'org.fdroid.fdroid', 'com.aurora.store', 'com.hihonor.appmarket', 'com.transsion.phoenix')
+$PermAr = @{
+  READ_SMS = 'قراءة الرسائل'; RECEIVE_SMS = 'استقبال الرسائل'; SEND_SMS = 'إرسال الرسائل'; RECEIVE_MMS = 'رسائل الوسائط'
+  READ_CALL_LOG = 'سجل المكالمات'; PROCESS_OUTGOING_CALLS = 'مراقبة المكالمات الصادرة'; ANSWER_PHONE_CALLS = 'الرد على المكالمات'
+  RECORD_AUDIO = 'الميكروفون'; CAMERA = 'الكاميرا'; ACCESS_FINE_LOCATION = 'الموقع الدقيق'; ACCESS_BACKGROUND_LOCATION = 'الموقع في الخلفية'
+  READ_CONTACTS = 'جهات الاتصال'; READ_PHONE_NUMBERS = 'رقم الهاتف'; BODY_SENSORS = 'حساسات الجسم'; READ_MEDIA_IMAGES = 'الصور'; READ_EXTERNAL_STORAGE = 'الملفات'
+}
+# الصلاحيات التي تعتمد عليها تطبيقات المراقبة عادة
+$WatchPerms = @('READ_SMS', 'RECEIVE_SMS', 'READ_CALL_LOG', 'PROCESS_OUTGOING_CALLS', 'RECORD_AUDIO', 'ACCESS_BACKGROUND_LOCATION')
+$ScanLevelText = @{ 3 = 'عالية'; 2 = 'متوسطة'; 1 = 'ملاحظة' }
+
+function Get-PkgSet([string]$Text, $Known) {
+  $h = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($m in [regex]::Matches([string]$Text, '[A-Za-z][\w]*(?:\.[\w]+)+')) { if ($Known.ContainsKey($m.Value)) { [void]$h.Add($m.Value) } }
+  return ,$h
+}
+function Get-ComponentPkgs([string]$Text) {
+  $h = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($it in ([string]$Text -split '[:\r\n]')) {
+    $it = $it.Trim(); if (-not $it -or $it -eq 'null') { continue }
+    $pk = ($it -split '[/;]')[0].Trim()
+    if ($pk -match '^[A-Za-z][\w]*(\.[\w]+)+$') { [void]$h.Add($pk) }
+  }
+  return ,$h
+}
+
+# يجمع حقائق الجهاز ثم يقيّم كل تطبيق، والنتيجة قائمة مرتبة من الأخطر
+function Get-ScanFindings {
+  $apps = @{}
+  $r = Invoke-Helper 'scan'
+  foreach ($line in ($r.Out -split "`r?`n")) {
+    $f = $line.Split("`t")
+    if ($f.Count -ge 10 -and $f[0] -eq 'A') {
+      $apps[$f[1]] = [pscustomobject]@{ Package = $f[1]; Label = $f[2]; Sys = ($f[3] -eq '1'); Upd = ($f[4] -eq '1'); Installer = $f[5]
+        Launcher = ($f[6] -eq '1'); Certs = @($f[7].Split(',') | Where-Object { $_ }); Perms = @($f[8].Split(',') | Where-Object { $_ }) }
+    }
+  }
+  if ($apps.Count -eq 0) { throw ('الأداة المساعدة لم تُرجع بيانات الفحص: ' + $r.Text) }
+  $sep = '@@XQ@@'
+  $q = @('settings get secure enabled_accessibility_services', 'settings get secure enabled_notification_listeners', 'settings get secure enabled_input_methods',
+    'settings get secure always_on_vpn_app', 'cmd role get-role-holders --user 0 android.app.role.SMS', 'cmd appops query-op --user 0 GET_USAGE_STATS allow',
+    'cmd appops query-op --user 0 SYSTEM_ALERT_WINDOW allow', 'cmd appops query-op --user 0 REQUEST_INSTALL_PACKAGES allow', 'dumpsys device_policy')
+  $r2 = Invoke-Adb ("shell `"" + (($q | ForEach-Object { "echo $sep; $_ 2>/dev/null" }) -join '; ') + "`"")
+  $parts = @($r2.Out -split [regex]::Escape($sep))
+  while ($parts.Count -lt 10) { $parts += '' }
+  $acc = Get-ComponentPkgs $parts[1]; $nls = Get-ComponentPkgs $parts[2]; $ime = Get-ComponentPkgs $parts[3]
+  $vpn = Get-PkgSet $parts[4] $apps; $sms = Get-PkgSet $parts[5] $apps; $usage = Get-PkgSet $parts[6] $apps
+  $overlay = Get-PkgSet $parts[7] $apps; $installer = Get-PkgSet $parts[8] $apps
+  $dp = [string]$parts[9]
+  $admins = New-Object 'System.Collections.Generic.HashSet[string]'
+  # المسؤولون المفعلون يظهرون في سطر بصيغة الحزمة/الفئة: ، والمالك بصيغة admin=ComponentInfo{...}
+  foreach ($m in [regex]::Matches($dp, '(?m)^\s+([A-Za-z][\w.]*)/[\w.$]+:\s*$')) { [void]$admins.Add($m.Groups[1].Value) }
+  foreach ($m in [regex]::Matches($dp, 'admin=ComponentInfo\{([^/}]+)/')) { [void]$admins.Add($m.Groups[1].Value) }
+  $owner = ''; if ($dp -match '(?s)Device Owner:.{0,400}?ComponentInfo\{([^/}]+)/') { $owner = $Matches[1] }
+  $profOwner = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($m in [regex]::Matches($dp, '(?s)Profile Owner[^\r\n]*:.{0,400}?ComponentInfo\{([^/}]+)/')) { [void]$profOwner.Add($m.Groups[1].Value) }
+
+  $out = New-Object System.Collections.ArrayList
+  foreach ($a in $apps.Values) {
+    $why = New-Object System.Collections.ArrayList
+    $add = { param($l, $t) [void]$why.Add($t); if ($l -gt $script:lvTmp) { $script:lvTmp = $l } }
+    $script:lvTmp = 0
+    $p = $a.Package
+    $spy = $null
+    if ($SpyPkg.ContainsKey($p)) { $spy = $SpyPkg[$p] }
+    foreach ($c in $a.Certs) { if (-not $spy -and $SpyCert.ContainsKey($c.ToUpperInvariant())) { $spy = $SpyCert[$c.ToUpperInvariant()] } }
+    if ($spy) { & $add 3 "مدرج في قائمة تطبيقات التجسس المعروفة باسم $spy." }
+    $user = -not $a.Sys
+    if ($user) {
+      $store = ($KnownStores -contains $a.Installer)
+      $watch = @($a.Perms | Where-Object { $WatchPerms -contains $_ })
+      $priv = 0
+      if ($owner -eq $p) { & $add 3 'يتحكم في الجهاز كاملا بصفة مالك الجهاز Device Owner. هذا طبيعي فقط في أجهزة الشركات.' }
+      elseif ($profOwner.Contains($p)) { & $add 2 'يدير ملف عمل أو ملفا مراقبا في الجهاز Profile Owner.' }
+      if ($admins.Contains($p) -and $owner -ne $p) { $priv++; & $add 2 'مسؤول جهاز Device Admin، فيصعب حذفه ويستطيع قفل الجهاز أو مسح بياناته.' }
+      if ($acc.Contains($p)) { $priv++; & $add 2 'مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك.' }
+      if ($nls.Contains($p)) { $priv++; & $add 2 'يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق.' }
+      if ($ime.Contains($p)) { $priv++; & $add 2 'لوحة مفاتيح من خارج النظام، ترى كل ما تكتبه ومنه كلمات المرور.' }
+      if ($sms.Contains($p)) { $priv++; & $add 2 'هو تطبيق الرسائل الافتراضي، فيقرأ كل رسائلك ويرسل باسمك.' }
+      if ($vpn.Contains($p)) { & $add 2 'شبكة VPN دائمة، فكل إنترنت الجهاز يمر عبره.' }
+      if ($usage.Contains($p)) { & $add 1 'يعرف التطبيقات التي تستخدمها ومتى تستخدمها.' }
+      if ($installer.Contains($p)) { & $add 1 'مسموح له بتثبيت تطبيقات أخرى.' }
+      if ($overlay.Contains($p) -and -not $store) { & $add 1 'يستطيع الظهور فوق التطبيقات الأخرى.' }
+      if ($p -match '^(android|com\.android|com\.google\.android)\.' -and -not $store) { & $add 3 'اسم حزمته يشبه حزم النظام، لكنه ليس من النظام ولم يُثبت من متجر.' }
+      elseif (-not $store -and $a.Label -match '(?i)^(system|android|settings|update|system ?update|google ?services?|services?|wi-?fi|sync|security|الإعدادات|إعدادات|النظام|تحديث|تحديث النظام|خدمات|خدمة)( |$)') { & $add 2 "اسمه $($a.Label) يوحي بأنه جزء من النظام، لكنه ليس من النظام." }
+      if ($watch.Count -ge 3 -or ($watch.Count -ge 2 -and -not $store)) { & $add 2 ('يملك صلاحيات مراقبة: ' + (($watch | ForEach-Object { $PermAr[$_] }) -join '، ') + '.') }
+      if (-not $a.Launcher -and ($priv -gt 0 -or $watch.Count -ge 2)) { & $add 3 'مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس.' }
+      elseif (-not $a.Launcher -and -not $store) { & $add 1 'ليس له أيقونة في قائمة التطبيقات.' }
+      if ($priv -ge 2 -and -not $store) { & $add 3 'يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر.' }
+      if (-not $store -and $why.Count -gt 0) {
+        if ($a.Installer) { [void]$why.Add("ثُبّت بواسطة $($a.Installer) وليس من متجر معروف.") } else { [void]$why.Add('ثُبّت من ملف أو من كمبيوتر وليس من متجر.') }
+      }
+    }
+    if ($script:lvTmp -gt 0) {
+      $lbl = $a.Label; if (-not $lbl) { $lbl = $p }
+      [void]$out.Add([pscustomobject]@{ Level = $script:lvTmp; Label = $lbl; Package = $p; Why = ($why -join "`r`n") })
+    }
+  }
+  return @($out | Sort-Object @{ Expression = 'Level'; Descending = $true }, Label)
+}
+
+function Start-SuspiciousScan {
+  if (-not (Test-DeviceReady)) { return }
+  if (-not $script:HelperReady) { Init-Helper }
+  if (-not $script:HelperReady) { Show-Info 'الفحص يحتاج الأداة المساعدة على الجهاز، ولم تعمل. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
+  Set-Busy $true
+  Write-Log 'جارٍ فحص التطبيقات بحثا عن تطبيقات مشبوهة...'
+  try { $res = @(Get-ScanFindings) } catch { Set-Busy $false; Write-Log ([string]$_); Show-Info 'تعذر إكمال الفحص. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
+  Set-Busy $false
+  $hi = @($res | Where-Object { $_.Level -eq 3 }).Count; $md = @($res | Where-Object { $_.Level -eq 2 }).Count
+  Write-Log "انتهى الفحص: خطورة عالية $hi، متوسطة $md، ملاحظات $($res.Count - $hi - $md)."
+  Show-ScanResult $res
+}
+
+function Show-ScanResult($Res, [string]$Shot) {
+  $hi = @($Res | Where-Object { $_.Level -eq 3 }).Count; $md = @($Res | Where-Object { $_.Level -eq 2 }).Count
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'فحص التطبيقات المشبوهة'
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $FH = (S 620); $f.ClientSize = New-Object System.Drawing.Size((S 900), $FH)
+  $W = (S 868); $x = (S 16); $y = (S 12)
+  if ($hi) { $head = "تحذير: وُجد $hi تطبيق مشبوه بدرجة عالية"; $col = [System.Drawing.Color]::FromArgb(196, 43, 28) }
+  elseif ($md) { $head = "تنبيه: $md تطبيق يملك صلاحيات حساسة، راجعها"; $col = [System.Drawing.Color]::FromArgb(157, 93, 0) }
+  else { $head = 'لم يُعثر على تطبيق مشبوه'; $col = [System.Drawing.Color]::FromArgb(16, 124, 16) }
+  $body = 'الفحص يبحث عن تطبيقات التجسس المعروفة، والتطبيقات المخفية بلا أيقونة، والتطبيقات التي تنتحل اسم النظام، والتطبيقات التي تملك صلاحيات أعلى من الطبيعي. ظهور تطبيق هنا لا يعني أنه ضار، فاقرأ السبب واسأل نفسك: هل ثبته أنا وهل أعرفه؟ وعدم ظهور شيء لا يضمن خلو الجهاز تماما.'
+  if ($hi) { $body += "`r`n`r`nإذا وجدت تطبيقا لا تعرفه بدرجة عالية فحدده ثم اضغط «تعطيل»، وغيّر كلمة مرور حسابك في Google من جهاز آخر." }
+  $lh = New-RtlLabel $head; $lh.Dock = 'None'; $lh.Font = $StrongFont; $lh.ForeColor = $col
+  $lh.SetBounds($x, $y, $W, (S 32)); $y += (S 36)
+  $bh = (Measure-Text $body $UiFont $W).Height + (S 8)
+  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 6)
+  $list = New-Object System.Windows.Forms.DataGridView
+  $list.AllowUserToAddRows = $false; $list.AllowUserToDeleteRows = $false; $list.AllowUserToResizeRows = $false; $list.ReadOnly = $true
+  $list.RowHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
+  $list.BackgroundColor = $Theme.Card; $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'; $list.GridColor = $Theme.Stroke
+  $list.EnableHeadersVisualStyles = $false; $list.ColumnHeadersDefaultCellStyle.Font = $StrongFont; $list.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card
+  $list.ColumnHeadersHeightSizeMode = 'DisableResizing'; $list.ColumnHeadersHeight = (S 40); $list.RightToLeft = 'Yes'; $list.ShowCellToolTips = $false
+  $list.DefaultCellStyle.SelectionBackColor = $Theme.Card; $list.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+  $list.DefaultCellStyle.WrapMode = 'True'; $list.AutoSizeRowsMode = 'AllCells'
+  $list.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 6), (S 6), (S 6), (S 6))
+  $i0 = $list.Columns.Add('Lvl', 'الخطورة'); $list.Columns[$i0].Width = (S 84)
+  $i1 = $list.Columns.Add('Name', 'التطبيق'); $list.Columns[$i1].Width = (S 170)
+  $i2 = $list.Columns.Add('Pkg', 'اسم الحزمة'); $list.Columns[$i2].Width = (S 250)
+  $i3 = $list.Columns.Add('Why', 'السبب'); $list.Columns[$i3].AutoSizeMode = 'Fill'
+  foreach ($c in $list.Columns) { $c.SortMode = 'NotSortable'; $c.Resizable = 'False' }
+  $list.Columns[0].DefaultCellStyle.Alignment = 'MiddleCenter'
+  foreach ($it in $Res) {
+    $ri = $list.Rows.Add($ScanLevelText[[int]$it.Level], $it.Label, $it.Package, $it.Why)
+    $fill = $Theme.NeutralFill; if ($it.Level -eq 3) { $fill = $Theme.DangerStrong } elseif ($it.Level -eq 2) { $fill = $Theme.WarningFill }
+    $list.Rows[$ri].Cells[0].Style.BackColor = $fill; $list.Rows[$ri].Cells[0].Style.SelectionBackColor = $fill
+  }
+  $list.Add_CellPainting({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
+    $e2.PaintBackground($e2.CellBounds, $false)
+    $r = $e2.CellBounds; $r.Inflate(-(S 8), 0)
+    [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, $Theme.TextSecondary, [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
+    $e2.Handled = $true
+  })
+  $list.Add_SelectionChanged({ $list.ClearSelection() })
+  $bottom = $FH - (S 16) - (S 36)
+  $list.SetBounds($x, $y, $W, ($bottom - (S 10) - $y))
+  if ($Res.Count -eq 0) { $list.Visible = $false }
+  $bw = [int](($W - (S 24)) / 3)
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill
+  $bMark = New-Btn 'تحديدها في القائمة' $Theme.AccentFill
+  $bSaveR = New-Btn 'حفظ التقرير' $Theme.ControlFill
+  $bMark.SetBounds(($x + $W - $bw), $bottom, $bw, (S 36))
+  $bSaveR.SetBounds(($x + $W - 2 * $bw - (S 12)), $bottom, $bw, (S 36))
+  $bClose.SetBounds($x, $bottom, $bw, (S 36))
+  $bClose.DialogResult = 'Cancel'
+  Set-BtnIcon $bMark 'check-box-with-check'; Set-BtnIcon $bSaveR 'floppy-disk'
+  if ($Res.Count -eq 0) { $bMark.Enabled = $false; $bSaveR.Enabled = $false }
+  $bMark.Add_Click({ Safe {
+    $marked = 0
+    if ($Table.Rows.Count -eq 0) { Load-Apps }
+    $cbFilter.SelectedIndex = 0; $tbSearch.Text = ''
+    foreach ($drv in $Table.DefaultView) { $drv.Row['Sel'] = $false }
+    foreach ($it in $Res) { $dr = $Table.Rows.Find($it.Package); if ($dr) { $dr['Sel'] = $true; $marked++ } }
+    Apply-Filter
+    Write-Log "حُدد $marked تطبيق من نتيجة الفحص. راجعها ثم اختر الإجراء."
+    $f.Close()
+  } })
+  $bSaveR.Add_Click({ Safe {
+    $dlg = New-Object System.Windows.Forms.SaveFileDialog
+    $dlg.Filter = 'ملف نصي (*.txt)|*.txt'; $dlg.FileName = 'XQ55 فحص التطبيقات ' + (Get-Date -Format 'yyyy-MM-dd') + '.txt'
+    if ($dlg.ShowDialog($f) -ne 'OK') { return }
+    $t = @("$AppName $AppVersion - فحص التطبيقات المشبوهة", (Get-Date -Format 'yyyy-MM-dd HH:mm'), $head, '')
+    foreach ($it in $Res) { $t += "[$($ScanLevelText[[int]$it.Level])] $($it.Label) - $($it.Package)"; $t += ($it.Why -split "`r`n" | ForEach-Object { "  $_" }); $t += '' }
+    [IO.File]::WriteAllLines($dlg.FileName, $t, (New-Object System.Text.UTF8Encoding($true)))
+    Write-Log "حُفظ تقرير الفحص: $($dlg.FileName)"
+  } })
+  $f.Controls.AddRange(@($lh, $lb, $list, $bMark, $bSaveR, $bClose)); $f.CancelButton = $bClose
+  $f.Add_Shown({ Set-TitleBar $this; if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- متصفح ملفات الجهاز ----------
+# يعرض ملفات الجهاز ويسحب المحدد منها إلى الكمبيوتر، مثل الخطوط والنغمات والتطبيقات، ويرفع ملفات إلى التخزين الداخلي
+$FilePlaces = @(
+  @('التخزين الداخلي', '/sdcard/'),
+  @('التنزيلات', '/sdcard/Download/'),
+  @('الصور والفيديو', '/sdcard/DCIM/'),
+  @('النغمات المحفوظة', '/sdcard/Ringtones/'),
+  @('نغمات النظام', '/system/media/audio/'),
+  @('نغمات الشركة', '/product/media/audio/'),
+  @('خطوط النظام', '/system/fonts/'),
+  @('خطوط الشركة', '/product/fonts/'),
+  @('التطبيقات المثبتة', '::apps'),
+  @('تطبيقات النظام', '/system/app/'),
+  @('تطبيقات النظام الأساسية', '/system/priv-app/'),
+  @('تطبيقات الشركة', '/product/app/')
+)
+$AppsPlace = '::apps'
+$FileKindText = @{ dir = 'مجلد'; link = 'اختصار'; file = 'ملف'; app = 'تطبيق'; sysapp = 'تطبيق نظام' }
+
+# مسار الجهاز داخل علامتي اقتباس مفردة لأوامر الجهاز، مع حماية علامة الاقتباس المزدوجة لسطر أوامر ويندوز
+function ConvertTo-DevicePath([string]$Path) {
+  $q = "'" + ($Path -replace "'", "'\''") + "'"
+  return ($q -replace '"', '\"')
+}
+function Format-Size([int64]$Bytes) {
+  if ($Bytes -ge 1GB) { return ('{0:0.0} GB' -f ($Bytes / 1GB)) }
+  if ($Bytes -ge 1MB) { return ('{0:0.0} MB' -f ($Bytes / 1MB)) }
+  if ($Bytes -ge 1KB) { return ('{0:0} KB' -f ($Bytes / 1KB)) }
+  return "$Bytes B"
+}
+function Get-FileIconName($It) {
+  if ($It.Kind -eq 'dir') { return 'folder' }
+  if ($It.Kind -eq 'link') { return 'link' }
+  if ($It.Kind -eq 'app' -or $It.Kind -eq 'sysapp' -or $It.Name -match '\.(apk|apks|xapk)$') { return 'apps' }
+  if ($It.Name -match '(?i)\.(ttf|otf|ttc)$') { return 'font' }
+  if ($It.Name -match '(?i)\.(mp3|ogg|wav|m4a|aac|flac|opus|amr|mid)$') { return 'music' }
+  return 'document'
+}
+
+# محتوى مجلد في الجهاز من أمر ls، مع رسالة الخطأ إن لم يمكن قراءته
+function Get-RemoteDir([string]$Path) {
+  if (-not $Path.EndsWith('/')) { $Path += '/' }
+  $r = Invoke-Adb ("shell `"ls -la " + (ConvertTo-DevicePath $Path) + " 2>&1`"")
+  $items = New-Object System.Collections.ArrayList
+  $err = ''
+  foreach ($ln in ($r.Out -split "`r?`n")) {
+    if ($ln -match '^([dlcbsp-])[rwxsStT-]{9}\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s(.+)$') {
+      $t = $Matches[1]; $size = [int64]$Matches[2]; $date = $Matches[3]; $name = $Matches[4]; $target = ''
+      if ($t -eq 'l' -and $name -match '^(.*?) -> (.*)$') { $name = $Matches[1]; $target = $Matches[2] }
+      if ($name -eq '.' -or $name -eq '..') { continue }
+      $kind = 'file'; if ($t -eq 'd') { $kind = 'dir' } elseif ($t -eq 'l') { $kind = 'link' }
+      [void]$items.Add([pscustomobject]@{ Name = $name; Kind = $kind; Size = $size; Date = $date; Path = $Path + $name; Target = $target; Package = '' })
+    } elseif ($ln -match 'Permission denied') { $err = 'لا توجد صلاحية لقراءة هذا المجلد. الملفات المحمية في أندرويد لا تُقرأ بدون روت.' }
+    elseif ($ln -match 'No such file') { $err = 'هذا المجلد غير موجود في جهازك.' }
+    elseif ($ln -match 'Not a directory') { $err = 'notdir' }
+  }
+  # رسالة الخطأ فقط إذا لم يُقرأ شيء، فبعض المجلدات تُقرأ جزئيا
+  if ($items.Count -gt 0 -and $err -ne 'notdir') { $err = '' }
+  $sorted = @($items | Sort-Object @{ Expression = { if ($_.Kind -eq 'file') { 1 } else { 0 } } }, @{ Expression = { $_.Name.ToLowerInvariant() } })
+  return [pscustomobject]@{ Path = $Path; Items = $sorted; Error = $err }
+}
+
+# التطبيقات المثبتة مع مسار ملف APK الأساسي لكل تطبيق
+function Get-InstalledApkItems {
+  $user = New-Object 'System.Collections.Generic.HashSet[string]'
+  foreach ($ln in ((Invoke-Adb 'shell pm list packages -3 --user 0').Out -split "`r?`n")) { if ($ln -match '^package:(\S+)') { [void]$user.Add($Matches[1]) } }
+  $items = New-Object System.Collections.ArrayList
+  foreach ($ln in ((Invoke-Adb 'shell pm list packages -f --user 0').Out -split "`r?`n")) {
+    if ($ln -match '^package:(.+)=([A-Za-z0-9_.]+)\s*$') {
+      $apk = $Matches[1]; $pkg = $Matches[2]
+      $label = $pkg
+      $dr = $Table.Rows.Find($pkg)
+      if ($dr -and [string]$dr['Label']) { $label = [string]$dr['Label'] }
+      $kind = 'sysapp'; if ($user.Contains($pkg)) { $kind = 'app' }
+      [void]$items.Add([pscustomobject]@{ Name = $label; Kind = $kind; Size = -1; Date = ''; Path = $apk; Target = ''; Package = $pkg })
+    }
+  }
+  $sorted = @($items | Sort-Object @{ Expression = { if ($_.Kind -eq 'app') { 0 } else { 1 } } }, @{ Expression = { $_.Name.ToLowerInvariant() } })
+  return [pscustomobject]@{ Path = $AppsPlace; Items = $sorted; Error = '' }
+}
+
+# يسحب العناصر إلى مجلد في الكمبيوتر: المجلد بكل ما فيه، والتطبيق بكل ملفات APK الخاصة به
+function Invoke-PullItems($Items, [string]$Dest) {
+  $ok = 0; $fail = 0
+  foreach ($it in $Items) {
+    if ($it.Package) {
+      $r = Invoke-Adb "shell pm path --user 0 $($it.Package)"
+      $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+      if ($paths.Count -eq 0) { $fail++; Write-Log "لا يوجد ملف APK: $($it.Package)"; continue }
+      if ($paths.Count -eq 1) { $pr = Invoke-Adb "pull `"$($paths[0])`" `"$(Join-Path $Dest ($it.Package + '.apk'))`""; $good = ($pr.Code -eq 0) }
+      else {
+        $d = Join-Path $Dest $it.Package; New-Item -ItemType Directory -Path $d -Force | Out-Null
+        $good = $true
+        foreach ($ap in $paths) { $pr = Invoke-Adb "pull `"$ap`" `"$d`""; if ($pr.Code -ne 0) { $good = $false } }
+      }
+    } else {
+      $pr = Invoke-Adb ("pull `"" + ($it.Path -replace '"', '\"') + "`" `"$Dest`"")
+      $good = ($pr.Code -eq 0)
+    }
+    if ($good) { $ok++; Write-Log "سُحب: $($it.Path)" } else { $fail++; Write-Log "فشل السحب: $($it.Path) ← $($pr.Text)" }
+  }
+  return @($ok, $fail)
+}
+function Test-WritablePlace([string]$Path) { return ($Path -match '^/(sdcard|storage/emulated/0|storage/self/primary)(/|$)') }
+
+function Show-FileBrowser([string]$Shot) {
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'ملفات الجهاز'
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.MinimizeBox = $false
+  $f.MinimumSize = New-Object System.Drawing.Size((S 760), (S 480))
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $f.ClientSize = New-Object System.Drawing.Size((S 1000), (S 640))
+  $script:FbItems = @(); $script:FbPath = '/sdcard/'
+
+  $lblPlace = New-RtlLabel 'المكان:'; $lblPlace.Dock = 'None'
+  $cbPlace = New-Object System.Windows.Forms.ComboBox
+  $cbPlace.DropDownStyle = 'DropDownList'; $cbPlace.RightToLeft = 'Yes'; $cbPlace.BackColor = $Theme.ControlFill
+  Set-ComboRtl $cbPlace
+  foreach ($pl in $FilePlaces) { [void]$cbPlace.Items.Add($pl[0]) }
+  $bUp = New-Btn 'للأعلى' $Theme.ControlFill; Set-BtnIcon $bUp 'arrow-up'
+  $bRef = New-Btn 'تحديث' $Theme.ControlFill; Set-BtnIcon $bRef 'counterclockwise-arrows-button'
+  $pathBox = New-InputBox $true $MonoFont
+  $pathPanel = $pathBox[0]; $tbPath = $pathBox[1]; $pathPanel.Dock = 'None'
+
+  $fg = New-Object System.Windows.Forms.DataGridView
+  $fg.AllowUserToAddRows = $false; $fg.AllowUserToDeleteRows = $false; $fg.AllowUserToResizeRows = $false; $fg.ReadOnly = $true
+  $fg.RowHeadersVisible = $false; $fg.SelectionMode = 'FullRowSelect'; $fg.MultiSelect = $false
+  $fg.BackgroundColor = $Theme.Card; $fg.BorderStyle = 'FixedSingle'; $fg.CellBorderStyle = 'SingleHorizontal'; $fg.GridColor = $Theme.Stroke
+  $fg.EnableHeadersVisualStyles = $false; $fg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+  $fg.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card; $fg.ColumnHeadersDefaultCellStyle.SelectionBackColor = $Theme.Card
+  $fg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $fg.ColumnHeadersHeight = (S 40); $fg.RightToLeft = 'Yes'
+  $fg.DefaultCellStyle.SelectionBackColor = $Theme.AccentSelect; $fg.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+  $fg.RowTemplate.Height = (S 36); $fg.ShowCellToolTips = $false
+  $cSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
+  $cSel.Name = 'Sel'; $cSel.HeaderText = 'تحديد'; $cSel.Width = (S 64); $cSel.ReadOnly = $true
+  [void]$fg.Columns.Add($cSel)
+  $cIco = New-Object System.Windows.Forms.DataGridViewImageColumn
+  $cIco.Name = 'Icon'; $cIco.HeaderText = ''; $cIco.Width = (S 40); $cIco.ImageLayout = 'Normal'
+  $cIco.DefaultCellStyle.Alignment = 'MiddleCenter'; $cIco.DefaultCellStyle.NullValue = $null
+  [void]$fg.Columns.Add($cIco)
+  $i = $fg.Columns.Add('Name', 'الاسم'); $fg.Columns[$i].AutoSizeMode = 'Fill'; $fg.Columns[$i].MinimumWidth = (S 200)
+  $i = $fg.Columns.Add('Kind', 'النوع'); $fg.Columns[$i].Width = (S 110)
+  $i = $fg.Columns.Add('Size', 'الحجم'); $fg.Columns[$i].Width = (S 110)
+  $i = $fg.Columns.Add('Date', 'التاريخ'); $fg.Columns[$i].Width = (S 160)
+  foreach ($c in $fg.Columns) { $c.SortMode = 'NotSortable'; $c.Resizable = 'False' }
+  $fg.Columns['Name'].Resizable = 'True'
+  # العربي من اليمين والإنجليزي من اليسار، مثل الجدول الرئيسي
+  $fg.Add_CellPainting({
+    param($s2, $e2)
+    if ($e2.ColumnIndex -lt 0) { return }
+    $nm = $fg.Columns[$e2.ColumnIndex].Name
+    if ($nm -eq 'Sel' -or $nm -eq 'Icon') { return }
+    $e2.Paint($e2.CellBounds, ([System.Windows.Forms.DataGridViewPaintParts]::All -bxor [System.Windows.Forms.DataGridViewPaintParts]::ContentForeground))
+    $t = [string]$e2.FormattedValue; if ($e2.RowIndex -lt 0) { $t = [string]$e2.Value }
+    $fl = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+    if ($ArabicRx.IsMatch($t)) { $fl = $fl -bor $TF::Right -bor $TF::RightToLeft } else { $fl = $fl -bor $TF::Left }
+    $rc = New-Object System.Drawing.Rectangle(($e2.CellBounds.X + (S 8)), $e2.CellBounds.Y, ($e2.CellBounds.Width - (S 16)), $e2.CellBounds.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, $t, $UiFont, $rc, $ColText, $fl)
+    $e2.Handled = $true
+  })
+
+  $lblStatus = New-RtlLabel ''; $lblStatus.Dock = 'None'; $lblStatus.Font = $CaptionFont
+  $bPull = New-Btn 'سحب المحدد إلى الكمبيوتر' $Theme.AccentFill; Set-BtnIcon $bPull 'arrow-download'
+  $bPush = New-Btn 'رفع ملفات إلى هنا' $Theme.ControlFill; Set-BtnIcon $bPush 'arrow-upload'
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill; $bClose.DialogResult = 'Cancel'
+  $f.Controls.AddRange(@($lblPlace, $cbPlace, $bUp, $bRef, $pathPanel, $fg, $lblStatus, $bPull, $bPush, $bClose))
+  $f.CancelButton = $bClose
+
+  $layout = {
+    $W = $f.ClientSize.Width - (S 32); $x0 = (S 16); $y = (S 12); $h = (S 32)
+    $lw = (S 64); $bw = (S 120)
+    $lblPlace.SetBounds(($x0 + $W - $lw), $y, $lw, $h)
+    $cbPlace.SetBounds(($x0 + $W - $lw - (S 300)), ($y + [int](($h - $cbPlace.Height) / 2)), (S 292), $cbPlace.Height)
+    $bRef.SetBounds($x0, $y, $bw, $h)
+    $bUp.SetBounds(($x0 + $bw + (S 8)), $y, $bw, $h)
+    $pathX = $x0 + 2 * $bw + (S 16); $pathW = ($x0 + $W - $lw - (S 300) - (S 8)) - $pathX
+    $pathPanel.SetBounds($pathX, $y, [math]::Max((S 120), $pathW), $h)
+    $yb = $f.ClientSize.Height - (S 12) - $h
+    $fg.SetBounds($x0, ($y + $h + (S 10)), $W, ($yb - (S 10) - ($y + $h + (S 10))))
+    $bw2 = (S 240)
+    $bPull.SetBounds(($x0 + $W - $bw2), $yb, $bw2, $h)
+    $bPush.SetBounds(($x0 + $W - 2 * $bw2 - (S 8)), $yb, $bw2, $h)
+    $bClose.SetBounds($x0, $yb, (S 120), $h)
+    $lblStatus.SetBounds(($x0 + (S 128)), $yb, ($W - 2 * $bw2 - (S 8) - (S 136)), $h)
+  }
+  $f.Add_Resize($layout)
+
+  $updateStatus = {
+    $n = 0; foreach ($row in $fg.Rows) { if ($row.Cells['Sel'].Value -eq $true) { $n++ } }
+    $msg = "العناصر: $($script:FbItems.Count)   •   المحدد: $n"
+    if ($script:FbError) { $msg = $script:FbError }
+    $lblStatus.Text = $msg
+    $bPull.Enabled = ($n -gt 0)
+    $bPush.Enabled = (Test-WritablePlace $script:FbPath)
+    $bUp.Enabled = ($script:FbPath -ne $AppsPlace -and $script:FbPath -ne '/')
+  }
+  $fill = {
+    param($res)
+    $script:FbPath = $res.Path; $script:FbItems = @($res.Items); $script:FbError = $res.Error
+    if ($res.Path -eq $AppsPlace) { $tbPath.Text = 'التطبيقات المثبتة' } else { $tbPath.Text = $res.Path }
+    $fg.Rows.Clear()
+    foreach ($it in $script:FbItems) {
+      $size = ''; if ($it.Kind -eq 'file') { $size = Format-Size $it.Size }
+      $ic = Get-FileIconName $it
+      $kt = $FileKindText[$it.Kind]
+      if ($it.Kind -eq 'file') { if ($ic -eq 'font') { $kt = 'خط' } elseif ($ic -eq 'music') { $kt = 'صوت' } elseif ($ic -eq 'apps') { $kt = 'ملف APK' } }
+      $ri = $fg.Rows.Add($false, (Get-UiIcon $ic), $it.Name, $kt, $size, $it.Date)
+      $fg.Rows[$ri].Tag = $it
+    }
+    $fg.ClearSelection()
+    & $updateStatus
+  }
+  $go = {
+    param([string]$Path)
+    $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
+    try {
+      if ($Path -eq $AppsPlace) { $res = Get-InstalledApkItems } else { $res = Get-RemoteDir $Path }
+      if ($res.Error -eq 'notdir') { return $false }
+      & $fill $res
+    } finally { $f.Cursor = [System.Windows.Forms.Cursors]::Default }
+    return $true
+  }
+  $cbPlace.Add_SelectedIndexChanged({ if (-not $Shot) { Safe { [void](& $go $FilePlaces[$cbPlace.SelectedIndex][1]) } } })
+  $bRef.Add_Click({ Safe { [void](& $go $script:FbPath) } })
+  $bUp.Add_Click({ Safe {
+    $p = $script:FbPath.TrimEnd('/')
+    $i2 = $p.LastIndexOf('/'); if ($i2 -le 0) { $up = '/' } else { $up = $p.Substring(0, $i2 + 1) }
+    [void](& $go $up)
+  } })
+  $tbPath.Add_KeyDown({ param($s2, $e2) if ($e2.KeyCode -eq 'Enter') { $e2.SuppressKeyPress = $true; Safe { $t = $tbPath.Text.Trim(); if ($t.StartsWith('/')) { [void](& $go $t) } } } })
+  $fg.Add_CellMouseClick({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 0 -or $e2.Button -ne 'Left') { return }
+    $cell = $fg.Rows[$e2.RowIndex].Cells[0]; $cell.Value = -not ($cell.Value -eq $true); & $updateStatus
+  })
+  # الضغط المزدوج يفتح المجلد، ويحدد الملف أو يلغي تحديده
+  $fg.Add_CellDoubleClick({
+    param($s2, $e2)
+    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -eq 0) { return }
+    $it = $fg.Rows[$e2.RowIndex].Tag
+    Safe {
+      if ($it.Kind -eq 'dir' -or $it.Kind -eq 'link') { if (& $go ($it.Path + '/')) { return } }
+      $cell = $fg.Rows[$e2.RowIndex].Cells[0]; $cell.Value = -not ($cell.Value -eq $true); & $updateStatus
+    }
+  })
+  $fg.Add_KeyDown({ param($s2, $e2) if ($e2.KeyCode -eq 'Back') { $e2.Handled = $true; $bUp.PerformClick() } })
+  $bPull.Add_Click({ Safe {
+    $sel = @(foreach ($row in $fg.Rows) { if ($row.Cells['Sel'].Value -eq $true) { $row.Tag } })
+    if ($sel.Count -eq 0) { return }
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = 'اختر المجلد الذي تُحفظ فيه الملفات في الكمبيوتر'
+    if ($script:PullDir -and (Test-Path $script:PullDir)) { $dlg.SelectedPath = $script:PullDir }
+    if ($dlg.ShowDialog($f) -ne 'OK') { return }
+    $script:PullDir = $dlg.SelectedPath
+    $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; $lblStatus.Text = "جارٍ سحب $($sel.Count) عنصر..."; $f.Refresh()
+    try { $res = Invoke-PullItems $sel $dlg.SelectedPath } finally { $f.Cursor = [System.Windows.Forms.Cursors]::Default }
+    Write-Log "انتهى السحب إلى ${script:PullDir}: نجح $($res[0])، فشل $($res[1])."
+    & $updateStatus
+    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process explorer.exe "`"$($script:PullDir)`"" }
+  } })
+  $bPush.Add_Click({ Safe {
+    if (-not (Test-WritablePlace $script:FbPath)) { return }
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Multiselect = $true; $dlg.Title = 'اختر الملفات التي تُرفع إلى هذا المجلد في جهازك'
+    if ($dlg.ShowDialog($f) -ne 'OK') { return }
+    $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; $ok = 0; $fail = 0
+    try {
+      foreach ($fn in $dlg.FileNames) {
+        $pr = Invoke-Adb ("push `"$fn`" `"" + ($script:FbPath -replace '"', '\"') + "`"")
+        if ($pr.Code -eq 0) { $ok++; Write-Log "رُفع إلى ${script:FbPath}: $([IO.Path]::GetFileName($fn))" } else { $fail++; Write-Log "فشل الرفع: $fn ← $($pr.Text)" }
+      }
+    } finally { $f.Cursor = [System.Windows.Forms.Cursors]::Default }
+    Write-Log "انتهى الرفع: نجح $ok، فشل $fail."
+    [void](& $go $script:FbPath)
+  } })
+
+  $f.Add_Shown({
+    Set-TitleBar $this
+    & $layout
+    if ($Shot) {
+      # بيانات تجريبية للصورة فقط
+      $demo = @(
+        [pscustomobject]@{ Name = 'Alarms'; Kind = 'dir'; Size = 0; Date = '2026-12-01 09:12'; Path = '/sdcard/Alarms'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'DCIM'; Kind = 'dir'; Size = 0; Date = '2026-12-12 21:40'; Path = '/sdcard/DCIM'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'Download'; Kind = 'dir'; Size = 0; Date = '2026-12-13 08:05'; Path = '/sdcard/Download'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'Ringtones'; Kind = 'dir'; Size = 0; Date = '2026-11-30 17:22'; Path = '/sdcard/Ringtones'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'XQ55-Mohannad.ttf'; Kind = 'file'; Size = 412736; Date = '2026-12-13 10:31'; Path = '/sdcard/XQ55-Mohannad.ttf'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'نغمة XQ55.mp3'; Kind = 'file'; Size = 1843200; Date = '2026-12-10 14:02'; Path = '/sdcard/x.mp3'; Target = ''; Package = '' },
+        [pscustomobject]@{ Name = 'XQ55 Click.apk'; Kind = 'file'; Size = 3355443; Date = '2026-12-13 11:47'; Path = '/sdcard/x.apk'; Target = ''; Package = '' })
+      $cbPlace.SelectedIndex = 0
+      & $fill ([pscustomobject]@{ Path = '/sdcard/'; Items = $demo; Error = '' })
+      $fg.Rows[4].Cells[0].Value = $true; $fg.Rows[5].Cells[0].Value = $true; & $updateStatus
+      Save-Shot $this $Shot; $this.Close(); return
+    }
+    $cbPlace.SelectedIndex = 0
+  })
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- شرح تفعيل وضع المطوّر ----------
+$DevHelpText = @"
+أولا: افتح الإعدادات في جهازك، ثم «حول الهاتف» أو «حول الجهاز».
+ثانيا: اضغط على «رقم الإصدار» سبع مرات متتالية حتى تظهر رسالة «أنت الآن مطوّر». في سامسونج تجده في «معلومات البرامج»، وفي شاومي اضغط على «إصدار HyperOS».
+ثالثا: ارجع إلى الإعدادات وافتح «خيارات المطوّرين». في Pixel تجدها داخل «النظام»، وفي سامسونج في آخر قائمة الإعدادات، وفي شاومي داخل «إعدادات إضافية».
+رابعا: فعّل «تصحيح أخطاء USB». في شاومي فعّل أيضا «تصحيح أخطاء USB، إعدادات الأمان» حتى يعمل الحذف والتعطيل.
+خامسا: صِل الجهاز بالكمبيوتر بالكيبل، ووافق في الجهاز على نافذة «السماح بتصحيح أخطاء USB»، واختر «السماح دائما من هذا الكمبيوتر».
+سادسا: اضغط «تحديث الأجهزة» في البرنامج. إن لم يظهر جهازك فاضغط «تعريفات USB» لتنزيل التعريف من موقع XQ55.com.
+"@
+
+function Show-DevHelp([string]$PreviewPath = '') {
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'تفعيل وضع المطوّر وتصحيح أخطاء USB'
+  $f.RightToLeft = 'Yes'; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.Surface; $f.ForeColor = $Theme.TextPrimary
+  $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
+  $f.MaximizeBox = $false; $f.MinimizeBox = $false
+  if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
+  $txt = New-RtlLabel $DevHelpText.Trim()
+  $txt.Dock = 'None'
+  $txt.Location = New-Object System.Drawing.Point((S 16), (S 16))
+  $txt.Size = New-Object System.Drawing.Size((S 608), ((Measure-Text $txt.Text $UiFont (S 608)).Height + (S 4)))
+  $f.Controls.Add($txt)
+  $yb = $txt.Bottom + (S 16)
+  $bRefresh = New-Btn 'تحديث الأجهزة' $Theme.AccentFill
+  $bRefresh.Size = New-Object System.Drawing.Size((S 160), (S 32)); $bRefresh.Location = New-Object System.Drawing.Point((S 464), $yb)
+  $bClose = New-Btn 'إغلاق' $Theme.ControlFill
+  $bClose.Size = New-Object System.Drawing.Size((S 160), (S 32)); $bClose.Location = New-Object System.Drawing.Point((S 16), $yb)
+  $bClose.DialogResult = 'Cancel'
+  Set-BtnIcon $bRefresh 'counterclockwise-arrows-button'
+  $f.Controls.AddRange(@($bRefresh, $bClose))
+  $f.CancelButton = $bClose
+  $f.ClientSize = New-Object System.Drawing.Size((S 640), ($yb + (S 48)))
+  $f.Add_Shown({ Set-TitleBar $this })
+  $bRefresh.Add_Click({ $f.Close(); Safe { Refresh-Devices } })
+  if ($PreviewPath) {
+    $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(40, 40)
+    $f.Show(); Save-Shot $f $PreviewPath; $f.Close(); return
+  }
+  [void]$f.ShowDialog($form)
+}
+
+# ---------- الواجهة ----------
+$ArabicRx = New-Object System.Text.RegularExpressions.Regex('[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')
+$TF = [System.Windows.Forms.TextFormatFlags]
+
+# ---------- رسم النصوص ----------
+# القاعدة: النص في المنتصف عموديا، العربي من اليمين والإنجليزي من اليسار، ولا تُقسم الكلمة بين سطرين
+function Get-TextFlags([string]$Text, [string]$Align) {
+  $f = $TF::SingleLine -bor $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::EndEllipsis
+  $ar = $ArabicRx.IsMatch($Text)
+  if ($ar) { $f = $f -bor $TF::RightToLeft }
+  if ($Align -eq 'Center') { $f = $f -bor $TF::HorizontalCenter }
+  elseif ($Align -eq 'Auto' -and -not $ar) { $f = $f -bor $TF::Left }
+  else { $f = $f -bor $TF::Right }
+  return $f
+}
+function Get-WrappedLines([string]$Text, $Font, [int]$Width) {
+  $lines = New-Object System.Collections.ArrayList
+  $big = New-Object System.Drawing.Size(100000, 1000)
+  foreach ($para in ($Text -split "`r?`n")) {
+    $cur = ''
+    $first = $true
+    foreach ($w in ($para -split ' ')) {
+      if ($first) { $try = $w; $first = $false } else { $try = "$cur $w" }
+      $sz = [System.Windows.Forms.TextRenderer]::MeasureText($try, $Font, $big, ($TF::SingleLine -bor $TF::NoPrefix))
+      if ($sz.Width -le $Width -or -not $cur.Trim()) { $cur = $try } else { [void]$lines.Add($cur.Trim()); $cur = $w }
+    }
+    [void]$lines.Add($cur.Trim())
+  }
+  return ,$lines
+}
+function Get-LineHeight($Font) { return [int]($Font.Height * 1.3) }
+function Measure-Text([string]$Text, $Font, [int]$Width) {
+  $lines = Get-WrappedLines $Text $Font $Width
+  $big = New-Object System.Drawing.Size(100000, 1000)
+  $w = 0
+  foreach ($ln in $lines) { $w = [math]::Max($w, [System.Windows.Forms.TextRenderer]::MeasureText($ln, $Font, $big, ($TF::SingleLine -bor $TF::NoPrefix)).Width) }
+  return New-Object System.Drawing.Size($w, ($lines.Count * (Get-LineHeight $Font)))
+}
+function Draw-Text($g, [string]$Text, $Font, $Rect, $Color, [string]$Align = 'Right') {
+  $lines = Get-WrappedLines $Text $Font $Rect.Width
+  $lh = Get-LineHeight $Font
+  $y = $Rect.Y + [int](($Rect.Height - $lines.Count * $lh) / 2)
+  foreach ($ln in $lines) {
+    $r = New-Object System.Drawing.Rectangle($Rect.X, $y, $Rect.Width, $lh)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $ln, $Font, $r, $Color, (Get-TextFlags $ln $Align))
+    $y += $lh
+  }
+}
+
+# نص عربي محاذى لليمين برسم مباشر، حتى لا تنعكس المحاذاة ولا يُقص الخط
+function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
+  $p = New-Object System.Windows.Forms.Panel
+  $p.Text = $Text; $p.Dock = 'Fill'; $p.Tag = $Align
+  $p.Margin = New-Object System.Windows.Forms.Padding(4)
+  $p.Add_TextChanged({ $this.Invalidate() })
+  $p.Add_Resize({ $this.Invalidate() })
+  $p.Add_Paint({
+    param($s, $e)
+    $al = 'Right'; if ($s.Tag -eq 'Center') { $al = 'Center' }
+    $col = $ColText
+    if ($s.Parent -and $s.ForeColor.ToArgb() -ne $s.Parent.ForeColor.ToArgb()) { $col = $s.ForeColor }
+    Draw-Text $e.Graphics ([string]$s.Text) $s.Font $s.ClientRectangle $col $al
+  })
+  return $p
+}
+
+# قائمة منسدلة بارتفاع كاف ونص عربي محاذى لليمين
+function Set-ComboRtl($cb) {
+  $cb.DrawMode = 'OwnerDrawFixed'
+  $cb.ItemHeight = (S 26)
+  $cb.Add_DrawItem({
+    param($s, $e)
+    $e.DrawBackground()
+    if ($e.Index -lt 0) { return }
+    $t = [string]$s.Items[$e.Index]
+    $sel = ($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0
+    if ($sel -and -not (($e.State -band [System.Windows.Forms.DrawItemState]::ComboBoxEdit) -ne 0)) { $c = [System.Drawing.SystemColors]::HighlightText } else { $c = $ColText }
+    if (($e.State -band [System.Windows.Forms.DrawItemState]::ComboBoxEdit) -ne 0) {
+      $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds); $c = $ColText
+    }
+    $f = $TF::NoPrefix -bor $TF::RightToLeft -bor $TF::Right -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+    $r = New-Object System.Drawing.Rectangle(($e.Bounds.X + (S 6)), $e.Bounds.Y, ($e.Bounds.Width - (S 12)), $e.Bounds.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $s.Font, $r, $c, $f)
+  })
+}
+
+# مربع نص يحاذي العربي لليمين والإنجليزي لليسار تلقائيا
+function Set-AutoDirection($tb) {
+  $tb.Add_TextChanged({
+    $want = 'No'
+    if ($ArabicRx.IsMatch($this.Text)) { $want = 'Yes' }
+    if ([string]$this.RightToLeft -ne $want) {
+      $pos = $this.Text.Length
+      $this.RightToLeft = $want
+      $this.SelectionStart = $pos
+    }
+  })
+}
+
+# مسار بزوايا مستديرة
+function New-RoundPath([System.Drawing.RectangleF]$r, [float]$rad) {
+  $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $d = $rad * 2
+  $p.AddArc($r.X, $r.Y, $d, $d, 180, 90)
+  $p.AddArc(($r.Right - $d), $r.Y, $d, $d, 270, 90)
+  $p.AddArc(($r.Right - $d), ($r.Bottom - $d), $d, $d, 0, 90)
+  $p.AddArc($r.X, ($r.Bottom - $d), $d, $d, 90, 90)
+  $p.CloseFigure()
+  return $p
+}
+function Draw-Round($g, [int]$W, [int]$H, [float]$Rad, $Fill, $Line, [float]$LineW = 1) {
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $o = $LineW / 2
+  $r = New-Object System.Drawing.RectangleF($o, $o, ($W - $LineW), ($H - $LineW))
+  $path = New-RoundPath $r $Rad
+  if ($Fill) { $br = New-Object System.Drawing.SolidBrush($Fill); $g.FillPath($br, $path); $br.Dispose() }
+  if ($Line) { $pen = New-Object System.Drawing.Pen($Line, $LineW); $g.DrawPath($pen, $path); $pen.Dispose() }
+  $path.Dispose()
+}
+
+$script:KbNav = $false
+
+# قياس موضع الحبر الفعلي للأرقام والحروف داخل مربع النص، لتوسيطه بدقة من الأعلى والأسفل
+$script:InkCache = @{}
+function Get-InkCenter($Font) {
+  $key = "$($Font.Name)|$($Font.Size)"
+  if ($script:InkCache.ContainsKey($key)) { return $script:InkCache[$key] }
+  $center = $null
+  try {
+    $tb = New-Object System.Windows.Forms.TextBox
+    $tb.BorderStyle = 'None'; $tb.Font = $Font; $tb.Width = 260
+    $tb.BackColor = [System.Drawing.Color]::White; $tb.ForeColor = [System.Drawing.Color]::Black
+    $tb.Text = '0123456789 192.168'
+    $bmp = New-Object System.Drawing.Bitmap($tb.Width, $tb.Height)
+    $tb.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $tb.Width, $tb.Height)))
+    $top = -1; $bottom = -1
+    for ($y = 0; $y -lt $bmp.Height; $y++) {
+      for ($x = 0; $x -lt $bmp.Width; $x++) {
+        if ($bmp.GetPixel($x, $y).R -lt 140) { if ($top -lt 0) { $top = $y }; $bottom = $y; break }
+      }
+    }
+    if ($top -ge 0) { $center = ($top + $bottom + 1) / 2.0 }
+    $bmp.Dispose(); $tb.Dispose()
+  } catch { }
+  if ($null -eq $center) {
+    # بديل من مقاييس الخط: منتصف ارتفاع الأرقام فوق خط القاعدة
+    $ff = $Font.FontFamily; $st = $Font.Style
+    $px = $Font.SizeInPoints * 96 / 72
+    $asc = $px * $ff.GetCellAscent($st) / $ff.GetEmHeight($st)
+    $center = $asc - 0.35 * $px
+  }
+  $script:InkCache[$key] = $center
+  return $center
+}
+
+
+function Set-InputPosition($p) {
+  if (-not $p -or $p.Controls.Count -eq 0) { return }
+  $tb = $p.Controls[0]
+  if ($tb.Multiline) { return }
+  $y = [int][math]::Round($p.ClientSize.Height / 2.0 - (Get-InkCenter $tb.Font))
+  $y = [math]::Max(1, [math]::Min($y, $p.ClientSize.Height - $tb.Height - 1))
+  if ($tb.Top -ne $y -or $tb.Left -ne (S 8) -or $tb.Width -ne ($p.ClientSize.Width - (S 16))) {
+    $tb.SetBounds((S 8), $y, [math]::Max(10, $p.ClientSize.Width - (S 16)), $tb.Height)
+  }
+}
+
+# مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
+function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
+  $p = New-Object System.Windows.Forms.Panel
+  $p.Dock = 'Fill'; $p.BackColor = $Theme.Card; $p.BorderStyle = 'None'
+  $p.Margin = New-Object System.Windows.Forms.Padding(4)
+  $p.Add_Paint({
+    param($s, $e)
+    $tb = $s.Controls[0]
+    $line = $Theme.ControlStroke
+    if ($tb.Focused) { $line = $Theme.Accent }
+    if ($s.Parent) { $e.Graphics.Clear($s.Parent.BackColor) }
+    Draw-Round $e.Graphics $s.Width $s.Height (S 4) $Theme.ControlFill $line ([math]::Max(1, [int]$Scale))
+    if ($tb.Focused) {
+      $pen = New-Object System.Drawing.Pen($Theme.Accent, 2)
+      $e.Graphics.DrawLine($pen, 4, ($s.Height - 1), ($s.Width - 5), ($s.Height - 1)); $pen.Dispose()
+    }
+  })
+  $p.Add_Resize({ $this.Invalidate() })
+  $t = New-Object System.Windows.Forms.TextBox
+  $t.BorderStyle = 'None'; $t.BackColor = $Theme.ControlFill; $t.ForeColor = $Theme.TextPrimary
+  if ($Font) { $t.Font = $Font }
+  $t.Add_Enter({ $this.Parent.Invalidate() })
+  $t.Add_Leave({ $this.Parent.Invalidate() })
+  if ($Ltr) { $t.RightToLeft = 'No' } else { $t.RightToLeft = 'Yes' }
+  $p.Add_Click({ $this.Controls[0].Focus() })
+  if ($Multi) {
+    $t.Multiline = $true; $t.ScrollBars = 'None'; $t.WordWrap = $true; $t.Dock = 'Fill'
+    $p.Padding = New-Object System.Windows.Forms.Padding((S 8), (S 6), (S 8), (S 6))
+    $p.Controls.Add($t)
+    return ,@($p, $t)
+  }
+  $t.Anchor = 'Top, Left'
+  $p.Controls.Add($t)
+  # يُعاد التوسيط عند أي تغيير في المقاس أو الخط، لأن الخط النهائي يصل بعد إضافة المربع إلى النافذة
+  $p.Add_Layout({ Set-InputPosition $this })
+  $t.Add_FontChanged({ Set-InputPosition $this.Parent })
+  return ,@($p, $t)
+}
+
+function Save-Shot($frm, [string]$Path) {
+  if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
+  $frm.Refresh()
+  for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+  $b = $frm.Bounds
+  $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+  $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  if ($b.Right -gt $scr.Right -or $b.Bottom -gt $scr.Bottom) {
+    $frm.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $b.Width, $b.Height)))
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose(); return
+  }
+  try {
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $g.Dispose()
+  } catch {
+    $frm.DrawToBitmap($bmp, (New-Object System.Drawing.Rectangle(0, 0, $b.Width, $b.Height)))
+  }
+  $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+}
+
+# شرح يظهر عند المرور بالفأرة، محاذى لليمين
+$Tip = New-Object System.Windows.Forms.ToolTip
+$Tip.OwnerDraw = $true; $Tip.AutoPopDelay = 20000; $Tip.InitialDelay = 400; $Tip.ReshowDelay = 150
+$TipFont = $UiFont
+$Tip.Add_Popup({
+  param($s, $e)
+  $t = $s.GetToolTip($e.AssociatedControl)
+  $sz = Measure-Text $t $TipFont (S 460)
+  $e.ToolTipSize = New-Object System.Drawing.Size(($sz.Width + (S 24)), ($sz.Height + (S 16)))
+})
+$Tip.Add_Draw({
+  param($s, $e)
+  $e.Graphics.FillRectangle([System.Drawing.Brushes]::White, $e.Bounds)
+  $pen = New-Object System.Drawing.Pen($Theme.ControlStroke)
+  $e.Graphics.DrawRectangle($pen, 0, 0, ($e.Bounds.Width - 1), ($e.Bounds.Height - 1)); $pen.Dispose()
+  $r = New-Object System.Drawing.Rectangle((S 12), (S 8), ($e.Bounds.Width - (S 24)), ($e.Bounds.Height - (S 16)))
+  Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $ColText 'Auto'
+})
+function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
+
+# أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
+$script:IconCache = @{}
+function Get-UiIcon([string]$Name) {
+  if ($script:IconCache.ContainsKey($Name)) { return $script:IconCache[$Name] }
+  $img = $null
+  $f = Join-Path $PSScriptRoot "assets\icons\$Name.png"
+  if (Test-Path $f) {
+    try {
+      $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($f))
+      $src = [System.Drawing.Image]::FromStream($ms)
+      $n = S 20
+      $img = New-Object System.Drawing.Bitmap($n, $n)
+      $g = [System.Drawing.Graphics]::FromImage($img)
+      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+      $g.DrawImage($src, 0, 0, $n, $n); $g.Dispose(); $src.Dispose(); $ms.Dispose()
+    } catch { $img = $null }
+  }
+  $script:IconCache[$Name] = $img
+  return $img
+}
+$DimAttr = New-Object System.Drawing.Imaging.ImageAttributes
+$dm = New-Object System.Drawing.Imaging.ColorMatrix
+$dm.Matrix33 = 0.35
+$DimAttr.SetColorMatrix($dm)
+function Set-BtnIcon($b, [string]$Name) { $b.Tag.Icon = Get-UiIcon $Name; $b.Invalidate() }
+
+function New-Btn([string]$Text, $Back) {
+  $b = New-Object System.Windows.Forms.Button
+  $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = $Theme.TextPrimary
+  $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
+  $b.Margin = New-Object System.Windows.Forms.Padding(4)
+  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false; Icon = $null }
+  $b.Add_MouseEnter({ $this.Tag.Hover = $true; $this.Invalidate() })
+  $b.Add_MouseLeave({ $this.Tag.Hover = $false; $this.Tag.Down = $false; $this.Invalidate() })
+  $b.Add_MouseDown({ $script:KbNav = $false; $this.Tag.Down = $true; $this.Invalidate() })
+  $b.Add_MouseUp({ $this.Tag.Down = $false; $this.Invalidate() })
+  $b.Add_GotFocus({ $script:KbNav = ([System.Windows.Forms.Control]::MouseButtons -eq [System.Windows.Forms.MouseButtons]::None); $this.Invalidate() })
+  $b.Add_LostFocus({ $this.Invalidate() })
+  $b.Add_EnabledChanged({ $this.Invalidate() })
+  $b.Add_Paint({
+    param($s, $e)
+    $g = $e.Graphics
+    $bg = $Theme.Card
+    if ($s.Parent) { $bg = $s.Parent.BackColor }
+    $g.Clear($bg)
+    $fill = $s.Tag.Fill; $txt = $Theme.TextPrimary; $line = $Theme.ControlStroke; $lw = 1
+    if (-not $s.Enabled) { $fill = $Theme.DisabledFill; $txt = $Theme.TextDisabled }
+    elseif ($s.Tag.Down) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.08 }
+    elseif ($s.Tag.Hover) { $fill = Mix $fill ([System.Drawing.Color]::Black) 0.04 }
+    if ($s.Focused -and $script:KbNav) { $line = $Theme.Accent; $lw = 2 }
+    Draw-Round $g $s.Width $s.Height (S 4) $fill $line ($lw * [math]::Max(1, [int]$Scale))
+    $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
+    if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
+    $ic = $s.Tag.Icon
+    $drawn = $false
+    if ($ic) {
+      # الأيقونة ثابتة على يمين الزر بنفس المسافة في كل الأزرار، والنص في منتصف المساحة الباقية
+      $tw = [System.Windows.Forms.TextRenderer]::MeasureText($g, $s.Text, $s.Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPadding)).Width
+      $ix = $s.Width - (S 12) - $ic.Width
+      $areaL = S 8
+      $areaR = $ix - (S 6)
+      if ($tw -le ($areaR - $areaL)) {
+        $x0 = $areaL + [int]((($areaR - $areaL) - $tw) / 2)
+        $iy = [int](($s.Height - $ic.Height) / 2)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $dest = New-Object System.Drawing.Rectangle($ix, $iy, $ic.Width, $ic.Height)
+        if ($s.Enabled) { $g.DrawImage($ic, $dest) }
+        else { $g.DrawImage($ic, $dest, 0, 0, $ic.Width, $ic.Height, [System.Drawing.GraphicsUnit]::Pixel, $DimAttr) }
+        # القياس والرسم بنفس الإعداد بلا حشو داخلي، حتى لا يُقص النص
+        $tr = New-Object System.Drawing.Rectangle($x0, 0, ($tw + 2), $s.Height)
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $tr, $txt, ($f -bor $TF::NoPadding))
+        $drawn = $true
+      }
+    }
+    if (-not $drawn) { [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $s.Font, $s.ClientRectangle, $txt, $f) }
+  })
+  return $b
+}
+
+# بطاقة بزوايا 8 وحد رفيع، داخل غلاف يحدد المسافات من حولها
+function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
+  $wrap = New-Object System.Windows.Forms.Panel
+  $wrap.Dock = $Dock
+  if ($Height -gt 0) { $wrap.Height = (S $Height) }
+  $wrap.BackColor = $Theme.Surface
+  $wrap.Padding = New-Object System.Windows.Forms.Padding((S 12), (S $Top), (S 12), (S $Bottom))
+  $card = New-Object System.Windows.Forms.Panel
+  $card.Dock = 'Fill'; $card.BackColor = $Theme.Surface
+  $card.Padding = New-Object System.Windows.Forms.Padding((S 8))
+  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height (S 8) $Theme.Card $Theme.Stroke ([math]::Max(1, [int]$Scale)) })
+  $card.Add_Resize({ $this.Invalidate() })
+  $wrap.Controls.Add($card)
+  return ,@($wrap, $card)
+}
+
+$form = New-Object System.Windows.Forms.Form
+$form.Text = "$AppName $AppVersion   -   XQ55.com"
+$form.RightToLeft = 'Yes'; $form.RightToLeftLayout = $false
+$form.Font = $UiFont; $form.BackColor = $Theme.Surface; $form.ForeColor = $Theme.TextPrimary
+$form.KeyPreview = $true
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+# للاختبار فقط: محاكاة مساحة عمل شاشة أخرى، مثل FHD بتكبير 150%
+if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { $wa = New-Object System.Drawing.Rectangle(0, 0, [int]$Matches[1], [int]$Matches[2]) }
+# المقاس المناسب لشاشة FHD بدقة 100%: 1440 في 900، ويكبر مع معامل الشاشة، ولا يتجاوز 92% من مساحة العمل
+$form.Size = New-Object System.Drawing.Size([math]::Min((S 1600), [int]($wa.Width * 0.92)), [math]::Min((S 960), [int]($wa.Height * 0.92)))
+$form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Width), [math]::Min((S 640), $wa.Height))
+# إذا كانت الشاشة أقصر من المقاس المثالي، مثل FHD بتكبير 125% أو 150%، تفتح النافذة مكبّرة لتستفيد من كل المساحة
+if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
+$form.StartPosition = 'CenterScreen'
+if ($AppIcon) { $form.Icon = $AppIcon }
+
+# الجدول
+$Table = New-Object System.Data.DataTable
+[void]$Table.Columns.Add('Sel', [bool])
+[void]$Table.Columns.Add('Label', [string])
+[void]$Table.Columns.Add('Package', [string])
+[void]$Table.Columns.Add('Type', [string])
+[void]$Table.Columns.Add('Safety', [string])
+[void]$Table.Columns.Add('State', [string])
+[void]$Table.Columns.Add('Backup', [string])
+$Table.PrimaryKey = @($Table.Columns['Package'])
+$Table.DefaultView.Sort = 'Label ASC, Package ASC'
+
+$grid = New-Object System.Windows.Forms.DataGridView
+$grid.Dock = 'Fill'
+$grid.AutoGenerateColumns = $false
+$grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false
+$grid.AllowUserToResizeRows = $false
+$grid.RowHeadersVisible = $false
+$grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $true
+$grid.BackgroundColor = $Theme.Card
+$grid.DefaultCellStyle.BackColor = $Theme.Card
+$grid.DefaultCellStyle.ForeColor = $Theme.TextPrimary
+$grid.DefaultCellStyle.SelectionBackColor = $Theme.AccentSelect
+$grid.DefaultCellStyle.SelectionForeColor = $Theme.TextPrimary
+$grid.EnableHeadersVisualStyles = $false
+$grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+$grid.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Card
+$grid.ColumnHeadersDefaultCellStyle.ForeColor = $Theme.TextPrimary
+$grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = $Theme.Card
+$grid.ColumnHeadersBorderStyle = 'Single'
+$grid.CellBorderStyle = 'SingleHorizontal'
+$grid.GridColor = $Theme.Stroke
+$grid.RowTemplate.Height = (S 44)
+$grid.ColumnHeadersHeightSizeMode = 'DisableResizing'
+$grid.ColumnHeadersHeight = (S 40)
+$grid.BorderStyle = 'None'
+
+# الجدول يُملأ مباشرة دون ربط بيانات، وهذا أضمن في PowerShell
+$script:GridError = $null
+$script:Rendering = $false
+try {
+  $colSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
+  $colSel.Name = 'Sel'; $colSel.HeaderText = 'تحديد'; $colSel.Width = (S 64); $colSel.ReadOnly = $true
+  [void]$grid.Columns.Add($colSel)
+  $colIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
+  $colIcon.Name = 'Icon'; $colIcon.HeaderText = ''; $colIcon.Width = (S 52); $colIcon.ReadOnly = $true
+  $colIcon.ImageLayout = [System.Windows.Forms.DataGridViewImageCellLayout]::Zoom
+  $colIcon.DefaultCellStyle.NullValue = $null
+  $colIcon.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 4))
+  [void]$grid.Columns.Add($colIcon)
+  $ci = $grid.Columns.Add('Label', 'اسم التطبيق')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 248)
+  $ci = $grid.Columns.Add('Package', 'اسم الحزمة')
+  $grid.Columns[$ci].ReadOnly = $true
+  $grid.Columns[$ci].AutoSizeMode = [System.Windows.Forms.DataGridViewAutoSizeColumnMode]::Fill
+  $grid.Columns[$ci].DefaultCellStyle.Font = $MonoFont
+  $grid.Columns[$ci].MinimumWidth = (S 240)
+  $ci = $grid.Columns.Add('Type', 'النوع')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
+  $ci = $grid.Columns.Add('Safety', 'أمان الحذف')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 112)
+  $grid.Columns[$ci].ToolTipText = 'أخضر آمن: حذفه لا يؤثر على النظام. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55 التي تشدده ولا تخففه.'
+  $ci = $grid.Columns.Add('State', 'الحالة')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150)
+  $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 168)
+  $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
+} catch { $script:GridError = $_.Exception.Message }
+
+# عرض الأعمدة: الثابتة على أطول كلمة فيها، واسم التطبيق واسم الحزمة فقط قابلان للتغيير
+function Get-TextW([string]$Text, $Font) {
+  return [System.Windows.Forms.TextRenderer]::MeasureText($Text, $Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPrefix)).Width
+}
+function Set-FixedColumn([string]$Name, [string[]]$Values) {
+  $col = $grid.Columns[$Name]
+  $w = Get-TextW $col.HeaderText $StrongFont
+  foreach ($v in $Values) { $w = [math]::Max($w, (Get-TextW $v $UiFont)) }
+  $w += (S 24)
+  $col.MinimumWidth = [math]::Min($w, (S 20)); $col.Width = $w
+  $col.Resizable = [System.Windows.Forms.DataGridViewTriState]::False
+}
+try {
+  Set-FixedColumn 'Sel' @()
+  $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
+  $grid.Columns['Icon'].Visible = $script:ViewOpts.Icons
+  Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
+  Set-FixedColumn 'Safety' @('آمن', 'بحذر', 'خطر')
+  Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
+  Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
+  $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
+  $grid.Columns['Package'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
+} catch { $script:GridError = $_.Exception.Message }
+
+$grid.Add_CurrentCellDirtyStateChanged({ if ($grid.IsCurrentCellDirty) { $grid.CommitEdit('CurrentCellChange') } })
+$grid.Add_CellValueChanged({
+  param($s, $e)
+  if ($script:Rendering -or $e.RowIndex -lt 0 -or $e.ColumnIndex -ne 0) { return }
+  $row = $grid.Rows[$e.RowIndex]
+  $dr = $Table.Rows.Find([string]$row.Cells['Package'].Value)
+  if ($dr) { $dr['Sel'] = ($row.Cells[0].Value -eq $true) }
+  Update-Count
+})
+# نقرة واحدة على خانة التحديد تضع العلامة أو تزيلها مباشرة
+$grid.ShowCellToolTips = $false
+$script:TipRow = -2
+$grid.Add_CellMouseEnter({
+  param($s, $e)
+  if ($e.RowIndex -eq $script:TipRow) { return }
+  $script:TipRow = $e.RowIndex
+  if ($e.RowIndex -lt 0) {
+    $t = ''
+    if ($e.ColumnIndex -ge 0) { $t = [string]$grid.Columns[$e.ColumnIndex].ToolTipText }
+    $Tip.SetToolTip($grid, $t); return
+  }
+  if (-not $script:ViewOpts.Tips) { $Tip.SetToolTip($grid, ''); return }
+  $row = $grid.Rows[$e.RowIndex]
+  $Tip.SetToolTip($grid, (Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)))
+})
+$grid.Add_MouseLeave({ $script:TipRow = -2; $Tip.SetToolTip($grid, '') })
+$grid.Add_CellMouseClick({
+  param($s, $e)
+  if ($e.RowIndex -lt 0 -or $e.ColumnIndex -ne 0 -or $e.Button -ne [System.Windows.Forms.MouseButtons]::Left) { return }
+  $cell = $grid.Rows[$e.RowIndex].Cells[0]
+  $cell.Value = -not ($cell.Value -eq $true)
+})
+$grid.Add_MouseDown({ $script:KbNav = $false })
+$grid.Add_KeyDown({
+  param($s, $e)
+  if ($e.KeyCode -eq 'Space') {
+    foreach ($row in @($grid.SelectedRows)) { $row.Cells[0].Value = -not ($row.Cells[0].Value -eq $true) }
+    $e.Handled = $true
+  }
+})
+# رسم النص: العربي من اليمين والإنجليزي من اليسار، والرأس بنفس القاعدة
+$grid.Add_CellPainting({
+  param($s, $e)
+  if ($e.ColumnIndex -lt 0) { return }
+  $name = $grid.Columns[$e.ColumnIndex].Name
+  if ($name -eq 'Sel' -or $name -eq 'Icon') { return }
+  $e.Paint($e.CellBounds, ([System.Windows.Forms.DataGridViewPaintParts]::All -bxor [System.Windows.Forms.DataGridViewPaintParts]::ContentForeground))
+  if ($e.RowIndex -lt 0) { $t = [string]$e.Value } else { $t = [string]$e.FormattedValue }
+  $f = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
+  if ($ArabicRx.IsMatch($t)) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
+  $r = New-Object System.Drawing.Rectangle(($e.CellBounds.X + (S 8)), $e.CellBounds.Y, ($e.CellBounds.Width - (S 16)), $e.CellBounds.Height)
+  $font = $e.CellStyle.Font
+  if (-not $font) { $font = $grid.Font }
+  [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $font, $r, $ColText, $f)
+  $e.Handled = $true
+})
+$grid.Add_CellFormatting({
+  param($s, $e)
+  if ($e.RowIndex -lt 0) { return }
+  $col = $grid.Columns[$e.ColumnIndex].Name
+  if ($col -eq 'Backup' -and $e.Value) { $e.CellStyle.BackColor = $Theme.AccentFill }
+  elseif ($col -eq 'State' -and $e.Value) {
+    if ($e.Value -eq $StDisabled) { $e.CellStyle.BackColor = $Theme.WarningFill }
+    elseif ($e.Value -eq $StRemoved) { $e.CellStyle.BackColor = $Theme.NeutralFill }
+  }
+  elseif ($col -eq 'Safety' -or $col -eq 'Label') {
+    $sv = [string]$grid.Rows[$e.RowIndex].Cells['Safety'].Value
+    if ($sv -eq $SafeYes) { $e.CellStyle.BackColor = $Theme.SafeFill }
+    elseif ($sv -eq $SafeNo) { $e.CellStyle.BackColor = $Theme.DangerStrong }
+    elseif ($sv -eq $SafeWarn -and $col -eq 'Safety') { $e.CellStyle.BackColor = $Theme.WarningFill }
+  }
+})
+
+# لوحة الجهاز ولوحة البحث وأزرار الإجراءات: مواضعها تُحسب حسب عرض النافذة
+$devicePanel = New-Object System.Windows.Forms.Panel
+$devicePanel.Dock = 'Top'; $devicePanel.Height = 92; $devicePanel.BackColor = $Theme.Card
+$filterPanel = New-Object System.Windows.Forms.Panel
+$filterPanel.Dock = 'Top'; $filterPanel.Height = 40; $filterPanel.BackColor = $Theme.Card
+$actionsTable = New-Object System.Windows.Forms.Panel
+$actionsTable.Dock = 'Fill'; $actionsTable.BackColor = $Theme.Card
+
+$lblDev = New-RtlLabel 'الجهاز:'
+$cbDevices = New-Object System.Windows.Forms.ComboBox
+$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.ControlFill
+Set-ComboRtl $cbDevices
+$btnDevices = New-Btn 'تحديث الأجهزة' $ColWhite
+$btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $ColWhite
+$btnDevMode = New-Btn 'تفعيل وضع المطوّر' $ColWhite
+$btnDrivers = New-Btn 'تعريفات USB' $ColWhite
+$btnLoad    = New-Btn 'عرض تطبيقات الجهاز' $Theme.AccentFill
+# الترتيب من اليمين: تحديث الأجهزة أولا ثم البقية، وعرض التطبيقات آخرها بجانب الشعار
+$topButtons = @($btnDevices, $btnWifi, $btnDevMode, $btnDrivers, $btnLoad)
+$lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
+$lblInfo.Font = $CaptionFont
+$logoBox = New-Object System.Windows.Forms.PictureBox
+$logoBox.SizeMode = 'CenterImage'
+if ($LogoImage) { $logoBox.Image = $LogoImage }
+foreach ($c in (@($lblDev, $cbDevices, $logoBox, $lblInfo) + $topButtons)) { $c.Dock = 'None'; $devicePanel.Controls.Add($c) }
+
+$lblSearch = New-RtlLabel 'بحث:'
+$searchBox = New-InputBox $true
+$searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
+Set-AutoDirection $tbSearch
+$cbFilter = New-Object System.Windows.Forms.ComboBox
+$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.ControlFill
+Set-ComboRtl $cbFilter
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', 'قائمة الحذف الآمن', 'بحذر', 'خطر حذفها'))
+$cbFilter.SelectedIndex = 0
+$btnAll  = New-Btn 'تحديد المعروض' $ColWhite
+$btnNone = New-Btn 'إلغاء التحديد' $ColWhite
+$lblCount = New-RtlLabel 'المعروض: 0   •   المحدد: 0' 'Center'
+$lblCount.Font = $CaptionFont
+$btnView = New-Btn 'الخيارات' $ColWhite
+$viewMenu = New-Object System.Windows.Forms.ContextMenuStrip
+$viewMenu.RightToLeft = 'Yes'; $viewMenu.Font = $UiFont; $viewMenu.ShowCheckMargin = $true; $viewMenu.ShowImageMargin = $false
+$miIcons = New-Object System.Windows.Forms.ToolStripMenuItem('إظهار أيقونات التطبيقات')
+$miTips  = New-Object System.Windows.Forms.ToolStripMenuItem('إظهار شرح التطبيق عند المرور عليه')
+$miIcons.CheckOnClick = $true; $miTips.CheckOnClick = $true
+$miIcons.Checked = $script:ViewOpts.Icons; $miTips.Checked = $script:ViewOpts.Tips
+$miUpdNow  = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق من وجود تحديث الآن')
+$miUpdAuto = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق من التحديث تلقائيا عند التشغيل')
+$miUpdAuto.CheckOnClick = $true; $miUpdAuto.Checked = $script:ViewOpts.AutoUpdate
+$miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontStyle]::Bold)
+[void]$viewMenu.Items.AddRange(@($miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto))
+foreach ($c in @($lblSearch, $searchPanel, $cbFilter, $btnAll, $btnNone, $btnView, $lblCount)) { $c.Dock = 'None'; $filterPanel.Controls.Add($c) }
+
+$bDisable = New-Btn 'تعطيل' $ColWhite
+$bEnable  = New-Btn 'تفعيل' $ColWhite
+$bRemove  = New-Btn 'حذف' $Theme.DangerFill
+$bRestore = New-Btn 'استعادة المحذوف' $Theme.SuccessFill
+$bStop    = New-Btn 'إيقاف إجباري' $ColWhite
+$bClear   = New-Btn 'مسح البيانات' $Theme.DangerFill
+$bExport  = New-Btn 'استخراج APK' $ColWhite
+$bInstall = New-Btn 'تثبيت APK' $ColWhite
+$bSave    = New-Btn 'حفظ المحدد في ملف' $ColWhite
+$bOpen    = New-Btn 'فتح قائمة محفوظة' $ColWhite
+$btns = @($bDisable, $bEnable, $bRemove, $bRestore, $bStop, $bClear, $bExport, $bInstall, $bSave, $bOpen)
+foreach ($c in $btns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
+$bUnlock = New-Btn 'فتح قفل التطبيقات الخطرة' $ColWhite
+$bUndo  = New-Btn 'التراجع عن آخر عملية' $ColWhite
+$bPerms = New-Btn 'صلاحيات التطبيق' $ColWhite
+$bScan  = New-Btn 'فحص التطبيقات المشبوهة' $ColWhite
+$bFiles = New-Btn 'ملفات الجهاز' $ColWhite
+$extraBtns = @($bPerms, $bUndo, $bFiles, $bScan, $bUnlock)
+foreach ($c in $extraBtns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
+
+# ---------- تخطيط متجاوب ----------
+# كل عنصر في خلية ارتفاعها 40 وحوله 4 من كل جهة، فيبقى ارتفاعه 32، ولا يختفي شيء عند التصغير
+$RowH = (S 40)
+function Place($c, [int]$x, [int]$y, [int]$w) {
+  if ($c -is [System.Windows.Forms.ComboBox]) {
+    $c.SetBounds(($x + (S 4)), ($y + [int](($RowH - $c.Height) / 2)), [math]::Max(40, $w - (S 8)), $c.Height)
+  } else {
+    $c.SetBounds(($x + (S 4)), ($y + (S 4)), [math]::Max(8, $w - (S 8)), ($RowH - (S 8)))
+  }
+}
+# يرتب عناصر بعرض متساو من اليمين لليسار، وعدد الأعمدة حسب المساحة، والصفوف متوازنة
+function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
+  $n = @($ctrls).Count
+  $cols = [math]::Max(1, [math]::Min([math]::Min($MaxCols, $n), [math]::Floor($W / $MinW)))
+  $rows = [math]::Ceiling($n / $cols)
+  $cols = [math]::Ceiling($n / $rows)
+  $cw = $W / $cols
+  for ($i = 0; $i -lt $n; $i++) {
+    $r = [math]::Floor($i / $cols); $c = $i % $cols
+    $x = [int]($W - ($c + 1) * $cw)
+    Place $ctrls[$i] $x ($y + $r * $RowH) ([int]$cw)
+  }
+  return [int]($rows * $RowH)
+}
+function Layout-Top([int]$W) {
+  $y = 0
+  $labelW = (S 72); $logoW = (S 48); $comboMin = (S 220); $btnMin = (S 144); $btnMax = (S 176)
+  $avail = $W - $labelW - $logoW
+  Place $lblDev ($W - $labelW) $y $labelW
+  $logoBox.SetBounds((S 4), ($y + (S 4)), ($logoW - (S 8)), ($RowH - (S 8)))
+  $n = $topButtons.Count
+  if ($avail -ge ($comboMin + $n * $btnMin)) {
+    $bw = [math]::Min($btnMax, [math]::Floor(($avail - $comboMin) / $n))
+    $comboW = $avail - $n * $bw
+    Place $cbDevices ($W - $labelW - $comboW) $y $comboW
+    for ($i = 0; $i -lt $n; $i++) { Place $topButtons[$i] ($W - $labelW - $comboW - ($i + 1) * $bw) $y $bw }
+    $y += $RowH
+  } else {
+    Place $cbDevices $logoW $y $avail
+    $y += $RowH
+    $y += Place-Grid $topButtons $y $W $btnMin $n
+  }
+  $infoH = [math]::Max((S 32), (Measure-Text $lblInfo.Text $lblInfo.Font ($W - (S 8))).Height + (S 8))
+  $lblInfo.SetBounds((S 4), $y, ($W - (S 8)), $infoH)
+  $y += $infoH
+  $devicePanel.Height = $y
+
+  # البحث والتصفية
+  $y = 0
+  $filterW = (S 232); $cntW = (S 232); $bW = (S 140); $searchMin = (S 180)
+  if ($W -ge ($labelW + $searchMin + $filterW + 3 * $bW + $cntW)) {
+    $searchW = $W - $labelW - $filterW - 3 * $bW - $cntW
+    $x = $W - $labelW; Place $lblSearch $x $y $labelW
+    $x -= $searchW; Place $searchPanel $x $y $searchW
+    $x -= $filterW; Place $cbFilter $x $y $filterW
+    $x -= $bW; Place $btnAll $x $y $bW
+    $x -= $bW; Place $btnNone $x $y $bW
+    $x -= $bW; Place $btnView $x $y $bW
+    Place $lblCount 0 $y $cntW
+    $y += $RowH
+  } else {
+    $fw = [math]::Min($filterW, [math]::Max((S 160), [int](($W - $labelW) / 2)))
+    $searchW = $W - $labelW - $fw
+    Place $lblSearch ($W - $labelW) $y $labelW
+    Place $searchPanel ($W - $labelW - $searchW) $y $searchW
+    Place $cbFilter 0 $y $fw
+    $y += $RowH
+    $q = [int]($W / 4)
+    Place $btnAll ($W - $q) $y $q
+    Place $btnNone ($W - 2 * $q) $y $q
+    Place $btnView ($W - 3 * $q) $y $q
+    Place $lblCount 0 $y ($W - 3 * $q)
+    $y += $RowH
+  }
+  $filterPanel.Height = $y
+  return ($devicePanel.Height + $filterPanel.Height)
+}
+$script:InLayout = $false
+function Do-Layout {
+  if ($script:InLayout -or -not $form.IsHandleCreated -or $form.WindowState -eq 'Minimized') { return }
+  $W = $form.ClientSize.Width - (S 24) - (S 16)
+  if ($W -lt 200) { return }
+  $script:InLayout = $true
+  try {
+    $form.SuspendLayout()
+    # في النوافذ القصيرة تصغر الأسطر قليلا، فيتسع المكان للجدول
+    $dense = ($form.ClientSize.Height -lt (S 880))
+    if ($dense) { $script:RowH = (S 36) } else { $script:RowH = (S 40) }
+    $topH = Layout-Top $W
+    $topCard[0].Height = $topH + (S 16) + (S 16)
+    # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
+    $side = ($W -ge (S 1120))
+    $aw = $actionsCard[0]; $gw = $gridPanel
+    if ($side) {
+      $WS = (S 368)
+      $aw.Dock = 'Left'; $aw.Width = $WS + (S 16) + (S 16)
+      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
+      $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
+      $actH = Place-Grid $btns 0 $WS (S 176) 2
+      $actH += (S 8)
+      $actH += Place-Grid @($bPerms, $bUndo) $actH $WS (S 176) 2
+      Place $bFiles 0 $actH $WS
+      $actH += $RowH
+      Place $bScan 0 $actH $WS
+      $actH += $RowH + (S 8)
+      Place $bUnlock 0 $actH $WS
+      $actH += $RowH
+      $usedH = 0
+      # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
+      $minGrid = [math]::Max((S 300), $actH + (S 32))
+    } else {
+      $aw.Dock = 'Bottom'
+      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
+      $gw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
+      $actH = Place-Grid $btns 0 $W (S 148) 5
+      $actH += Place-Grid $extraBtns $actH $W (S 148) 5
+      $aw.Height = $actH + (S 16) + (S 8)
+      $usedH = $aw.Height
+      $minGrid = (S 300)
+    }
+    # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
+    $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
+    if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
+    # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
+    $rh = (S 44); if ($dense) { $rh = (S 36) }
+    if ($grid.RowTemplate.Height -ne $rh) {
+      $grid.RowTemplate.Height = $rh
+      foreach ($r in $grid.Rows) { $r.Height = $rh }
+    }
+    $form.ResumeLayout($true)
+  } finally { $script:InLayout = $false }
+}
+
+# سطر أوامر ADB
+$shellPanel = New-Object System.Windows.Forms.TableLayoutPanel
+$shellPanel.Dock = 'Top'; $shellPanel.Height = (S 40); $shellPanel.Padding = New-Object System.Windows.Forms.Padding(0)
+$shellPanel.BackColor = $Theme.Card
+[void]$shellPanel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+$shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', ((Get-TextW 'أمر adb shell:' $UiFont) + (S 16)))))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+[void]$shellPanel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', (S 152))))
+$lblShell = New-RtlLabel 'أمر adb shell:'
+$shellBox = New-InputBox $true $MonoFont $true
+$shellInput = $shellBox[0]; $tbShell = $shellBox[1]
+$bShell = New-Btn 'تنفيذ' $ColWhite; $bShell.Dock = 'None'; $bShell.Anchor = 'Top, Left, Right'; $bShell.Height = (S 32)
+$lblShell.Dock = 'None'; $lblShell.Anchor = 'Top, Left, Right'; $lblShell.Height = (S 32)
+$shellPanel.Controls.Add($lblShell, 0, 0)
+$shellPanel.Controls.Add($shellInput, 1, 0)
+$shellPanel.Controls.Add($bShell, 2, 0)
+
+# السجل
+$logPanel = New-Object System.Windows.Forms.Panel
+$logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), 0)
+$logPanel.BackColor = $Theme.Card
+$logBox = New-Object System.Windows.Forms.RichTextBox
+$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
+$logBox.DetectUrls = $false; $logBox.HideSelection = $true
+$logBox.Add_Resize({ if ($this.IsHandleCreated) { Show-LogEnd } })
+$logBox.Add_HandleCreated({
+  $pend = @($script:LogPending); $script:LogPending.Clear()
+  foreach ($l in $pend) { Add-LogLine $l }
+})
+$logPanel.Controls.Add($logBox)
+$logBox.Multiline = $true; $logBox.ReadOnly = $true; $logBox.ScrollBars = 'Vertical'
+$logBox.BackColor = $Theme.Card; $logBox.ForeColor = $Theme.TextSecondary
+
+# ترتيب الإضافة يحدد ترتيب الالتصاق
+$gridCard = New-Card 'Fill' 0 4 4
+$gridPanel = $gridCard[0]
+$gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 4))
+$gridCard[1].Controls.Add($grid)
+function New-Grip([string]$Dock) {
+  $sp = New-Object System.Windows.Forms.Splitter
+  $sp.Dock = $Dock; $sp.Height = (S 8)
+  $sp.BackColor = $Theme.Surface
+  $sp.Add_Paint({
+    param($s, $e)
+    $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)
+    $pen = New-Object System.Drawing.Pen($Theme.ControlStroke, 1)
+    $e.Graphics.DrawLine($pen, ($cx - (S 20)), ($cy - 1), ($cx + (S 20)), ($cy - 1))
+    $e.Graphics.DrawLine($pen, ($cx - (S 20)), ($cy + 1), ($cx + (S 20)), ($cy + 1))
+    $pen.Dispose()
+  })
+  return $sp
+}
+
+# شريط الإصدار الجديد، يظهر فقط عند وجود تحديث
+$updBar = New-Object System.Windows.Forms.Panel
+$updBar.Dock = 'Top'; $updBar.Height = (S 40); $updBar.BackColor = $Theme.Surface; $updBar.Visible = $false
+$updBar.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 8), (S 12), 0)
+$updBtn = New-Btn '' $Theme.AccentFill
+$updBtn.Dock = 'Fill'
+$updBar.Controls.Add($updBtn)
+$script:UpdateUrl = 'https://xq55.com/xq55-adb-manager/'
+
+# الجزء السفلي: سطر الأوامر والسجل، ويمكن تغيير ارتفاعهما بالسحب
+$bottomCard = New-Card 'Bottom' 200 4 12
+$bottomBox = $bottomCard[0]
+$shellGrip = New-Grip 'Top'
+$shellGrip.BackColor = $Theme.Card
+$shellGrip.MinSize = (S 40); $shellGrip.MinExtra = (S 48)
+$bottomCard[1].Controls.Add($logPanel)
+$bottomCard[1].Controls.Add($shellGrip)
+$bottomCard[1].Controls.Add($shellPanel)
+
+$mainGrip = New-Grip 'Bottom'
+$mainGrip.MinSize = (S 124); $mainGrip.MinExtra = (S 160)
+
+# البطاقة العلوية: الجهاز والبحث
+$topCard = New-Card 'Top' 164 12 4
+$topCard[1].Controls.Add($filterPanel)
+$topCard[1].Controls.Add($devicePanel)
+# بطاقة الأزرار
+$actionsCard = New-Card 'Bottom' 104 4 4
+$actionsCard[1].Controls.Add($actionsTable)
+
+# منطقة الجدول والأزرار: الأزرار تحت الجدول في النوافذ الضيقة، وبجانبه في النوافذ العريضة
+$mainArea = New-Object System.Windows.Forms.Panel
+$mainArea.Dock = 'Fill'; $mainArea.BackColor = $Theme.Surface
+$mainArea.Controls.Add($gridPanel)
+$mainArea.Controls.Add($actionsCard[0])
+$form.Controls.Add($mainArea)
+$form.Controls.Add($topCard[0])
+$form.Controls.Add($updBar)
+$form.Controls.Add($mainGrip)
+$form.Controls.Add($bottomBox)
+
+# ---------- الأحداث ----------
+$cbDevices.Add_SelectedIndexChanged({
+  $i = $cbDevices.SelectedIndex
+  if ($i -lt 0) { return }
+  $script:Serial = $script:Serials[$i][0]
+  $script:SerialState = $script:Serials[$i][1]
+  $Table.Rows.Clear(); Render-Grid
+  if ($script:SerialState -eq 'device') { $script:IconsFor = $null; Safe { Load-DeviceInfo; Init-Helper; Load-Apps } }
+  elseif ($script:SerialState -eq 'unauthorized') {
+    $lblInfo.Text = 'وافق على نافذة السماح بتصحيح الأخطاء في جهازك، ثم اضغط تحديث الأجهزة.'
+  } else { $lblInfo.Text = "حالة الجهاز: $($script:SerialState)" }
+})
+$btnDevices.Add_Click({ Safe { Refresh-Devices } })
+foreach ($pair in @(
+  @($btnDevices, 'counterclockwise-arrows-button'), @($btnWifi, 'wireless'), @($btnDevMode, 'hammer-and-wrench'),
+  @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'), @($btnView, 'gear'),
+  @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
+  @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'), @($bScan, 'magnifier'), @($bFiles, 'folder-open'))) { Set-BtnIcon $pair[0] $pair[1] }
+$bUndo.Add_Click({ Safe { Undo-LastOperation } })
+$bPerms.Add_Click({ Safe { Show-Permissions } })
+$bScan.Add_Click({ Safe { Start-SuspiciousScan } })
+$bFiles.Add_Click({ Safe { if (Test-DeviceReady) { Show-FileBrowser } } })
+Set-Tip $bFiles 'يعرض ملفات جهازك لتسحب منها ما تريد إلى الكمبيوتر، مثل الخطوط والنغمات وملفات APK للتطبيقات، وترفع ملفات إلى التخزين الداخلي. الملفات المحمية في النظام لا تُقرأ بدون روت.'
+Set-Tip $bScan 'يفحص كل التطبيقات ويبحث عن تطبيقات التجسس والمراقبة المعروفة، والتطبيقات المخفية بلا أيقونة، والتطبيقات التي تنتحل اسم النظام، والتطبيقات التي تملك صلاحيات أعلى من الطبيعي مثل قراءة الشاشة والإشعارات ولوحة المفاتيح. لا يغير شيئا في جهازك.'
+Set-Tip $bUndo 'يعيد كل التطبيقات التي حذفتها أو عطّلتها في آخر عملية على هذا الجهاز، بضغطة واحدة. البرنامج يحفظ سجل العمليات حتى بعد إغلاقه.'
+Set-Tip $bPerms 'يعرض صلاحيات التطبيق المحدد، مثل الموقع والكاميرا والميكروفون وجهات الاتصال، ويمكنك منحها أو سحبها بنقرة. حدد تطبيقا واحدا أولا.'
+
+function Set-DangerLock([bool]$Unlocked) {
+  $script:DangerUnlocked = $Unlocked
+  if ($Unlocked) {
+    $bUnlock.Text = 'قفل التطبيقات الخطرة من جديد'; $bUnlock.Tag.Fill = $Theme.DangerStrong; Set-BtnIcon $bUnlock 'unlocked'
+    Write-Log 'فُتح قفل التطبيقات الخطرة.'
+  } else {
+    $bUnlock.Text = 'فتح قفل التطبيقات الخطرة'; $bUnlock.Tag.Fill = $ColWhite; Set-BtnIcon $bUnlock 'locked'
+    Write-Log 'التطبيقات الخطرة مقفلة.'
+  }
+}
+$bUnlock.Add_Click({ Safe {
+  if ($script:DangerUnlocked) { Set-DangerLock $false; return }
+  $m = "انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «لا» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"
+  if (Ask-YesNo $m) { Set-DangerLock $true }
+} })
+Set-Tip $bUnlock 'التطبيقات المصنفة «خطر» مقفلة، فلا يمكن حذفها ولا تعطيلها ولا مسح بياناتها. اضغط هنا ووافق على التحذير لفتح القفل، واضغط مرة أخرى لإعادة القفل.'
+
+$btnWifi.Add_Click({ Safe { Show-WifiDialog } })
+$btnDevMode.Add_Click({ Safe { Show-DevHelp } })
+Set-Tip $btnDevMode 'شرح خطوة بخطوة لتفعيل خيارات المطوّرين وتصحيح أخطاء USB في جهازك، وهو شرط ليتصل الجهاز بالبرنامج.'
+$btnDrivers.Add_Click({ Safe { Start-Process 'https://xq55.com/drivers/' } })
+$logoBox.Cursor = [System.Windows.Forms.Cursors]::Hand
+$logoBox.Add_Click({ Safe { Start-Process 'https://xq55.com/' } })
+
+Set-Tip $cbDevices 'الأجهزة المتصلة بالكمبيوتر عبر الكيبل أو Wi-Fi. اختر الجهاز الذي تريد إدارة تطبيقاته.'
+Set-Tip $btnDevices 'يبحث من جديد عن الأجهزة المتصلة. استخدمه بعد توصيل الجهاز أو بعد الموافقة على نافذة السماح بتصحيح الأخطاء في الجهاز.'
+Set-Tip $btnWifi 'يربط الجهاز بالكمبيوتر لاسلكيا عبر شبكة Wi-Fi بدل الكيبل، باستخدام رمز الإقران من خيارات المطوّر.'
+Set-Tip $btnDrivers 'يفتح صفحة التعريفات في موقع XQ55.com لتنزيل تعريف USB، إذا لم يتعرّف الكمبيوتر على جهازك.'
+Set-Tip $btnLoad 'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'
+Set-Tip $logoBox 'XQ55.com'
+Set-Tip @($searchPanel, $tbSearch) 'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'
+Set-Tip $cbFilter 'اعرض نوعا واحدا من التطبيقات. «قائمة الحذف الآمن» تعرض التطبيقات الموجودة في جهازك التي حذفها لا يؤثر على النظام، فحدد ما تريد منها ثم اضغط حذف.'
+Set-Tip $btnAll 'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'
+Set-Tip $btnNone 'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'
+Set-Tip $bDisable 'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'
+Set-Tip $bEnable 'يعيد تشغيل التطبيقات المعطّلة لتعمل من جديد.'
+Set-Tip $bRemove 'يحذف التطبيقات المحددة من الجهاز. تطبيقات النظام تبقى نسختها الأصلية في الجهاز، وتطبيقات المستخدم يحفظ البرنامج نسخة منها على الكمبيوتر قبل الحذف، فيمكن استرجاعها.'
+Set-Tip $bRestore 'يعيد التطبيقات المحذوفة. تطبيقات النظام تعود من نسختها في الجهاز، وتطبيقات المستخدم تعود من النسخة الاحتياطية على الكمبيوتر مع بياناتها.'
+Set-Tip $bStop 'يغلق التطبيقات المحددة فورا إن كانت تعمل في الخلفية.'
+Set-Tip $bClear 'يمسح كل بيانات التطبيق وإعداداته فيعود كأنه مثبت من جديد. لا يمكن التراجع عن ذلك.'
+Set-Tip $bExport 'يحفظ ملف APK للتطبيقات المحددة في مجلد تختاره على الكمبيوتر.'
+Set-Tip $bInstall 'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'
+Set-Tip $bSave 'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'
+Set-Tip $bOpen 'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'
+Set-Tip @($shellInput, $tbShell) 'اكتب أمرا يُنفذ في الجهاز عبر adb shell، والنتيجة تظهر في السجل. Enter للتنفيذ، وShift مع Enter لسطر جديد.'
+Set-Tip $bShell 'ينفذ الأمر المكتوب في الجهاز ويعرض النتيجة في السجل.'
+Set-Tip @($mainGrip, $shellGrip) 'اسحب لتغيير المقاس.'
+$btnLoad.Add_Click({ Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } })
+$tbSearch.Add_TextChanged({ Safe { Apply-Filter } })
+$cbFilter.Add_SelectedIndexChanged({ Safe { Apply-Filter } })
+$btnAll.Add_Click({ Safe { Set-AllVisible $true } })
+$btnNone.Add_Click({ Safe { Set-AllVisible $false } })
+$btnView.Add_Click({ $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height))) })
+$miIcons.Add_CheckedChanged({ Safe {
+  $script:ViewOpts.Icons = $miIcons.Checked; Save-ViewOpts
+  $grid.Columns['Icon'].Visible = $miIcons.Checked
+  if ($miIcons.Checked -and $script:HelperReady -and $script:Serial) { Load-Icons }
+  Write-Log $(if ($miIcons.Checked) { 'أيقونات التطبيقات ظاهرة.' } else { 'أيقونات التطبيقات مخفية، والقائمة تُحمَّل أسرع.' })
+} })
+$miTips.Add_CheckedChanged({ Safe {
+  $script:ViewOpts.Tips = $miTips.Checked; Save-ViewOpts
+  $script:TipRow = -2; $Tip.SetToolTip($grid, '')
+  Write-Log $(if ($miTips.Checked) { 'شرح التطبيق عند المرور عليه ظاهر.' } else { 'شرح التطبيق عند المرور عليه مخفي.' })
+} })
+Set-Tip $btnView 'منه تختار إظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، ومنه تتحقق من وجود إصدار أحدث من البرنامج. البرنامج يتذكر اختيارك.'
+
+$bDisable.Add_Click({ Safe { Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected } })
+$bEnable.Add_Click({ Safe { Invoke-OnSelected -Title 'تفعيل' -Action $ActEnable } })
+$bRemove.Add_Click({
+  $w = 'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'
+  if ($script:Sdk -ge 37) { $w += ' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.' }
+  Safe { Invoke-OnSelected -Title 'حذف' -Action $ActUninstall -BlockProtected -Warning $w }
+})
+$bRestore.Add_Click({ Safe { Invoke-OnSelected -Title 'استعادة' -Action $ActRestore } })
+$bStop.Add_Click({ Safe { Invoke-OnSelected -Title 'إيقاف إجباري' -Action $ActForceStop } })
+$bClear.Add_Click({ Safe { Invoke-OnSelected -Title 'مسح البيانات' -Action $ActClear -BlockProtected -Warning 'تنبيه: مسح البيانات يحذف كل إعدادات التطبيق وملفاته المحفوظة ولا يمكن التراجع عنه.' } })
+$bExport.Add_Click({ Safe { Export-Apks } })
+$bInstall.Add_Click({ Safe { Install-Apks } })
+$bSave.Add_Click({ Safe { Save-List } })
+$bOpen.Add_Click({ Safe { Load-List } })
+
+$runShell = {
+  if (-not (Test-DeviceReady)) { return }
+  $c = (($tbShell.Text -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '
+  if (-not $c) { return }
+  Set-Busy $true
+  Write-Log "adb shell $c"
+  $r = Invoke-Adb "shell $c"
+  if ($r.Text) { foreach ($ln in ($r.Text -split "`r?`n")) { Add-LogLine $ln } }
+  Set-Busy $false
+}
+$bShell.Add_Click({ Safe $runShell })
+$tbShell.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Enter' -and -not $e.Shift) { $e.SuppressKeyPress = $true; Safe $runShell } })
+
+function Show-Preview {
+  if ($env:XQ55_WA) { $form.Location = New-Object System.Drawing.Point(0, 0) }
+  $script:Serials = @(,@('PREVIEW', 'offline'))
+  [void]$cbDevices.Items.Add('متصل   •   Pixel 11 Pro XL   •   XQ55DEMO0001')
+  $cbDevices.SelectedIndex = 0
+  $lblInfo.Text = "الشركة: Google   •   الطراز: Pixel 11 Pro XL   •   إصدار أندرويد: 17   •   مستوى SDK: 37`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."
+  Write-Log 'adb shell pm list packages -d'
+  foreach ($ln in @('package:com.google.android.tag', 'package:com.android.egg')) { Add-LogLine $ln }
+  $rnd = New-Object System.Random 5
+  $samples = @(
+    @('com.google.android.apps.accessibility.voiceaccess', 'Voice Access', 1, 1, 1),
+    @('com.android.chrome', 'Chrome', 1, 1, 1),
+    @('com.android.systemui', 'واجهة النظام', 1, 1, 1),
+    @('com.whatsapp', 'واتساب', 0, 0, 1),
+    @('com.alrajhi.mobile', 'الراجحي', 0, 1, 1),
+    @('com.google.android.youtube', 'YouTube', 1, 1, 0),
+    @('com.android.egg', 'Android Easter Egg', 1, 0, 1),
+    @('com.google.android.grilservice', 'com.google.android.grilservice', 1, 1, 1),
+    @('com.google.android.apps.privacy.wildlife', 'Private Compute Services', 1, 1, 1),
+    @('com.google.android.apps.messaging', 'الرسائل', 1, 1, 1)
+  )
+  foreach ($a in $samples) {
+    Add-AppRow $a[0] $a[1] ($a[2] -eq 1) ($a[3] -eq 1) ($a[4] -eq 1)
+    $bmp = New-Object System.Drawing.Bitmap(40, 40)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
+    $pal = @(@(26,115,232), @(52,168,83), @(234,67,53), @(251,140,0), @(142,36,170), @(0,137,123), @(84,110,122))
+    $c = $pal[$rnd.Next(0, $pal.Count)]
+    $path = New-RoundPath (New-Object System.Drawing.RectangleF(2, 2, 35, 35)) 10
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, $c[0], $c[1], $c[2]))), $path)
+    $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $g.DrawString($a[1].Substring(0, 1), (New-Object System.Drawing.Font('Segoe UI Semibold', 15, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(2, 3, 36, 36)), $sf)
+    $g.Dispose()
+    $script:Icons[$a[0]] = $bmp
+  }
+  Apply-Filter
+  Write-Log "$AppName $AppVersion"
+  Write-Log 'تم تحميل 414 تطبيق.'
+  Write-Log 'حُذف: com.google.android.apps.accessibility.voiceaccess'
+  Write-Log "انتهى «حذف»: نجح 2، فشل 0."
+  $tbSearch.Text = ''
+  $tbShell.Text = 'pm list packages -d'
+  Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_clean.png')
+  # قائمة الخيارات مفتوحة، وفيها التحقق من وجود تحديث
+  try {
+    $viewMenu.AutoClose = $false
+    $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height)))
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_options.png')
+  } catch { } finally { $viewMenu.Close(); $viewMenu.AutoClose = $true }
+  # شرح التطبيق عند المرور عليه
+  try {
+    $ri = 1; $rr = $grid.GetCellDisplayRectangle(2, $ri, $false)
+    $row = $grid.Rows[$ri]
+    $tx = Get-AppExplain ([string]$row.Cells['Package'].Value) ([string]$row.Cells['Label'].Value) ([string]$row.Cells['Safety'].Value)
+    $Tip.SetToolTip($grid, $tx)
+    $Tip.Show($tx, $grid, (S 300), $rr.Bottom + (S 4), 8000)
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_explain.png')
+    $Tip.Hide($grid)
+  } catch { }
+  $Tip.Show($Tip.GetToolTip($btnLoad), $btnLoad, 0, 36, 8000)
+  Save-Shot $form $env:XQ55_PREVIEW
+  $Tip.Hide($btnLoad)
+  # نافذة الصلاحيات ببيانات تجريبية
+  try {
+    function script:Test-DeviceReady { return $true }
+    function script:Get-AppPermissions([string]$Pkg) {
+      $l = New-Object System.Collections.ArrayList
+      foreach ($x in @(@('CAMERA', 1), @('RECORD_AUDIO', 0), @('ACCESS_FINE_LOCATION', 0), @('ACCESS_COARSE_LOCATION', 1), @('READ_CONTACTS', 0), @('POST_NOTIFICATIONS', 1), @('READ_MEDIA_IMAGES', 1), @('BLUETOOTH_CONNECT', 0))) {
+        [void]$l.Add([pscustomobject]@{ Perm = "android.permission.$($x[0])"; Name = $PermNames[$x[0]]; Granted = ($x[1] -eq 1) })
+      }
+      return ,$l
+    }
+    foreach ($tr in $Table.Rows) { if ([string]$tr['Package'] -eq 'com.android.chrome') { $tr['Sel'] = $true } }
+    Show-Permissions ($env:XQ55_PREVIEW -replace '\.png$', '_perms.png')
+    $rk = @(
+      [pscustomobject]@{ Package = 'com.android.phone'; Label = 'الهاتف'; Safety = $SafeNo },
+      [pscustomobject]@{ Package = 'com.google.android.gms'; Label = 'خدمات Google Play'; Safety = $SafeNo },
+      [pscustomobject]@{ Package = 'com.android.chrome'; Label = 'Chrome'; Safety = $SafeWarn })
+    [void](Confirm-Risky $rk 'حذف' ($env:XQ55_PREVIEW -replace '\.png$', '_risk.png'))
+    # نتيجة فحص التطبيقات المشبوهة ببيانات تجريبية
+    $sr = @(
+      [pscustomobject]@{ Level = 3; Label = 'System Service'; Package = 'com.systemservice'; Why = "مدرج في قائمة تطبيقات التجسس المعروفة باسم TheTruthSpy.`r`nمخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس.`r`nثُبّت من ملف أو من كمبيوتر وليس من متجر." },
+      [pscustomobject]@{ Level = 2; Label = 'SwiftKey'; Package = 'com.touchtype.swiftkey'; Why = 'لوحة مفاتيح من خارج النظام، ترى كل ما تكتبه ومنه كلمات المرور.' },
+      [pscustomobject]@{ Level = 2; Label = 'Galaxy Wearable'; Package = 'com.samsung.android.app.watchmanager'; Why = 'يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق.' },
+      [pscustomobject]@{ Level = 1; Label = 'Screen Time'; Package = 'com.example.screentime'; Why = "يعرف التطبيقات التي تستخدمها ومتى تستخدمها.`r`nثُبّت بواسطة com.google.android.packageinstaller وليس من متجر معروف." })
+    Show-ScanResult $sr ($env:XQ55_PREVIEW -replace '\.png$', '_scan.png')
+    Show-FileBrowser ($env:XQ55_PREVIEW -replace '\.png$', '_files.png')
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_perms_error.txt') }
+  $form.Width = (S 720); Do-Layout
+  Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_narrow.png')
+  $form.Width = [math]::Min((S 1000), [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width); Do-Layout
+  try { Show-DevHelp ($env:XQ55_PREVIEW -replace '\.png$', '_dev.png') } catch { }
+  try { Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png') }
+  catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_error.txt') }
+  $form.Close()
+}
+
+$form.Add_KeyDown({
+  param($s, $e)
+  if ($e.KeyCode -eq 'F5') { $e.Handled = $true; Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } }
+  elseif ($e.Control -and $e.KeyCode -eq 'F') { $e.Handled = $true; $e.SuppressKeyPress = $true; [void]$tbSearch.Focus() }
+  elseif ($e.KeyCode -eq 'Escape' -and $tbSearch.Focused) { $tbSearch.Text = '' }
+})
+
+$form.Add_Resize({ Do-Layout })
+$lblInfo.Add_TextChanged({ Do-Layout })
+function Compare-Version([string]$A, [string]$B) {
+  $x = @($A.Split('.') | ForEach-Object { [int]$_ }); $y = @($B.Split('.') | ForEach-Object { [int]$_ })
+  for ($i = 0; $i -lt [math]::Max($x.Count, $y.Count); $i++) {
+    $p = 0; $q = 0; if ($i -lt $x.Count) { $p = $x[$i] }; if ($i -lt $y.Count) { $q = $y[$i] }
+    if ($p -ne $q) { return ($p - $q) }
+  }
+  return 0
+}
+# التحقق من وجود إصدار أحدث في الخلفية، دون أن تتوقف الواجهة، ودون تحديث تلقائي
+function Start-UpdateCheck([switch]$Manual) {
+  if ($script:UpdTimer -and $script:UpdTimer.Enabled) { if ($Manual) { $script:UpdManual = $true; $miUpdNow.Enabled = $false }; return }
+  $script:UpdManual = [bool]$Manual
+  if ($Manual) { Write-Log 'جار التحقق من وجود تحديث...'; $miUpdNow.Enabled = $false }
+  try {
+    Add-Type -AssemblyName System.Net.Http
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    if (-not $script:Http) {
+      $script:Http = New-Object System.Net.Http.HttpClient
+      $script:Http.Timeout = [TimeSpan]::FromSeconds(8)
+    }
+    # رقم أحدث إصدار يُقرأ من صفحة البرنامج في XQ55.com، من عبارة «XQ55 ADB Manager الإصدار X.Y» في رابط التنزيل
+    $script:UpdTask = $script:Http.GetStringAsync($script:UpdateUrl)
+    $script:UpdTimer = New-Object System.Windows.Forms.Timer
+    $script:UpdTimer.Interval = 500
+    $script:UpdTimer.Add_Tick({
+      if (-not $script:UpdTask.IsCompleted) { return }
+      $script:UpdTimer.Stop()
+      try {
+        if ($script:UpdTask.Status -eq 'RanToCompletion') {
+          $latest = ''
+          if ($script:UpdTask.Result -match 'XQ55 ADB Manager\s+(?:&#8211;\s*)?الإصدار\s+(\d+(?:\.\d+)+)') { $latest = $Matches[1] }
+          if ($latest -and (Compare-Version $latest $AppVersion) -gt 0) {
+            $updBtn.Text = "يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."
+            Set-BtnIcon $updBtn 'new-button'
+            $updBar.Visible = $true
+            Write-Log "يتوفر إصدار جديد: $latest"
+            if ($script:UpdManual -and (Ask-YesNo "يتوفر إصدار جديد من XQ55 ADB Manager.`r`n`r`nإصدارك الحالي: $AppVersion`r`nالإصدار الجديد: $latest`r`n`r`nهل تريد فتح صفحة التنزيل الآن؟")) { Start-Process $script:UpdateUrl }
+          } elseif ($latest) {
+            Write-Log "لديك أحدث إصدار: $AppVersion"
+            if ($script:UpdManual) { Show-Info "لديك أحدث إصدار من XQ55 ADB Manager، وهو $AppVersion." }
+          } else {
+            Write-Log 'تعذر قراءة رقم الإصدار من صفحة البرنامج.'
+            if ($script:UpdManual) { Show-Info 'تعذر قراءة رقم أحدث إصدار من صفحة البرنامج في XQ55.com. حاول مرة أخرى لاحقا.' 'Warning' }
+          }
+        } else {
+          Write-Log 'تعذر الاتصال بموقع XQ55.com للتحقق من التحديث.'
+          if ($script:UpdManual) { Show-Info 'تعذر الاتصال بموقع XQ55.com. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.' 'Warning' }
+        }
+      } catch { }
+      $miUpdNow.Enabled = $true
+    })
+    $script:UpdTimer.Start()
+  } catch {
+    $miUpdNow.Enabled = $true
+    if ($Manual) { Show-Info 'تعذر التحقق من وجود تحديث. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.' 'Warning' }
+  }
+}
+$miUpdNow.Add_Click({ Safe { Start-UpdateCheck -Manual } })
+$miUpdAuto.Add_CheckedChanged({ Safe {
+  $script:ViewOpts.AutoUpdate = $miUpdAuto.Checked; Save-ViewOpts
+  Write-Log $(if ($miUpdAuto.Checked) { 'التحقق من التحديث عند التشغيل مفعل.' } else { 'التحقق من التحديث عند التشغيل متوقف. يمكنك التحقق يدويا من زر الخيارات.' })
+} })
+$updBtn.Add_Click({ Safe { Start-Process $script:UpdateUrl } })
+
+$form.Add_Shown({
+  Set-TitleBar $form
+  if (-not $env:XQ55_PREVIEW -and $script:ViewOpts.AutoUpdate) { Start-UpdateCheck }
+  Do-Layout
+  if ($env:XQ55_PREVIEW) { Show-Preview; return }
+  Write-Log "$AppName $AppVersion"
+  if (-not $script:Native) {
+    if ($script:NativeError -match 'Application Control|0x800711C7') {
+      Write-Log 'ويندوز في جهازك يمنع ملف المساعد XQ55.Native.dll لأنه غير موقع، وهذا من حماية Smart App Control. البرنامج يعمل بدونه، والفرق فقط في لون شريط العنوان.'
+    } else {
+      Write-Log 'لم يُحمَّل ملف المساعد XQ55.Native.dll، والبرنامج يعمل بدونه. السبب:'
+      Write-Log $script:NativeError
+    }
+  }
+  if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
+  $script:Adb = Find-Adb
+  if (-not $script:Adb) {
+    if (Ask-YesNo 'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟') {
+      Set-Busy $true
+      Write-Log 'جارٍ تنزيل Platform Tools من Google...'
+      try { Install-PlatformTools; $script:Adb = Find-Adb } catch { Write-Log ('فشل التنزيل: ' + $_.Exception.Message) }
+      Set-Busy $false
+    }
+  }
+  if (-not $script:Adb) {
+    Show-Info 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.' 'Error'
+    $form.Close(); return
+  }
+  $ver = Invoke-Adb 'version' -NoSerial
+  Write-Log ('ADB: ' + (($ver.Out -split "`r?`n")[0]))
+  Check-Shortcut
+  Refresh-Devices
+})
+
+# ---------- حفظ شكل النافذة ----------
+$SettingsFile = Join-Path $env:APPDATA 'XQ55 ADB Manager\settings.json'
+function Save-UiState {
+  try {
+    $b = $form.RestoreBounds
+    if ($form.WindowState -eq 'Normal') { $b = $form.Bounds }
+    $st = [ordered]@{
+      X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; Max = ($form.WindowState -eq 'Maximized')
+      V = 2; LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
+    }
+    New-Item -ItemType Directory -Force (Split-Path $SettingsFile) | Out-Null
+    Set-Content $SettingsFile ($st | ConvertTo-Json) -Encoding UTF8
+  } catch { }
+}
+function Restore-UiState {
+  if ($env:XQ55_PREVIEW -or -not (Test-Path $SettingsFile)) { return }
+  try {
+    $st = Get-Content $SettingsFile -Raw | ConvertFrom-Json
+    if ([math]::Abs([double]$st.Scale - $Scale) -gt 0.01 -or [int]$st.V -ne 2) { return }
+    $r = New-Object System.Drawing.Rectangle([int]$st.X, [int]$st.Y, [int]$st.W, [int]$st.H)
+    $vis = $false
+    foreach ($sc in [System.Windows.Forms.Screen]::AllScreens) { if ($sc.WorkingArea.IntersectsWith($r)) { $vis = $true } }
+    if ($vis -and $r.Width -ge $form.MinimumSize.Width -and $r.Height -ge $form.MinimumSize.Height) {
+      $form.StartPosition = 'Manual'; $form.Bounds = $r
+      $form.WindowState = 'Normal'
+      if ($st.Max) { $form.WindowState = 'Maximized' }
+    }
+    if ([int]$st.LabelW -gt 40) { $grid.Columns['Label'].Width = [int]$st.LabelW }
+    if ([int]$st.BottomH -ge $mainGrip.MinSize) { $bottomBox.Height = [int]$st.BottomH }
+    if ([int]$st.ShellH -ge $shellGrip.MinSize) { $shellPanel.Height = [int]$st.ShellH }
+  } catch { }
+}
+Restore-UiState
+
+$form.Add_FormClosing({
+  Save-UiState
+  if ($script:Adb) {
+    try {
+      $k = New-Object System.Diagnostics.ProcessStartInfo
+      $k.FileName = $script:Adb; $k.Arguments = 'kill-server'
+      $k.UseShellExecute = $false; $k.CreateNoWindow = $true
+      $kp = [System.Diagnostics.Process]::Start($k); [void]$kp.WaitForExit(5000)
+    } catch { }
+  }
+})
+
+try {
+  [void]$form.ShowDialog()
+} catch {
+  [System.Windows.Forms.MessageBox]::Show("حدث خطأ: $($_.Exception.Message)", $AppName) | Out-Null
+}
