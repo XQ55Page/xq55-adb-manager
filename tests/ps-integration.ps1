@@ -157,8 +157,13 @@ Check 'permissions read: microphone granted' ($mic.Count -eq 1 -and $mic[0].Gran
 Check 'permission names in Arabic' ($mic.Count -eq 1 -and $mic[0].Name -eq 'الميكروفون')
 Write-Host ('      revoke: ' + ((adb shell pm revoke --user 0 $T android.permission.RECORD_AUDIO 2>&1) -join ' / '))
 Write-Host ('      dumpsys after revoke: ' + (((adb shell dumpsys package $T) | Select-String 'RECORD_AUDIO') -join ' / '))
-$perms2 = Get-AppPermissions $T
-$mic = @($perms2 | Where-Object { $_.Perm -eq 'android.permission.RECORD_AUDIO' })
+# the permission service can take a moment to record the change on some Android versions
+for ($i = 0; $i -lt 10; $i++) {
+  $perms2 = Get-AppPermissions $T
+  $mic = @($perms2 | Where-Object { $_.Perm -eq 'android.permission.RECORD_AUDIO' })
+  if ($mic.Count -eq 1 -and -not $mic[0].Granted) { break }
+  Start-Sleep -Milliseconds 500
+}
 Check 'permission revoke is seen' ($mic.Count -eq 1 -and -not $mic[0].Granted)
 adb shell pm grant --user 0 $T android.permission.RECORD_AUDIO | Out-Null
 
