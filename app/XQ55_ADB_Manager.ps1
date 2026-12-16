@@ -320,6 +320,8 @@ function Save-ViewOpts {
   } catch { }
 }
 # الاختصار يشغل ملف البدء الصغير، فلا تبقى نافذة الأوامر ظاهرة
+# نسخة متجر مايكروسوفت: المتجر يضع اختصار قائمة ابدأ ويتولى التحديثات
+$script:StoreEdition = Test-Path (Join-Path $PSScriptRoot 'store.flag')
 $StartScript = Join-Path $PSScriptRoot 'XQ55_Start.ps1'
 if (-not (Test-Path $StartScript)) { $StartScript = $PSCommandPath }
 function Get-ShortcutPath { return (Join-Path ([Environment]::GetFolderPath('Desktop')) 'XQ55 ADB Manager.lnk') }
@@ -338,6 +340,7 @@ function Set-Shortcut([string]$Path) {
   $sc.Save()
 }
 function Check-Shortcut {
+  if ($script:StoreEdition) { return }
   try {
     $lnk = Get-ShortcutPath
     if (Test-Path $lnk) {
@@ -2638,7 +2641,8 @@ $miUpdNow  = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق م�
 $miUpdAuto = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق من التحديث تلقائيا عند التشغيل')
 $miUpdAuto.CheckOnClick = $true; $miUpdAuto.Checked = $script:ViewOpts.AutoUpdate
 $miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontStyle]::Bold)
-[void]$viewMenu.Items.AddRange(@($miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto))
+if ($script:StoreEdition) { [void]$viewMenu.Items.AddRange(@($miIcons, $miTips)) }
+else { [void]$viewMenu.Items.AddRange(@($miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto)) }
 foreach ($c in @($lblSearch, $searchPanel, $cbFilter, $btnAll, $btnNone, $btnView, $lblCount)) { $c.Dock = 'None'; $filterPanel.Controls.Add($c) }
 
 $bDisable = New-Btn 'تعطيل' $ColWhite
@@ -3215,7 +3219,7 @@ $form.Add_Shown({
   if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
   if (-not $env:XQ55_PREVIEW) { $form.Activate() }
   Set-TitleBar $form
-  if (-not $env:XQ55_PREVIEW -and $script:ViewOpts.AutoUpdate) { Start-UpdateCheck }
+  if (-not $env:XQ55_PREVIEW -and -not $script:StoreEdition -and $script:ViewOpts.AutoUpdate) { Start-UpdateCheck }
   Do-Layout
   if ($env:XQ55_PREVIEW) { Show-Preview; return }
   Write-Log "$AppName $AppVersion"
