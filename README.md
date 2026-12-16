@@ -1,7 +1,11 @@
 # XQ55 ADB Manager
 
-Windows app manager for Android over ADB, with an on-device helper for Android 17+.
+إدارة تطبيقات أندرويد من ويندوز عبر ADB.
 
-Built by GitHub Actions; the ready package is `dist/XQ55_ADB_Manager_<version>.7z`.
+Manage Android apps from Windows over ADB.
 
-https://XQ55.com
+ويندوز 10 أو 11
+
+Windows 10 or 11
+
+جميع الحقوق محفوظة © عبدالرحمن العنزي XQ55
