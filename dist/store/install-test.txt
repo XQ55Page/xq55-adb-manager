@@ -1,0 +1,4 @@
+﻿installed: XQ55.XQ55ADBManager_1.43.0.0_x64__m8z88z54g2w36
+location: C:\Program Files\WindowsApps\XQ55.XQ55ADBManager_1.43.0.0_x64__m8z88z54g2w36
+running: True
+window: powershell | XQ55 ADB Manager 1.43   -   XQ55.com
