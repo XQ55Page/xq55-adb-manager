@@ -2,9 +2,6 @@ name: store
 
 # نسخة متجر مايكروسوفت: حزمة MSIX غير موقعة، والمتجر يوقعها بنفسه عند النشر
 on:
-  push:
-    branches: [main]
-    paths: ['store/**', 'VERSION', '.github/workflows/store.yml']
   workflow_dispatch:
 
 permissions:
