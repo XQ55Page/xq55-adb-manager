@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.44
+# الإصدار 1.45
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.44'
+$AppVersion = '1.45'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -192,6 +192,9 @@ if ($env:XQ55_SCALE) { $Scale = [double]$env:XQ55_SCALE }
 $Scale = [math]::Max(1.0, [math]::Min(3.0, $Scale))
 # كل المقاسات مكتوبة لدقة 100% وتُضرب في معامل الشاشة
 function S([double]$v) { return [int][math]::Round($v * $Scale) }
+# استدارة الزوايا في البرنامج كله: 12 للبطاقات والصناديق والنوافذ، و8 للأزرار والحقول والقوائم، ولا تزيد على 16
+$RadiusCard = S 12
+$RadiusControl = S 8
 
 # شعار البرنامج بجانب الأزرار، يُحسب مقاسه بعد معرفة دقة الشاشة
 $LogoPath = Join-Path $PSScriptRoot 'assets\xq55.ico'
@@ -2329,7 +2332,7 @@ function Set-InputPosition($p) {
   }
 }
 
-# مربع إدخال بارتفاع موحد وزوايا 4 وخط تمييز عند التركيز
+# مربع إدخال بارتفاع موحد وزوايا 8 وخط تمييز عند التركيز
 function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) {
   $p = New-Object System.Windows.Forms.Panel
   $p.Dock = 'Fill'; $p.BackColor = $Theme.BgElevated; $p.BorderStyle = 'None'
@@ -2340,10 +2343,10 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
     $line = $Theme.Border
     if ($tb.Focused) { $line = $Theme.Focus }
     if ($s.Parent) { $e.Graphics.Clear($s.Parent.BackColor) }
-    Draw-Round $e.Graphics $s.Width $s.Height (S 4) $Theme.BgSecondary $line ([math]::Max(1, [int]$Scale))
+    Draw-Round $e.Graphics $s.Width $s.Height $RadiusControl $Theme.BgSecondary $line ([math]::Max(1, [int]$Scale))
     if ($tb.Focused) {
       $pen = New-Object System.Drawing.Pen($Theme.Focus, 2)
-      $e.Graphics.DrawLine($pen, 4, ($s.Height - 1), ($s.Width - 5), ($s.Height - 1)); $pen.Dispose()
+      $e.Graphics.DrawLine($pen, $RadiusControl, ($s.Height - 1), ($s.Width - 1 - $RadiusControl), ($s.Height - 1)); $pen.Dispose()
     }
   })
   $p.Add_Resize({ $this.Invalidate() })
@@ -2470,7 +2473,7 @@ function New-Btn([string]$Text, $Back) {
     elseif ($s.Tag.Down) { $fill = Get-PressFill $fill 0.08 }
     elseif ($s.Tag.Hover) { $fill = Get-PressFill $fill 0.04 }
     if ($s.Focused -and $script:KbNav) { $line = $Theme.Focus; $lw = 2 }
-    Draw-Round $g $s.Width $s.Height (S 4) $fill $line ($lw * [math]::Max(1, [int]$Scale))
+    Draw-Round $g $s.Width $s.Height $RadiusControl $fill $line ($lw * [math]::Max(1, [int]$Scale))
     $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
     if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
     $ic = $s.Tag.Icon
@@ -2499,7 +2502,7 @@ function New-Btn([string]$Text, $Back) {
   return $b
 }
 
-# بطاقة بزوايا 8 وحد رفيع، داخل غلاف يحدد المسافات من حولها
+# بطاقة بزوايا 12 وحد رفيع، داخل غلاف يحدد المسافات من حولها
 function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
   $wrap = New-Object System.Windows.Forms.Panel
   $wrap.Dock = $Dock
@@ -2509,7 +2512,7 @@ function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
   $card = New-Object System.Windows.Forms.Panel
   $card.Dock = 'Fill'; $card.BackColor = $Theme.BgSurface
   $card.Padding = New-Object System.Windows.Forms.Padding((S 8))
-  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height (S 8) $Theme.BgElevated $Theme.Divider ([math]::Max(1, [int]$Scale)) })
+  $card.Add_Paint({ param($s, $e) Draw-Round $e.Graphics $s.Width $s.Height $RadiusCard $Theme.BgElevated $Theme.Divider ([math]::Max(1, [int]$Scale)) })
   $card.Add_Resize({ $this.Invalidate() })
   $wrap.Controls.Add($card)
   return ,@($wrap, $card)
@@ -2942,7 +2945,8 @@ $logBox.BackColor = $Theme.BgElevated; $logBox.ForeColor = $Theme.TextOnElevated
 # ترتيب الإضافة يحدد ترتيب الالتصاق
 $gridCard = New-Card 'Fill' 0 4 4
 $gridPanel = $gridCard[0]
-$gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 4))
+# المسافة 5 حتى لا تغطي زاوية الجدول المربعة حد البطاقة المستدير
+$gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5))
 $gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
