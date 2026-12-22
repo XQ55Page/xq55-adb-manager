@@ -383,6 +383,10 @@ jobs:
       - name: Commit build
         shell: bash
         run: |
+          # keep only this version and the one before it, and only this version's previews
+          V=$(tr -d '[:space:]' < VERSION)
+          for f in $(ls dist/XQ55_ADB_Manager_*.7z | sort -V | head -n -2); do git rm -q --ignore-unmatch "$f" "$f.sha256"; rm -f "$f" "$f.sha256"; done
+          for f in dist/preview_*.png; do case "$f" in dist/preview_$V.png|dist/preview_${V}_*) ;; *) git rm -q --ignore-unmatch "$f"; rm -f "$f";; esac; done
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add dist
