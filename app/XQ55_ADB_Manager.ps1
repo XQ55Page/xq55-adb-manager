@@ -3122,6 +3122,7 @@ $shellPanel.Controls.Add($bShell, 2, 0)
 function New-OpBar($Parent, $Follow) {
   $bar = New-Object System.Windows.Forms.Panel
   $bar.Dock = 'None'; $bar.Visible = $false; $bar.BackColor = $Parent.BackColor
+  if ($Follow) { $bar.BackColor = $Follow.BackColor }
   $bar.Cursor = [System.Windows.Forms.Cursors]::Default
   $lb = New-RtlLabel ''; $lb.Dock = 'None'
   $tr = New-Object System.Windows.Forms.Panel
