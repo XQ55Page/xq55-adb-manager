@@ -20,3 +20,8 @@ jobs:
           & 7z x -y "dist\$name.7z" -oui | Out-Null
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package (Resolve-Path "ui\$name").Path
           exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-fail
+          path: ui-fail.png

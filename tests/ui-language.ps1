@@ -15,6 +15,9 @@ function Find-Name([string]$Name, [int]$Seconds = 60) {
     }
     Start-Sleep -Milliseconds 500
   }
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+  $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save("$PWD\ui-fail.png")
   throw "Not found on screen: $Name"
 }
 Add-Type -Namespace XQ -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
@@ -25,6 +28,8 @@ function Press($e) {
   [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
 }
 function Lang { return (Get-Content (Join-Path $dir 'options.json') -Raw | ConvertFrom-Json).Lang }
+# other windows must not cover the program
+try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 $o = Find-Name 'الخيارات'; 'PASS  starts in Arabic'
 Start-Sleep 8
