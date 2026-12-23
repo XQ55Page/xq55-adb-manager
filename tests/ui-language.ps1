@@ -1,7 +1,7 @@
 ﻿# Switches the language from the Options button in the real program on Windows, there and back, using UI Automation.
 param([Parameter(Mandatory = $true)][string]$Package)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 $A = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
 $dir = Join-Path $env:APPDATA 'XQ55 ADB Manager'; New-Item -ItemType Directory -Force $dir | Out-Null
 Set-Content (Join-Path $dir 'no-shortcut.txt') 'declined'
@@ -32,12 +32,13 @@ function Lang { return (Get-Content (Join-Path $dir 'options.json') -Raw | Conve
 # other windows must not cover the program
 try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
+# the menu items are not visible to UI Automation, so the language, the first item, is chosen from the keyboard
 $o = Find-Name 'الخيارات'; 'PASS  starts in Arabic'
 Start-Sleep 8
-Press $o; Press (Find-Name 'English' 10)
+Press $o; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}')
 $o = Find-Name 'Options'; if ((Lang) -ne 'en') { throw 'English was not saved' }; 'PASS  restarts in English'
 Start-Sleep 8
-Press $o; Press (Find-Name 'العربية' 10)
+Press $o; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}')
 [void](Find-Name 'الخيارات'); if ((Lang) -ne 'ar') { throw 'Arabic was not saved' }; 'PASS  restarts in Arabic'
 Start-Sleep 5
 $n = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*XQ55_Start*' }).Count
