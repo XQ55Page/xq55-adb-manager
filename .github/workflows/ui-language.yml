@@ -1,0 +1,22 @@
+name: ui-language
+
+# يختبر تبديل اللغة من زر الخيارات في الحزمة الجاهزة داخل dist
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Switch the language in the real program
+        shell: powershell
+        run: |
+          $name = "XQ55_ADB_Manager_$((Get-Content VERSION -Raw).Trim())"
+          & 7z x -y "dist\$name.7z" -oui | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package (Resolve-Path "ui\$name").Path
+          exit $LASTEXITCODE
