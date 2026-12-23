@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.45
+# الإصدار 1.46
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.45'
+$AppVersion = '1.46'
 $AppName = 'XQ55 ADB Manager'
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -316,8 +316,34 @@ function Install-PlatformTools {
   Remove-Item $zip -Force -ErrorAction SilentlyContinue
 }
 
+# حالة العملية الجارية: طلب الإيقاف، وتوقف أمر قبل اكتماله، وعدم رد الجهاز
+$script:OpCancel = $false; $script:OpCancelAt = $null
+$script:OpAborted = $false; $script:OpHung = $false; $script:Closing = $false
+# الثواني التي يُنتظر فيها اكتمال أمر يغيّر الجهاز بعد طلب الإيقاف
+$script:OpGrace = 10
+
+# مهلة كل أمر بالثواني، وصفر يعني بلا مهلة. وNow يعني أن الأمر يُقطع فور طلب الإيقاف
+# ما يغيّر تطبيقا لا يُقطع في منتصفه، بل يُكمل ثم تتوقف العملية
+function Get-AdbKind([string]$Arguments) {
+  if ($Arguments -match '^(pull|push|install|install-multiple)\s') { return @{ Limit = 0; Now = $true } }
+  if ($Arguments -match '\bpm (uninstall|disable-user|enable|clear|grant|revoke)\b|install-existing|xq55\.Helper (uninstall|reinstall)|\bam force-stop\b|pm list packages --user 0 [A-Za-z]') { return @{ Limit = 180; Now = $false } }
+  if ($Arguments -match 'xq55\.Helper (list|scan|icons)|\bdumpsys\b') { return @{ Limit = 300; Now = $true } }
+  return @{ Limit = 60; Now = $true }
+}
+function New-StoppedResult([string]$Text, [string]$Out = '', [bool]$Started = $true) {
+  return [pscustomobject]@{ Code = -1; Out = $Out; Err = $Text; Text = ("$Out $Text").Trim(); Killed = $Started }
+}
+
 function Invoke-Adb {
-  param([string]$Arguments, [switch]$NoSerial)
+  param([string]$Arguments, [switch]$NoSerial, [int]$Limit = -1, [switch]$Raw)
+  $kind = Get-AdbKind $Arguments
+  if ($Raw) { $kind = @{ Limit = 0; Now = $true } }
+  if ($Limit -ge 0) { $kind.Limit = $Limit }
+  # بعد توقف أمر لا يُرسل ما بعده من أوامر العملية نفسها
+  if ($script:Busy -and ($script:OpAborted -or ($script:OpCancel -and $kind.Now))) {
+    $script:OpAborted = $true
+    return (New-StoppedResult 'توقفت العملية قبل هذا الأمر.' '' $false)
+  }
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $script:Adb
   if (-not $NoSerial -and $script:Serial) { $Arguments = "-s $($script:Serial) $Arguments" }
@@ -331,13 +357,31 @@ function Invoke-Adb {
   $p = [System.Diagnostics.Process]::Start($psi)
   $o = $p.StandardOutput.ReadToEndAsync()
   $e = $p.StandardError.ReadToEndAsync()
+  $clock = [System.Diagnostics.Stopwatch]::StartNew(); $why = ''
   while (-not $p.HasExited) {
     [System.Windows.Forms.Application]::DoEvents()
+    if ($script:Busy) { Update-OpBar }
+    if ($kind.Limit -gt 0 -and $clock.Elapsed.TotalSeconds -gt $kind.Limit) { $why = 'limit' }
+    elseif ($script:Busy -and $script:OpCancel) {
+      if ($kind.Now) { $why = 'stop' }
+      elseif (((Get-Date) - $script:OpCancelAt).TotalSeconds -gt $script:OpGrace) { $why = 'late' }
+    }
+    if ($why) { break }
     Start-Sleep -Milliseconds 30
+  }
+  if ($why -and -not $p.HasExited) {
+    try { $p.Kill(); [void]$p.WaitForExit(2000) } catch { }
+    if ($script:Busy) { $script:OpAborted = $true }
+    $msg = 'أُوقف الأمر بطلبك.'
+    if ($why -ne 'stop') { $script:OpHung = $true; $msg = 'لم يرد الجهاز في الوقت المتوقع، فأُوقف الأمر.' }
+    # ما وصل من أمر المستخدم يُعرض له، أما أوامر البرنامج فلا يُبنى على ناتج ناقص
+    $part = ''
+    if ($Raw) { try { if ($o.Wait(2000)) { $part = $o.Result.TrimEnd() + "`r`n" } } catch { } }
+    return (New-StoppedResult $msg $part)
   }
   $p.WaitForExit()
   $out = $o.Result; $err = $e.Result
-  return [pscustomobject]@{ Code = $p.ExitCode; Out = $out; Err = $err; Text = ("$out $err").Trim() }
+  return [pscustomobject]@{ Code = $p.ExitCode; Out = $out; Err = $err; Text = ("$out $err").Trim(); Killed = $false }
 }
 
 # ---------- الأداة المساعدة على الجهاز ----------
@@ -354,7 +398,7 @@ function Invoke-Helper([string]$Cmd) {
 function Init-Helper {
   $script:HelperReady = $false
   if (-not (Test-Path $script:HelperLocal)) { Write-Log 'الأداة المساعدة غير موجودة في مجلد helper بجانب البرنامج.'; return }
-  $r = Invoke-Adb "push `"$($script:HelperLocal)`" $($script:HelperRemote)"
+  $r = Invoke-Adb "push `"$($script:HelperLocal)`" $($script:HelperRemote)" -Limit 60
   if ($r.Code -ne 0) { Write-Log ('تعذّر نقل الأداة المساعدة إلى الجهاز: ' + $r.Text); return }
   $v = Invoke-Helper 'version'
   if ($v.Out -match 'XQ55HELPER') { $script:HelperReady = $true; Write-Log 'الأداة المساعدة تعمل على الجهاز.' }
@@ -364,13 +408,14 @@ function Init-Helper {
 function Load-Icons {
   if (-not $script:HelperReady -or -not $script:ViewOpts.Icons) { return }
   if ($script:IconsFor -eq $script:Serial -and $script:Icons.Count -gt 0) { return }
-  Set-Busy $true
+  Set-Busy $true 'تحميل الأيقونات'
   Write-Log 'جارٍ تحميل الأيقونات...'
   $r = Invoke-Helper 'icons 40 /data/local/tmp/xq55icons'
   $dir = Join-Path $env:TEMP ('xq55icons_' + ($script:Serial -replace '[^A-Za-z0-9]', '_'))
   if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
   New-Item -ItemType Directory -Path $dir -Force | Out-Null
   $p = Invoke-Adb "pull /data/local/tmp/xq55icons `"$dir`""
+  if ($script:OpAborted) { Set-Busy $false; Write-Log 'توقف تحميل الأيقونات، والقائمة تعمل بدونها.'; return }
   foreach ($old in $script:Icons.Values) { try { $old.Dispose() } catch { } }
   $script:Icons = @{}
   foreach ($f in (Get-ChildItem -Path $dir -Recurse -Filter '*.png' -ErrorAction SilentlyContinue)) {
@@ -389,8 +434,14 @@ function Load-Icons {
 }
 
 $script:Busy = $false
-function Set-Busy([bool]$Busy) {
+function Set-Busy([bool]$Busy, [string]$Title = '') {
+  if ($Busy) {
+    $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false
+    $script:OpTitle = $Title; $script:OpName = ''; $script:OpNow = 0; $script:OpTotal = 0
+    $script:OpClock = [System.Diagnostics.Stopwatch]::StartNew(); $script:OpDrawn = -1000
+  }
   $script:Busy = $Busy
+  if (-not $Busy) { Hide-OpBar }
   $devicePanel.Enabled = -not $Busy
   $filterPanel.Enabled = -not $Busy
   $actionsTable.Enabled = -not $Busy
@@ -398,6 +449,59 @@ function Set-Busy([bool]$Busy) {
   $grid.Enabled = -not $Busy
   if ($Busy) { $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor }
   else { $form.Cursor = [System.Windows.Forms.Cursors]::Default }
+}
+
+# ---------- شريط التقدم وزر الإيقاف ----------
+# يظهر مكان سطر الأوامر أثناء العملية، فلا يتحرك شيء في النافذة
+$script:OpBar = $null
+function Stop-Op {
+  if (-not $script:Busy -or $script:OpCancel) { return }
+  $script:OpCancelAt = Get-Date; $script:OpCancel = $true
+  if ($script:OpBar) { $script:OpBar.Tag.Stop.Enabled = $false; $script:OpBar.Tag.Stop.Text = 'جارٍ الإيقاف' }
+}
+function Set-Progress([int]$Now, [int]$Total, [string]$Name = '') {
+  $script:OpNow = $Now; $script:OpTotal = $Total; $script:OpName = $Name; $script:OpDrawn = -1000
+  if ($Total -gt 1) { Update-OpBar -Force }
+}
+function Update-OpBar([switch]$Force) {
+  $bar = $script:OpBar
+  if (-not $bar) { return }
+  $ms = $script:OpClock.ElapsedMilliseconds
+  # العمليات القصيرة لا يظهر لها الشريط حتى لا يومض
+  if (-not $bar.Visible -and -not $Force -and $ms -lt 700) { return }
+  if (($ms - $script:OpDrawn) -lt 100) { return }
+  $script:OpDrawn = $ms
+  $t = $script:OpTitle; if (-not $t) { $t = 'جارٍ التنفيذ' }
+  if ($script:OpTotal -gt 1) { $t += " $($script:OpNow) من $($script:OpTotal)" }
+  else { $t += '   •   ' + $script:OpClock.Elapsed.ToString('m\:ss') }
+  if ($script:OpName) { $t += "   •   $($script:OpName)" }
+  if ($bar.Tag.Label.Text -ne $t) { $bar.Tag.Label.Text = $t }
+  if (-not $bar.Visible) {
+    if ($bar.Tag.Follow) { $bar.Bounds = $bar.Tag.Follow.Bounds }
+    $bar.Visible = $true; $bar.BringToFront()
+  }
+  $bar.Tag.Track.Invalidate()
+}
+function Hide-OpBar {
+  $bar = $script:OpBar
+  if (-not $bar) { return }
+  $bar.Visible = $false
+  $bar.Tag.Stop.Enabled = $true; $bar.Tag.Stop.Text = 'إيقاف'
+}
+function Show-Hung {
+  if ($script:Closing) { return }
+  Write-Log 'لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.'
+  Show-Info "لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.`r`n`r`nأولا: افتح شاشة جهازك، ووافق على أي نافذة ظاهرة فيها.`r`nثانيا: افصل السلك وصله من جديد، أو أعد الاتصال اللاسلكي.`r`nثالثا: اضغط «تحديث الأجهزة»، ثم راجع حالة التطبيقات في القائمة." 'Warning'
+}
+# يكتب نتيجة العملية في السجل، ويعيد $true إن كان الجهاز يرد فتُقرأ القائمة من جديد
+function Complete-Op([string]$Title, [int]$Ok, [int]$Fail, [int]$Total) {
+  $left = $Total - $Ok - $Fail
+  if ($script:OpCancel -or $script:OpAborted) {
+    $who = ''; if ($script:OpCancel) { $who = ' بطلبك' }
+    Write-Log "توقف «$Title»${who}: نجح $Ok، فشل $Fail، لم يُنفذ أو لم يكتمل $left."
+  } else { Write-Log "انتهى «$Title»: نجح $Ok، فشل $Fail." }
+  if ($script:OpHung) { Show-Hung; return $false }
+  return $true
 }
 
 # ---------- اختصار سطح المكتب بشعار XQ55 ----------
@@ -553,6 +657,7 @@ function Get-OemHint([string]$Text) {
 # يكتب سبب الفشل في السجل، ومعه الشرح إن وُجد
 function Write-Fail([string]$Msg, [string]$Text) {
   Write-Log "$Msg ← $Text"
+  if ($script:OpAborted) { return }
   $h = Get-OemHint $Text
   if ($h) { Write-Log "السبب: $h" }
 }
@@ -953,8 +1058,9 @@ function Add-PcOnlyRows {
 }
 
 function Load-Apps {
+  if ($script:Closing) { return }
   if (-not (Test-DeviceReady)) { return }
-  Set-Busy $true
+  Set-Busy $true 'قراءة التطبيقات'
   Write-Log 'جارٍ تحميل قائمة التطبيقات...'
   $Table.BeginLoadData()
   $Table.Rows.Clear()
@@ -968,9 +1074,9 @@ function Load-Apps {
         $count++
       }
     }
-    if ($count -eq 0) { Write-Log ('الأداة المساعدة لم تُرجع القائمة: ' + $r.Text) }
+    if ($count -eq 0 -and -not $script:OpAborted) { Write-Log ('الأداة المساعدة لم تُرجع القائمة: ' + $r.Text) }
   }
-  if ($count -eq 0) {
+  if ($count -eq 0 -and -not $script:OpAborted) {
     $sep = '===XQ==='
     $cmd = "shell `"pm list packages -s -u --user 0; echo $sep; pm list packages -d --user 0; echo $sep; pm list packages -u --user 0; echo $sep; pm list packages --user 0`""
     $r = Invoke-Adb $cmd
@@ -992,6 +1098,14 @@ function Load-Apps {
     } else {
       Write-Log ('تعذّرت قراءة القائمة: ' + $r.Text)
     }
+  }
+  # قائمة لم تكتمل لا تُعرض، حتى لا تظهر تطبيقات مثبتة كأنها محذوفة
+  if ($script:OpAborted) {
+    $Table.Rows.Clear(); $Table.EndLoadData()
+    Set-Busy $false; Apply-Filter
+    Write-Log 'توقفت قراءة التطبيقات. اضغط «عرض تطبيقات الجهاز» للمحاولة من جديد.'
+    if ($script:OpHung) { Show-Hung }
+    return
   }
   $pcOnly = Add-PcOnlyRows
   $Table.EndLoadData()
@@ -1100,20 +1214,22 @@ function Undo-LastOperation {
   if ($op.Items.Count -gt 15) { $msg += "`r`n... و$($op.Items.Count - 15) غيرها" }
   $msg += "`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"
   if (-not (Ask-YesNo $msg)) { return }
-  Set-Busy $true
-  $ok = 0; $fail = 0
+  Set-Busy $true 'التراجع'
+  $ok = 0; $fail = 0; $n = 0; $total = @($op.Items).Count
   foreach ($it in $op.Items) {
+    if ($script:OpCancel -or $script:OpAborted) { break }
+    $n++; Set-Progress $n $total $it[3]
     $p = [pscustomobject]@{ Package = $it[3]; IsSystem = $true; State = $StRemoved; Label = $it[4] }
     if ($it[2] -eq 'uninstall') { $res = & $ActRestore $p } else { $res = & $ActEnable $p }
-    if ($res -eq $true) { $ok++ } else { $fail++ }
+    if ($res -eq $true) { $ok++ } elseif (-not $script:OpAborted) { $fail++ }
     [System.Windows.Forms.Application]::DoEvents()
   }
   # لا تُعلَّم العملية منتهية إلا إذا عاد كل شيء، حتى يمكن إعادة المحاولة لما فشل
-  if ($fail -eq 0) { [IO.File]::AppendAllText((Get-HistoryFile), "#undone`t$($op.Id)`r`n", (New-Object System.Text.UTF8Encoding($false))) }
+  if ($ok -eq $total) { [IO.File]::AppendAllText((Get-HistoryFile), "#undone`t$($op.Id)`r`n", (New-Object System.Text.UTF8Encoding($false))) }
   Set-Busy $false
-  Write-Log "انتهى التراجع عن آخر عملية: نجح $ok، فشل $fail."
+  $alive = Complete-Op 'التراجع عن آخر عملية' $ok $fail $total
   if ($fail -gt 0) { Show-Info "لم يعد $fail تطبيق. السبب مكتوب في السجل أسفل النافذة، ويمكنك الضغط على «التراجع عن آخر عملية» مرة أخرى لإعادة المحاولة." 'Warning' }
-  Load-Apps
+  if ($alive) { Load-Apps }
 }
 
 # تحذير واضح لمن لا يعرف شيئا عن التطبيقات قبل حذف أو تعطيل ما فيه خطر
@@ -1217,19 +1333,20 @@ function Invoke-OnSelected {
   $msg += "`r`n`r`nهل تتابع؟"
   if (-not (Ask-YesNo $msg)) { return }
 
-  Set-Busy $true
-  $ok = 0; $fail = 0
+  Set-Busy $true $Title
+  $ok = 0; $fail = 0; $n = 0
   $opId = (Get-Date).ToString('yyyyMMddHHmmss')
   foreach ($p in $pkgs) {
+    if ($script:OpCancel -or $script:OpAborted) { break }
+    $n++; Set-Progress $n $pkgs.Count $p.Package
     $script:ActKind = ''
     if (-not (Test-PackageName $p.Package)) { Write-Log "اسم حزمة غير صالح: $($p.Package)"; $fail++; continue }
     $res = & $Action $p
-    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-OpHistory $opId $script:ActKind $p } } else { $fail++ }
+    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-OpHistory $opId $script:ActKind $p } } elseif (-not $script:OpAborted) { $fail++ }
     [System.Windows.Forms.Application]::DoEvents()
   }
   Set-Busy $false
-  Write-Log "انتهى «$Title»: نجح $ok، فشل $fail."
-  Load-Apps
+  if (Complete-Op $Title $ok $fail $pkgs.Count) { Load-Apps }
 }
 
 # ---------- الإجراءات ----------
@@ -1255,10 +1372,12 @@ $ActUninstall = {
   if (-not $p.IsSystem -and $p.State -ne $StRemoved) {
     if (Save-Backup $p) { Write-Log "حُفظت نسخة احتياطية على الكمبيوتر: $($p.Package)" }
     else { Write-Log "تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"; return $false }
+    if ($script:OpCancel) { $script:OpAborted = $true; Write-Log "طُلب الإيقاف قبل الحذف، فلم يُحذف: $($p.Package)"; return $false }
   }
   if ($script:HelperReady) {
     $h = Invoke-Helper "uninstall $($p.Package)"
     if ($h.Out -match '(?m)^OK\t') { $script:ActKind = 'uninstall'; Write-Log "حُذف: $($p.Package)"; return $true }
+    if ($script:OpAborted) { Write-Log "لم يكتمل الحذف: $($p.Package) ← $($h.Text)"; return $false }
     Write-Log "الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
@@ -1324,6 +1443,10 @@ $ActClear = {
   return $ok
 }
 
+# ملف توقف سحبه في منتصفه لا يُترك في الكمبيوتر، حتى لا يُظن أنه سليم
+function Remove-Partial([string]$Path) {
+  if (Test-Path -LiteralPath $Path -PathType Leaf) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
+}
 function Export-Apks {
   if (-not (Test-DeviceReady)) { return }
   $pkgs = @(Get-SelectedPackages)
@@ -1331,23 +1454,27 @@ function Export-Apks {
   $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
   $dlg.Description = 'اختر مجلد حفظ ملفات APK'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
-  Set-Busy $true
-  $ok = 0; $fail = 0
+  Set-Busy $true 'استخراج APK'
+  $ok = 0; $fail = 0; $n = 0
   foreach ($p in $pkgs) {
+    if ($script:OpCancel -or $script:OpAborted) { break }
+    $n++; Set-Progress $n $pkgs.Count $p.Package
     $r = Invoke-Adb "shell pm path --user 0 $($p.Package)"
     $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+    if ($script:OpAborted) { break }
     if ($paths.Count -eq 0) { Write-Log "لا يوجد ملف APK: $($p.Package) ← $($r.Text)"; $fail++; continue }
     $dest = Join-Path $dlg.SelectedPath $p.Package
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
     $good = $true
     foreach ($ap in $paths) {
       $pr = Invoke-Adb "pull `"$ap`" `"$dest`""
+      if ($pr.Killed) { Remove-Partial (Join-Path $dest ($ap -replace '^.*/', '')) }
       if ($pr.Code -ne 0) { $good = $false; Write-Log "فشل سحب ${ap}: $($p.Package) ← $($pr.Text)" }
     }
-    if ($good) { $ok++; Write-Log "حُفظ في ${dest}: $($p.Package)" } else { $fail++ }
+    if ($good) { $ok++; Write-Log "حُفظ في ${dest}: $($p.Package)" } elseif (-not $script:OpAborted) { $fail++ }
   }
   Set-Busy $false
-  Write-Log "انتهى استخراج APK: نجح $ok، فشل $fail."
+  [void](Complete-Op 'استخراج APK' $ok $fail $pkgs.Count)
 }
 
 function Install-Apks {
@@ -1362,17 +1489,19 @@ function Install-Apks {
   if ($files.Count -gt 1) {
     $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'
   }
-  Set-Busy $true
-  $ok = 0; $fail = 0; $hints = New-Object System.Collections.Generic.List[string]
+  Set-Busy $true 'تثبيت APK'
+  $ok = 0; $fail = 0; $n = 0; $hints = New-Object System.Collections.Generic.List[string]
   $jobs = @()
   if ($split) { $jobs = @(,@($files)) } else { $jobs = @($files | ForEach-Object { ,@($_) }) }
   try {
     foreach ($j in $jobs) {
+      if ($script:OpCancel -or $script:OpAborted) { break }
+      $n++; Set-Progress $n $jobs.Count ([IO.Path]::GetFileName($j[0]))
       $quoted = ($j | ForEach-Object { "`"$_`"" }) -join ' '
       if ($split) { Write-Log 'جارٍ تثبيت الأجزاء معا...'; $r = Invoke-Adb "install-multiple -r $quoted" }
       else { Write-Log "جارٍ تثبيت $([IO.Path]::GetFileName($j[0]))..."; $r = Invoke-Adb "install -r $quoted" }
       if ($r.Text -match '(?m)^Success') { $ok++; Write-Log 'النتيجة: نجح التثبيت.' }
-      else {
+      elseif (-not $script:OpAborted) {
         $fail++; Write-Fail 'فشل التثبيت' $r.Text
         $h = Get-OemHint $r.Text
         if ($h -and -not $hints.Contains($h)) { $hints.Add($h) }
@@ -1380,9 +1509,9 @@ function Install-Apks {
       [System.Windows.Forms.Application]::DoEvents()
     }
   } finally { Set-Busy $false }
-  Write-Log "انتهى التثبيت: نجح $ok، فشل $fail."
+  $alive = Complete-Op 'تثبيت APK' $ok $fail $jobs.Count
   if ($hints.Count) { Show-Info ("لم يكتمل التثبيت.`r`n`r`n" + ($hints -join "`r`n`r`n")) 'Warning' }
-  Load-Apps
+  if ($alive) { Load-Apps }
 }
 
 function Save-List {
@@ -1727,10 +1856,12 @@ function Start-SuspiciousScan {
   if (-not (Test-DeviceReady)) { return }
   if (-not $script:HelperReady) { Init-Helper }
   if (-not $script:HelperReady) { Show-Info 'الفحص يحتاج الأداة المساعدة على الجهاز، ولم تعمل. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
-  Set-Busy $true
+  Set-Busy $true 'فحص التطبيقات'
   Write-Log 'جارٍ فحص التطبيقات بحثا عن تطبيقات مشبوهة...'
   try { $res = @(Get-ScanFindings) } catch { Set-Busy $false; Write-Log ([string]$_); Show-Info 'تعذر إكمال الفحص. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
   Set-Busy $false
+  # فحص لم يكتمل لا تُعرض نتيجته، حتى لا يبدو جهازك سليما وهو لم يُفحص
+  if ($script:OpAborted) { Write-Log 'توقف الفحص قبل أن يكتمل، فلا نتيجة له.'; if ($script:OpHung) { Show-Hung }; return }
   $hi = @($res | Where-Object { $_.Level -eq 3 }).Count; $md = @($res | Where-Object { $_.Level -eq 2 }).Count
   Write-Log "انتهى الفحص: خطورة عالية $hi، متوسطة $md، ملاحظات $($res.Count - $hi - $md)."
   Show-ScanResult $res
@@ -1906,23 +2037,37 @@ function Get-InstalledApkItems {
 function Invoke-PullItems($Items, [string]$Dest) {
   # المسار المنتهي بالشرطة مثل D:\ يفسد علامة التنصيص في سطر الأوامر
   if ($Dest.EndsWith('\')) { $Dest += '.' }
-  $ok = 0; $fail = 0
+  $ok = 0; $fail = 0; $n = 0
   foreach ($it in $Items) {
+    if ($script:OpCancel -or $script:OpAborted) { break }
+    $n++; Set-Progress $n @($Items).Count ([string]$it.Name)
     if ($it.Package) {
       $r = Invoke-Adb "shell pm path --user 0 $($it.Package)"
       $paths = @(($r.Out -split "`r?`n") | Where-Object { $_ -match '^package:' } | ForEach-Object { $_.Substring(8).Trim() })
+      if ($script:OpAborted) { break }
       if ($paths.Count -eq 0) { $fail++; Write-Log "لا يوجد ملف APK: $($it.Package)"; continue }
-      if ($paths.Count -eq 1) { $pr = Invoke-Adb "pull `"$($paths[0])`" `"$(Join-Path $Dest ($it.Package + '.apk'))`""; $good = ($pr.Code -eq 0) }
+      if ($paths.Count -eq 1) {
+        $one = Join-Path $Dest ($it.Package + '.apk')
+        $pr = Invoke-Adb "pull `"$($paths[0])`" `"$one`""; $good = ($pr.Code -eq 0)
+        if ($pr.Killed) { Remove-Partial $one }
+      }
       else {
         $d = Join-Path $Dest $it.Package; New-Item -ItemType Directory -Path $d -Force | Out-Null
         $good = $true
-        foreach ($ap in $paths) { $pr = Invoke-Adb "pull `"$ap`" `"$d`""; if ($pr.Code -ne 0) { $good = $false } }
+        foreach ($ap in $paths) {
+          $pr = Invoke-Adb "pull `"$ap`" `"$d`""; if ($pr.Code -ne 0) { $good = $false }
+          if ($pr.Killed) { Remove-Partial (Join-Path $d ($ap -replace '^.*/', '')) }
+        }
       }
     } else {
       $pr = Invoke-Adb ("pull `"" + ($it.Path -replace '"', '\"') + "`" `"$Dest`"")
       $good = ($pr.Code -eq 0)
+      if ($pr.Killed) {
+        if ($it.Kind -eq 'dir') { Write-Log "توقف سحب المجلد في منتصفه، وقد يكون آخر ملف فيه ناقصا: $($it.Path)" }
+        else { Remove-Partial (Join-Path $Dest ([string]$it.Name)) }
+      }
     }
-    if ($good) { $ok++; Write-Log "سُحب: $($it.Path)" } else { $fail++; Write-Log "فشل السحب: $($it.Path) ← $($pr.Text)" }
+    if ($good) { $ok++; Write-Log "سُحب: $($it.Path)" } elseif (-not $script:OpAborted) { $fail++; Write-Log "فشل السحب: $($it.Path) ← $($pr.Text)" }
   }
   return @($ok, $fail)
 }
@@ -1991,6 +2136,16 @@ function Show-FileBrowser([string]$Shot) {
   $bClose = New-Btn 'إغلاق' $Theme.BgSecondary; $bClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($lblPlace, $cbPlace, $bUp, $bRef, $pathPanel, $fg, $lblStatus, $bPull, $bPush, $bClose))
   $f.CancelButton = $bClose
+  $fbBar = New-OpBar $f $null
+
+  # أثناء السحب والرفع يظهر شريط التقدم مكان الأزرار، وتتوقف بقية النافذة
+  $fbBusy = {
+    param([bool]$On, [string]$Title)
+    foreach ($c in @($cbPlace, $bUp, $bRef, $pathPanel, $fg, $bPull, $bPush, $bClose)) { $c.Enabled = -not $On }
+    if ($On) { $script:OpBar = $fbBar; $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; Set-Busy $true $Title }
+    else { Set-Busy $false; $script:OpBar = $mainOpBar; $f.Cursor = [System.Windows.Forms.Cursors]::Default }
+  }
+  $f.Add_FormClosing({ param($s2, $e2) if ($script:Busy) { Stop-Op; $e2.Cancel = $true } })
 
   $layout = {
     $W = $f.ClientSize.Width - (S 32); $x0 = (S 16); $y = (S 12); $h = (S 32)
@@ -2008,6 +2163,7 @@ function Show-FileBrowser([string]$Shot) {
     $bPush.SetBounds(($x0 + $W - 2 * $bw2 - (S 8)), $yb, $bw2, $h)
     $bClose.SetBounds($x0, $yb, (S 120), $h)
     $lblStatus.SetBounds(($x0 + (S 128)), $yb, ($W - 2 * $bw2 - (S 8) - (S 136)), $h)
+    $fbBar.SetBounds(($x0 - (S 4)), ($yb - (S 4)), ($W + (S 8)), ($h + (S 8)))
   }
   $f.Add_Resize($layout)
 
@@ -2078,10 +2234,11 @@ function Show-FileBrowser([string]$Shot) {
     if ($script:PullDir -and (Test-Path $script:PullDir)) { $dlg.SelectedPath = $script:PullDir }
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $script:PullDir = $dlg.SelectedPath
-    $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; $lblStatus.Text = "جارٍ سحب $($sel.Count) عنصر..."; $f.Refresh()
-    try { $res = Invoke-PullItems $sel $dlg.SelectedPath } finally { $f.Cursor = [System.Windows.Forms.Cursors]::Default }
-    Write-Log "انتهى السحب إلى ${script:PullDir}: نجح $($res[0])، فشل $($res[1])."
+    & $fbBusy $true 'سحب'
+    try { $res = Invoke-PullItems $sel $dlg.SelectedPath } finally { & $fbBusy $false }
     & $updateStatus
+    [void](Complete-Op "السحب إلى $($script:PullDir)" $res[0] $res[1] $sel.Count)
+    if ($res[0] -eq 0 -and $script:OpAborted) { return }
     if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process explorer.exe "`"$($script:PullDir)`"" }
   } })
   $bPush.Add_Click({ Safe {
@@ -2089,15 +2246,20 @@ function Show-FileBrowser([string]$Shot) {
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Multiselect = $true; $dlg.Title = 'اختر الملفات التي تُرفع إلى هذا المجلد في جهازك'
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
-    $f.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; $ok = 0; $fail = 0
+    $ok = 0; $fail = 0; $n = 0; $names = @($dlg.FileNames)
+    & $fbBusy $true 'رفع'
     try {
-      foreach ($fn in $dlg.FileNames) {
+      foreach ($fn in $names) {
+        if ($script:OpCancel -or $script:OpAborted) { break }
+        $n++; Set-Progress $n $names.Count ([IO.Path]::GetFileName($fn))
         $pr = Invoke-Adb ("push `"$fn`" `"" + ($script:FbPath -replace '"', '\"') + "`"")
-        if ($pr.Code -eq 0) { $ok++; Write-Log "رُفع إلى ${script:FbPath}: $([IO.Path]::GetFileName($fn))" } else { $fail++; Write-Log "فشل الرفع: $fn ← $($pr.Text)" }
+        if ($pr.Code -eq 0) { $ok++; Write-Log "رُفع إلى ${script:FbPath}: $([IO.Path]::GetFileName($fn))" }
+        elseif ($script:OpAborted) { Write-Log "توقف الرفع في منتصفه، وقد يبقى في جهازك ملف ناقص: $([IO.Path]::GetFileName($fn))" }
+        else { $fail++; Write-Log "فشل الرفع: $fn ← $($pr.Text)" }
       }
-    } finally { $f.Cursor = [System.Windows.Forms.Cursors]::Default }
-    Write-Log "انتهى الرفع: نجح $ok، فشل $fail."
-    [void](& $go $script:FbPath)
+    } finally { & $fbBusy $false }
+    & $updateStatus
+    if (Complete-Op 'الرفع' $ok $fail $names.Count) { [void](& $go $script:FbPath) }
   } })
 
   $f.Add_Shown({
@@ -2116,7 +2278,11 @@ function Show-FileBrowser([string]$Shot) {
       $cbPlace.SelectedIndex = 0
       & $fill ([pscustomobject]@{ Path = '/sdcard/'; Items = $demo; Error = '' })
       $fg.Rows[4].Cells[0].Value = $true; $fg.Rows[5].Cells[0].Value = $true; & $updateStatus
-      Save-Shot $this $Shot; $this.Close(); return
+      Save-Shot $this $Shot
+      & $fbBusy $true 'سحب'; Set-Progress 2 3 'نغمة الرنين.mp3'
+      Save-Shot $this ($Shot -replace '\.png$', '_progress.png')
+      & $fbBusy $false
+      $this.Close(); return
     }
     $cbPlace.SelectedIndex = 0
   })
@@ -2926,6 +3092,46 @@ $shellPanel.Controls.Add($lblShell, 0, 0)
 $shellPanel.Controls.Add($shellInput, 1, 0)
 $shellPanel.Controls.Add($bShell, 2, 0)
 
+# شريط التقدم: النص في اليمين، ثم الشريط، ثم زر الإيقاف في مكان زر «تنفيذ»
+function New-OpBar($Parent, $Follow) {
+  $bar = New-Object System.Windows.Forms.Panel
+  $bar.Dock = 'None'; $bar.Visible = $false; $bar.BackColor = $Parent.BackColor
+  $bar.Cursor = [System.Windows.Forms.Cursors]::Default
+  $lb = New-RtlLabel ''; $lb.Dock = 'None'
+  $tr = New-Object System.Windows.Forms.Panel
+  foreach ($c in @($lb, $tr)) { [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance').SetValue($c, $true, $null) }
+  $tr.Add_Paint({
+    param($s, $e)
+    $g = $e.Graphics; $g.Clear($s.Parent.BackColor)
+    Draw-Round $g $s.Width $s.Height (($s.Height - 1) / 2) $Theme.BgMuted $Theme.Border 1
+    if ($script:OpTotal -gt 1) {
+      $w = [int]($s.Width * [math]::Max(0, $script:OpNow - 1) / $script:OpTotal); $x = $s.Width - $w
+    } else {
+      # لا يُعرف المتبقي، فيتحرك جزء من الشريط من اليمين إلى اليسار
+      $w = [int]($s.Width / 4); $ms = 0; if ($script:OpClock) { $ms = $script:OpClock.ElapsedMilliseconds % 2000 }
+      $x = $s.Width - $w - [int](($s.Width - $w) * $ms / 2000)
+    }
+    if ($w -lt $s.Height) { return }
+    $path = New-RoundPath (New-Object System.Drawing.RectangleF($x, 0, ($w - 1), ($s.Height - 1))) (($s.Height - 1) / 2)
+    $br = New-Object System.Drawing.SolidBrush($Theme.Focus)
+    $g.FillPath($br, $path); $br.Dispose(); $path.Dispose()
+  })
+  $st = New-Btn 'إيقاف' $Theme.BgDanger; Set-BtnIcon $st 'stop-button'
+  $st.Add_Click({ Stop-Op })
+  Set-Tip $st 'يوقف العملية الجارية. التطبيق الذي بدأ حذفه أو تعطيله يكتمل أولا، ثم يتوقف البرنامج ولا ينفذ على البقية.'
+  $bar.Tag = @{ Label = $lb; Track = $tr; Stop = $st; Follow = $Follow }
+  $bar.Controls.AddRange(@($lb, $tr, $st))
+  $bar.Add_Resize({
+    $t = $this.Tag; $sw = (S 144); $h = (S 32); $th = (S 8)
+    $t.Stop.SetBounds((S 4), (S 4), $sw, $h)
+    $free = $this.Width - $sw - (S 24); $lw = [int]($free * 0.55)
+    $t.Label.SetBounds(($this.Width - (S 4) - $lw), (S 4), $lw, $h)
+    $t.Track.SetBounds(($sw + (S 16)), ((S 4) + [int](($h - $th) / 2)), [math]::Max(0, $free - $lw - (S 4)), $th)
+  })
+  $Parent.Controls.Add($bar)
+  return $bar
+}
+
 # السجل
 $logPanel = New-Object System.Windows.Forms.Panel
 $logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), (S 4))
@@ -2981,6 +3187,10 @@ $shellGrip.MinSize = (S 40); $shellGrip.MinExtra = (S 48)
 $bottomCard[1].Controls.Add($logPanel)
 $bottomCard[1].Controls.Add($shellGrip)
 $bottomCard[1].Controls.Add($shellPanel)
+$mainOpBar = New-OpBar $bottomCard[1] $shellPanel
+$script:OpBar = $mainOpBar
+$shellPanel.Add_Resize({ if ($mainOpBar.Visible) { $mainOpBar.Bounds = $shellPanel.Bounds } })
+$shellPanel.Add_LocationChanged({ if ($mainOpBar.Visible) { $mainOpBar.Bounds = $shellPanel.Bounds } })
 
 $mainGrip = New-Grip 'Bottom'
 $mainGrip.MinSize = (S 124); $mainGrip.MinExtra = (S 160)
@@ -3011,7 +3221,13 @@ $cbDevices.Add_SelectedIndexChanged({
   $script:Serial = $script:Serials[$i][0]
   $script:SerialState = $script:Serials[$i][1]
   $Table.Rows.Clear(); Render-Grid
-  if ($script:SerialState -eq 'device') { $script:IconsFor = $null; Safe { Load-DeviceInfo; Init-Helper; Load-Apps } }
+  if ($script:SerialState -eq 'device') { $script:IconsFor = $null; Safe {
+    Set-Busy $true 'الاتصال بالجهاز'
+    Load-DeviceInfo; Init-Helper
+    Set-Busy $false
+    if ($script:OpAborted) { if ($script:OpHung) { Show-Hung }; return }
+    Load-Apps
+  } }
   elseif ($script:SerialState -eq 'unauthorized') {
     $lblInfo.Text = 'وافق على نافذة السماح بتصحيح الأخطاء في جهازك، ثم اضغط تحديث الأجهزة.'
   } else { $lblInfo.Text = "حالة الجهاز: $($script:SerialState)" }
@@ -3123,10 +3339,10 @@ $runShell = {
   if (-not $c) { return }
   if ($script:ShellHist.Count -eq 0 -or $script:ShellHist[$script:ShellHist.Count - 1] -ne $raw) { $script:ShellHist.Add($raw) }
   $script:ShellHistAt = $script:ShellHist.Count
-  Set-Busy $true
+  Set-Busy $true 'أمر الجهاز'
   try {
     Write-Log "adb shell $c"
-    $r = Invoke-Adb "shell $c"
+    $r = Invoke-Adb "shell $c" -Raw
     if ($r.Text) { foreach ($ln in ($r.Text -split "`r?`n")) { Add-LogLine $ln } }
   } finally { Set-Busy $false }
   $tbShell.Text = ''
@@ -3191,6 +3407,11 @@ function Show-Preview {
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
   Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_clean.png')
+  # عملية جارية: شريط التقدم وزر الإيقاف
+  try {
+    Set-Busy $true 'حذف'; Set-Progress 12 50 'com.google.android.youtube'
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_progress.png')
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_perms_error.txt') } finally { Set-Busy $false }
   # قائمة الخيارات مفتوحة، وفيها التحقق من وجود تحديث
   try {
     $viewMenu.AutoClose = $false
@@ -3392,6 +3613,9 @@ Restore-UiState
 $form.Add_FormClosing({
   param($s, $e)
   if ($script:Busy -and -not (Ask-YesNo 'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟')) { $e.Cancel = $true; return }
+  # لا يُرسل أمر جديد إلى الجهاز بعد الإغلاق
+  if ($script:Busy) { $script:OpCancelAt = Get-Date; $script:OpCancel = $true; $script:OpAborted = $true }
+  $script:Closing = $true
   Save-UiState
   if ($script:Adb) {
     try {

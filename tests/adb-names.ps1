@@ -87,6 +87,7 @@ public class FakeAdbServer {
 
   // Only the listing command of the file browser: ls -la '<folder>' 2>&1
   string Shell(string cmd) {
+    if (cmd == "sleep 30") { Thread.Sleep(30000); return ""; }
     Match m = Regex.Match(cmd, "^ls -la '(.*)' 2>&1$");
     if (!m.Success) return "";
     string dir = Norm(m.Groups[1].Value.Replace("'\\''", "'"));
@@ -150,12 +151,13 @@ public class FakeAdbServer {
 $src = Get-Content "$Root/app/XQ55_ADB_Manager.ps1" -Raw -Encoding UTF8
 $tk = $null; $er = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
-$fn = @('Invoke-Adb', 'ConvertTo-DevicePath', 'Get-RemoteDir', 'Invoke-PullItems')
+$fn = @('Invoke-Adb', 'ConvertTo-DevicePath', 'Get-RemoteDir', 'Invoke-PullItems', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Remove-Partial')
 $parts = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $_.Name } | ForEach-Object { $_.Extent.Text })
 Check 'program functions found' ($parts.Count -eq $fn.Count) "found $($parts.Count) of $($fn.Count)"
 $code = $parts -join "`n"
 if ($OnWindows) { Add-Type -AssemblyName System.Windows.Forms } else { $code = $code.Replace('[System.Windows.Forms.Application]::DoEvents()', '$null') }
 . ([scriptblock]::Create($code))
+$script:OpBar = $null; $script:Busy = $false; $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false; $script:OpGrace = 10
 $script:Log = New-Object System.Collections.Generic.List[string]
 function Write-Log([string]$Text) { $script:Log.Add($Text); Say "      log: $Text" }
 
@@ -203,6 +205,18 @@ try {
   Check 'upload reports success' ($pr.Code -eq 0) $pr.Text
   $stored = $srv.GetFile("$Dir/رفع تجربة.txt")
   Check 'device received the uploaded file under its Arabic name' ($null -ne $stored -and [Text.Encoding]::UTF8.GetString($stored) -eq 'up')
+
+  # a device that does not answer, and the stop button
+  $script:Busy = $true; $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  $r = Invoke-Adb 'shell sleep 30' -Limit 2
+  Check 'a stuck command ends at its time limit' ($r.Killed -and $script:OpHung -and $sw.Elapsed.TotalSeconds -lt 10) "s=$($sw.Elapsed.TotalSeconds) $($r.Text)"
+  $script:OpAborted = $false; $script:OpHung = $false; $sw.Restart()
+  Stop-Op
+  $r = Invoke-Adb 'shell pm uninstall x'
+  Check 'a change that was asked for before the stop is not cut' (-not $r.Killed -and -not $script:OpAborted) $r.Text
+  $r = Invoke-Adb 'shell sleep 30'
+  Check 'nothing new is sent after the stop' ($r.Code -eq -1 -and -not $r.Killed -and $script:OpAborted -and $sw.Elapsed.TotalSeconds -lt 10)
+  $script:Busy = $false; $script:OpCancel = $false; $script:OpAborted = $false
 } finally {
   Say '      server log:'
   foreach ($l in $srv.GetLog()) { Say "        $l" }

@@ -15,10 +15,12 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-XqRule', 'Get-SafetyRank', 'Get-AppExplain', 'Get-Safety', 'Add-AppRow', 'Add-PcOnlyRows', 'Load-Apps', 'Get-SelectedPackages',
   'Get-HistoryFile', 'Add-OpHistory', 'Get-LastOperation', 'Undo-LastOperation', 'Invoke-OnSelected', 'Get-AppPermissions',
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
-  'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail')
+  'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail',
+  'Invoke-Adb', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Show-Hung', 'Complete-Op', 'Remove-Partial')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
   'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
-  'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear')
+  'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear',
+  'OpBar', 'OpCancel', 'OpCancelAt', 'OpAborted', 'OpHung', 'OpGrace', 'Closing')
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($st in $ast.EndBlock.Statements) {
   if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $st.Name) { $parts.Add($st.Extent.Text); continue }
@@ -29,7 +31,7 @@ foreach ($st in $ast.EndBlock.Statements) {
   }
   if ($st -is [System.Management.Automation.Language.IfStatementAst] -and ($st.Extent.Text -match '^if \(Test-Path \$(safetyFile|spyFile)\)')) { $parts.Add($st.Extent.Text) }
 }
-$code = ($parts -join "`n").Replace("'assets\", "'assets/").Replace('$PSScriptRoot', "'$Root/app'").Replace('[System.Windows.Forms.Application]::DoEvents()', '$null')
+$code = ($parts -join "`n").Replace("'assets\", "'assets/").Replace('$PSScriptRoot', "'$Root/app'").Replace('[System.Windows.Forms.Application]::DoEvents()', '(Invoke-Tick)')
 $missing = @($fn | Where-Object { $code -notmatch "function $([regex]::Escape($_))\b" })
 Check 'all tested functions found in the program' ($missing.Count -eq 0) ($missing -join ', ')
 . ([scriptblock]::Create($code))
@@ -37,7 +39,13 @@ Check 'all tested functions found in the program' ($missing.Count -eq 0) ($missi
 # ---------- stand-ins for the Windows parts ----------
 $script:Log = New-Object System.Collections.Generic.List[string]
 function Write-Log([string]$Text) { $script:Log.Add($Text); Write-Host "      log: $Text" }
-function Set-Busy($b) { }
+# stands for the window messages handled while a command runs; a test can press the stop button from it
+$script:Tick = $null
+function Invoke-Tick { if ($script:Tick) { & $script:Tick } }
+function Set-Busy([bool]$Busy, [string]$Title = '') {
+  if ($Busy) { $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false; $script:OpTitle = $Title }
+  $script:Busy = $Busy
+}
 function Apply-Filter { }
 function Render-Grid { }
 function Load-Icons { }
@@ -46,18 +54,6 @@ function Show-Info([string]$Text, [string]$Icon = '') { Write-Host "      info: 
 function Ask-YesNo([string]$Text) { return $true }
 function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) { return $true }
 function Test-DeviceReady { return $true }
-function Invoke-Adb {
-  param([string]$Arguments, [switch]$NoSerial)
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = 'adb'
-  if (-not $NoSerial -and $script:Serial) { $Arguments = "-s $($script:Serial) $Arguments" }
-  $psi.Arguments = $Arguments
-  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-  $p = [System.Diagnostics.Process]::Start($psi)
-  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
-  $p.WaitForExit()
-  return [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result; Text = ("$($o.Result) $($e.Result)").Trim() }
-}
 $Table = New-Object System.Data.DataTable
 foreach ($c in 'Label', 'Package', 'Type', 'Safety', 'State', 'Backup') { [void]$Table.Columns.Add($c, [string]) }
 [void]$Table.Columns.Add('Sel', [bool]); $Table.Columns['Sel'].SetOrdinal(0)
@@ -280,6 +276,44 @@ $up = "$P/رفع تجربة.txt"; Set-Content -Path $up -Value 'up'
 $pr = Invoke-Adb ("push `"$up`" `"" + ($D -replace '"', '\"') + "`"")
 Check 'upload to internal storage' ($pr.Code -eq 0 -and @((Get-RemoteDir $D).Items | Where-Object { $_.Name -eq 'رفع تجربة.txt' }).Count -eq 1) $pr.Text
 adb shell ("rm -rf " + (ConvertTo-DevicePath $D)) | Out-Null
+
+# ---------- stop button and time limit ----------
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+Set-Busy $true 'test'
+$r = Invoke-Adb 'shell sleep 30' -Limit 2
+Check 'a stuck command ends at its time limit' ($r.Code -eq -1 -and $r.Killed -and $script:OpHung -and $sw.Elapsed.TotalSeconds -lt 10) "s=$($sw.Elapsed.TotalSeconds)"
+$r = Invoke-Adb 'shell echo next'
+Check 'nothing is sent after a stuck command' ($r.Code -eq -1 -and -not $r.Killed -and $r.Out -eq '')
+Set-Busy $false
+$r = Invoke-Adb 'shell echo next'
+Check 'the next operation works again' ($r.Out.Trim() -eq 'next') $r.Text
+$sw.Restart()
+Set-Busy $true 'test'; $script:Tick = { if ($sw.Elapsed.TotalSeconds -gt 1) { Stop-Op } }
+$r = Invoke-Adb 'shell "echo part; sleep 30"' -Raw
+$script:Tick = $null; Set-Busy $false
+Check 'stop ends a running command and keeps its output' ($r.Killed -and $r.Out.Trim() -eq 'part' -and -not $script:OpHung -and $sw.Elapsed.TotalSeconds -lt 10) $r.Text
+
+Load-Apps
+$two = @($T, 'com.android.egg')
+if (-not (Row 'com.android.egg')) { $two = @($T, 'com.android.dreams.basic') }
+Select-Only $two
+$order = @(Get-SelectedPackages | ForEach-Object { $_.Package })
+Check 'two apps selected for the stop test' ($order.Count -eq 2) ($order -join ', ')
+$script:Log.Clear()
+Invoke-OnSelected 'تعطيل' { param($p) $x = & $ActDisable $p; Stop-Op; $x }
+Check 'stop finishes the current app and leaves the rest' (-not (Enabled $order[0]) -and (Enabled $order[1])) ($order -join ', ')
+Check 'stop is written in the log with its counts' (@($script:Log | Where-Object { $_ -match 'توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1' }).Count -eq 1)
+Undo-LastOperation
+Check 'an operation that was stopped can be undone' (Enabled $order[0])
+
+# stop is pressed while the backup before the uninstall is running
+Remove-Item (Get-BackupDir $T) -Recurse -Force -ErrorAction SilentlyContinue
+Select-Only @($T)
+$script:Tick = { if ($script:Busy -and -not $script:OpCancel -and $script:OpTitle -eq 'حذف') { Stop-Op } }
+Invoke-OnSelected 'حذف' $ActUninstall
+$script:Tick = $null
+Check 'stop during the backup keeps the app installed' (Installed $T)
+Check 'stop during the backup leaves no partial copy' (-not (Test-Path (Get-BackupDir $T)) -and -not (Test-Path ((Get-BackupDir $T) + '.new')))
 
 # ---------- cleanup ----------
 adb shell pm uninstall $T | Out-Null
