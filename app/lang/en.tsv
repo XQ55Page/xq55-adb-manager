@@ -1,0 +1,477 @@
+﻿# XQ55 ADB Manager: English text. Arabic literal<TAB>English literal, both exactly as written in the source. ⏎ is a line break
+'نظام'	'System'
+'مستخدم'	'User'
+'مفعّل'	'Enabled'
+'معطّل'	'Disabled'
+'محذوف للمستخدم'	'Deleted for user'
+'الملف غير موجود'	'File not found'
+'([:؛،])(\s)'	'([:؛،])(\s)'
+'خطأ: '	'Error: '
+' ، السطر '	', line '
+'توقفت العملية قبل هذا الأمر.'	'The operation stopped before this command.'
+'أُوقف الأمر بطلبك.'	'The command was stopped at your request.'
+'لم يرد الجهاز في الوقت المتوقع، فأُوقف الأمر.'	'The device did not answer in the expected time, so the command was stopped.'
+'الأداة المساعدة غير موجودة في مجلد helper بجانب البرنامج.'	'The helper is missing from the helper folder next to the program.'
+'تعذّر نقل الأداة المساعدة إلى الجهاز: '	'Could not copy the helper to the device: '
+'الأداة المساعدة تعمل على الجهاز.'	'The helper is running on the device.'
+'الأداة المساعدة لم تعمل: '	'The helper did not run: '
+'تحميل الأيقونات'	'Loading icons'
+'جارٍ تحميل الأيقونات...'	'Loading icons...'
+'توقف تحميل الأيقونات، والقائمة تعمل بدونها.'	'Icon loading stopped. The list works without icons.'
+"تم تحميل $($script:Icons.Count) أيقونة."	"Icons loaded: $($script:Icons.Count)"
+'جارٍ الإيقاف'	'Stopping'
+'جارٍ التنفيذ'	'Working'
+" $($script:OpNow) من $($script:OpTotal)"	" $($script:OpNow) of $($script:OpTotal)"
+'إيقاف'	'Stop'
+'لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.'	'Your device did not answer in the expected time, so the operation stopped.'
+"لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.`r`n`r`nأولا: افتح شاشة جهازك، ووافق على أي نافذة ظاهرة فيها.`r`nثانيا: افصل السلك وصله من جديد، أو أعد الاتصال اللاسلكي.`r`nثالثا: اضغط «تحديث الأجهزة»، ثم راجع حالة التطبيقات في القائمة."	"Your device did not answer in the expected time, so the operation stopped.`r`n`r`n1. Unlock your device and accept any window shown on it.`r`n2. Unplug the cable and plug it in again, or reconnect wirelessly.`r`n3. Press `"Refresh devices`", then check the state of the apps in the list."
+' بطلبك'	' at your request'
+"توقف «$Title»${who}: نجح $Ok، فشل $Fail، لم يُنفذ أو لم يكتمل $left."	"`"$Title`" stopped${who}: succeeded $Ok, failed $Fail, not run or not finished $left."
+"انتهى «$Title»: نجح $Ok، فشل $Fail."	"`"$Title`" finished: succeeded $Ok, failed $Fail."
+'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.'	'The desktop shortcut now opens this version without a command window.'
+'هل تريد اختصارا على سطح المكتب يحمل شعار XQ55 لتشغيل البرنامج منه في المرات القادمة؟'	'Would you like a desktop shortcut with the XQ55 logo to start the program next time?'
+'أُنشئ اختصار XQ55 ADB Manager على سطح المكتب.'	'The XQ55 ADB Manager shortcut was created on the desktop.'
+'تعذّر إنشاء الاختصار: '	'Could not create the shortcut: '
+'الشركة المصنعة تحمي هذا التطبيق، فلا يمكن تغييره عبر ADB.'	'The manufacturer protects this app, so it cannot be changed over ADB.'
+'النظام نفسه عطّل هذا التطبيق، ولا يستطيع ADB تفعيله. فعّله من إعدادات التطبيقات في جهازك إن وجدت ذلك.'	'The system itself disabled this app and ADB cannot enable it. Enable it from the app settings on your device if it is listed there.'
+'شاومي تمنع التثبيت من الكمبيوتر. فعّل «التثبيت عبر USB» في خيارات المطوّرين، ويحتاج ذلك حساب شاومي وشريحة اتصال، ثم أعد المحاولة ووافق على النافذة في جهازك.'	'Xiaomi blocks installing from a computer. Turn on "Install via USB" in Developer options, which needs a Xiaomi account and a SIM card, then try again and accept the window on your device.'
+'فعّل «التثبيت عبر USB» في خيارات المطوّرين، وقد يطلب جهازك كلمة مرور حساب vivo، ثم أعد المحاولة.'	'Turn on "Install via USB" in Developer options. Your device may ask for the vivo account password. Then try again.'
+'جهازك رفض التثبيت. راقب شاشة جهازك ووافق على نافذة التثبيت، ثم أعد المحاولة.'	'Your device refused the installation. Watch its screen, accept the install window, then try again.'
+'راقب شاشة جهازك واضغط تثبيت. وإن تكرر الرفض ففعّل «تعطيل مراقبة الأذونات» في آخر خيارات المطوّرين ثم أعد تشغيل جهازك.'	'Watch your device screen and tap Install. If it is refused again, turn on "Disable permission monitoring" at the end of Developer options, then restart your device.'
+'راقب شاشة جهازك واضغط تثبيت حين تظهر النافذة، ثم أعد المحاولة.'	'Watch your device screen, tap Install when the window appears, then try again.'
+'شاومي تمنع هذا الأمر حتى تفعّل «تصحيح أخطاء USB، إعدادات الأمان» في خيارات المطوّرين، ويحتاج ذلك حساب شاومي. فعّله ثم صل جهازك من جديد.'	'Xiaomi blocks this command until you turn on "USB debugging, Security settings" in Developer options, which needs a Xiaomi account. Turn it on, then reconnect your device.'
+'فعّل «تعطيل مراقبة الأذونات» في آخر خيارات المطوّرين، ثم أعد تشغيل جهازك وأعد المحاولة.'	'Turn on "Disable permission monitoring" at the end of Developer options, restart your device, then try again.'
+'نظام جهازك يمنع حذف هذا التطبيق، ويمكن تعطيله بدلا من ذلك.'	'Your device does not allow deleting this app. It can be disabled instead.'
+'نظام vivo يمنع تغيير هذا التطبيق عبر ADB.'	'The vivo system does not allow changing this app over ADB.'
+"$Msg ← $Text"	"$Msg → $Text"
+"السبب: $h"	"Reason: $h"
+'برنامج آخر في الكمبيوتر يشغل نسخة مختلفة من ADB فيتعارض مع هذا البرنامج.'	'Another program on this computer runs a different ADB version that conflicts with this program.'
+"نسخة ADB أخرى تعمل الآن من هذا المسار: $o"	"Another ADB is running from this path: $o"
+'برامج تعمل الآن قد تأخذ اتصال الجهاز: '	'These running programs may be holding the device connection: '
+'، '	', '
+'. أغلقها من شريط المهام ثم اضغط «تحديث الأجهزة».'	'. Close them from the taskbar, then press "Refresh devices".'
+'أغلق البرنامج الذي يستعمل نسخة ADB الأخرى ثم اضغط «تحديث الأجهزة».'	'Close the program that uses the other ADB, then press "Refresh devices".'
+'يعمل'	'working'
+"خطأ $($a.ConfigManagerErrorCode)"	"error $($a.ConfigManagerErrorCode)"
+'غير مسجل'	'not registered'
+'معرّف ADB مسجل'	'ADB identifier registered'
+'معرّف آخر غير معرّف ADB'	'an identifier other than the ADB one'
+"واجهة ADB في ويندوز: $($a.Name) | $vp | التعريف: $prov | الحالة: $st | المعرّف: $gt"	"ADB interface in Windows: $($a.Name) | $vp | driver: $prov | state: $st | identifier: $gt"
+'السبب: واجهة جهازك تعمل بتعريف ويندوز العام WinUSB، لكنها غير مسجلة بمعرّف ADB الذي تبحث عنه أداة adb، فلا تراها. هذا يحدث غالبا بعد تحديث من ويندوز. البرنامج يستطيع إصلاحها بإضافة معرّف ADB إليها، ويحتاج ذلك صلاحية المدير.'	'Reason: your device interface uses the generic Windows WinUSB driver, but it is not registered with the ADB identifier that the adb tool looks for, so adb cannot see it. This often happens after a Windows update. The program can fix it by adding the ADB identifier, which needs administrator permission.'
+'ويندوز يرى واجهة ADB لكن ADB لا يجد الجهاز. هذا يحدث إذا كان تعريف الشركة يحجز الواجهة لبرنامجها، أو إذا كانت الواجهة لبرنامج الشركة لا لـ ADB. جرّب: اضغط «تعريفات USB» وثبت تعريف Google، ثم في «إدارة الأجهزة» اضغط على الواجهة بزر الفأرة الأيمن واختر «تحديث برنامج التشغيل» ثم اختر تعريف Android ADB Interface. وإن ظهرت نافذة السماح في جهازك فوافق عليها.'	'Windows sees the ADB interface but ADB cannot find the device. This happens when the manufacturer driver reserves the interface for its own program, or when the interface belongs to that program and not to ADB. Try this: press "USB drivers" and install the Google driver, then in Device Manager right-click the interface, choose "Update driver" and pick Android ADB Interface. If a debugging window appears on your device, accept it.'
+'جهازك موصول لكن تعريف ADB غير مثبت أو لا يعمل: '	'Your device is connected but the ADB driver is missing or not working: '
+'. اضغط «تعريفات USB» وثبت التعريف ثم صل الجهاز من جديد.'	'. Press "USB drivers", install the driver, then reconnect the device.'
+'ويندوز يرى جهازك لكن بدون واجهة تصحيح الأخطاء ADB. تأكد أن «تصحيح أخطاء USB» مفعل في خيارات المطور. في أجهزة Honor وHuawei فعّل أيضا «السماح بتصحيح ADB في وضع الشحن فقط»، أو اسحب الإشعارات في جهازك واختر «نقل الملفات» بدل «الشحن فقط». وفي سامسونج أوقف «الحظر التلقائي» من الإعدادات ثم الأمان والخصوصية، لأنه يمنع أوامر USB.'	'Windows sees your device but without the ADB debugging interface. Make sure "USB debugging" is on in Developer options. On Honor and Huawei also turn on "Allow ADB debugging in charge only mode", or pull down the notifications and choose "Transfer files" instead of "Charge only". On Samsung turn off "Auto Blocker" in Settings, Security and privacy, because it blocks USB commands.'
+'الكمبيوتر لا يرى جهازك موصولا. جرّب سلكا آخر يدعم نقل البيانات ومنفذ USB آخر، فبعض الأسلاك للشحن فقط.'	'The computer does not see your device. Try another cable that supports data and another USB port, because some cables only charge.'
+'متصل'	'Connected'
+'بانتظار السماح من الجهاز'	'Waiting for approval on the device'
+'غير متجاوب'	'Not responding'
+'لا يوجد جهاز متصل. صِل الجهاز بكيبل USB مع تفعيل تصحيح أخطاء USB، وإن لم تفعّله بعد فاضغط «تفعيل وضع المطوّر» لترى الشرح.'	'No device connected. Connect the device with a USB cable and USB debugging turned on. If you have not turned it on yet, press "Developer mode" to see how.'
+'لم يُعثر على أي جهاز. جارٍ البحث عن السبب...'	'No device found. Looking for the reason...'
+"ويندوز يرى واجهة ADB في جهازك، لكنها غير مسجلة بمعرّف ADB فلا تراها أداة adb.`r`n`r`nهل تريد إصلاحها الآن؟ سيطلب ويندوز صلاحية المدير، ثم تُعاد تهيئة الواجهة. لا يُحذف شيء من التعريفات."	"Windows sees the ADB interface of your device, but it is not registered with the ADB identifier, so the adb tool cannot see it.`r`n`r`nDo you want to fix it now? Windows will ask for administrator permission, then the interface is restarted. No driver is removed."
+'جارٍ إصلاح واجهة ADB بصلاحية المدير...'	'Fixing the ADB interface with administrator permission...'
+'لم يتم الإصلاح لأن طلب صلاحية المدير لم يُقبل.'	'The fix was not applied because administrator permission was not granted.'
+'تعذّر الإصلاح. اتبع الطريقة اليدوية: «إدارة الأجهزة» ثم الواجهة ثم «تحديث برنامج التشغيل» واختر Android ADB Interface من تعريف Google.'	'The fix failed. Do it manually: open Device Manager, select the interface, choose "Update driver" and pick Android ADB Interface from the Google driver.'
+'تم إصلاح واجهة ADB. إن ظهرت نافذة السماح في جهازك فوافق عليها.'	'The ADB interface was fixed. If a debugging window appears on your device, accept it.'
+'إن لم يظهر جهازك بعد، افصله وصله من جديد ثم اضغط «تحديث الأجهزة».'	'If your device still does not appear, reconnect it, then press "Refresh devices".'
+'جهازك ينتظر السماح: افتح شاشته ووافق على نافذة «السماح بتصحيح أخطاء USB». إن لم تظهر النافذة: من خيارات المطور اضغط «إلغاء تفويضات تصحيح أخطاء USB» ثم افصل الجهاز وصله من جديد.'	'Your device is waiting for approval: unlock it and accept "Allow USB debugging". If the window does not appear, tap "Revoke USB debugging authorizations" in Developer options, then reconnect the device.'
+'تعذّرت قراءة معلومات الجهاز.'	'Could not read the device information.'
+"الشركة: $($v[0].Trim())   •   الطراز: $($v[1].Trim())   •   إصدار أندرويد: $($v[2].Trim())   •   مستوى SDK: $sdk"	"Manufacturer: $($v[0].Trim())   •   Model: $($v[1].Trim())   •   Android version: $($v[2].Trim())   •   SDK level: $sdk"
+"`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."	"`r`nAndroid 17 or later: apps are deleted through the helper. If the system refuses, the app is disabled instead."
+' تنبيه: في شاومي مع HyperOS قد يُمنع التعطيل أيضا.'	' Note: Xiaomi with HyperOS may block disabling too.'
+"الجهاز: $($v[1].Trim()) - أندرويد $($v[2].Trim()) - SDK $sdk"	"Device: $($v[1].Trim()) - Android $($v[2].Trim()) - SDK $sdk"
+'لا يوجد جهاز محدد.'	'No device selected.'
+'الجهاز غير جاهز. إن ظهرت في جهازك نافذة السماح بتصحيح الأخطاء فاضغط سماح، ثم اضغط تحديث الأجهزة.'	'The device is not ready. If a debugging window appears on your device, tap Allow, then press Refresh devices.'
+'على الجهاز'	'On device'
+'على الكمبيوتر'	'On computer'
+'على الجهاز والكمبيوتر'	'On device and computer'
+"فشل التثبيت من النسخة الاحتياطية: $($p.Package)"	"Installing from the backup failed: $($p.Package)"
+'بحذر'	'Caution'
+'خطر'	'Danger'
+'معتمد XQ55'	'XQ55 approved'
+'مرتبط بخدمة المودم في أجهزة Pixel. حذفه قد يؤثر على الشبكة والاتصال.'	'Linked to the modem service on Pixel devices. Deleting it may affect the network and calls.'
+'يحمل إعدادات حساس البصمة تحت الشاشة. حذفه قد يفسد البصمة.'	'Holds the settings of the under-display fingerprint sensor. Deleting it may break the fingerprint reader.'
+'وحدة من وحدات النظام التي تحدثها Google، ويعتمد عليها جزء من خدمات الخصوصية.'	'A system module updated by Google. Part of the privacy services depends on it.'
+'تابع لخدمة صحة البطارية في Pixel. حذفه قد يغير إدارة البطارية.'	'Part of the Battery Health service on Pixel. Deleting it may change battery management.'
+'وحدة من وحدات النظام التي تحدثها Google وتخص خصوصية الإعلانات، وبعض التطبيقات قد تعتمد عليها.'	'A system module updated by Google for ad privacy. Some apps may depend on it.'
+'خدمة الاتصال التكيفي. تعالج مشكلات الاتصال وتبدل بين Wi-Fi وبيانات الجوال للحصول على أفضل اتصال مع توفير البطارية.'	'Adaptive connectivity service. It handles connection problems and switches between Wi-Fi and mobile data for the best connection while saving battery.'
+'سجل المواقع والمخطط الزمني في خرائط Google يتوقف بعد حذفه.'	'Location history and Timeline in Google Maps stop after deleting it.'
+'يقرأ بطاقات NFC ويفتح محتواها، وحذفه يوقف قراءة هذه البطاقات.'	'Reads NFC tags and opens their content. Deleting it stops reading these tags.'
+'حزمة تتبع إصدار وحدات النظام التي تصل عبر تحديثات نظام Google Play، وحذفها قد يؤثر على هذه التحديثات.'	'Tracks the version of the system modules delivered by Google Play system updates. Deleting it may affect those updates.'
+'خدمة إعداد الشبكة من المشغل، وبعض المشغلين يحتاجونها لتفعيل خدمات الشبكة.'	'Network setup service from the carrier. Some carriers need it to activate network services.'
+'مرتبط بتنبيهات الطوارئ الحكومية. حذفه قد يوقف وصولها أو يغير إعداداتها.'	'Linked to government emergency alerts. Deleting it may stop them or change their settings.'
+'حزمة إعدادات تغير سلوك جزء آخر من النظام. حذفها يعيد تلك الإعدادات إلى قيمها الأصلية، والنتيجة تختلف من جهاز لآخر.'	'A settings package that changes how another part of the system behaves. Deleting it returns those settings to their original values, and the result differs between devices.'
+"التطبيق: $Label"	"App: $Label"
+"الحزمة: $Pkg"	"Package: $Pkg"
+'أمان الحذف: خطر. هذه حزمة أساسية للنظام، والبرنامج يمنع حذفها وتعطيلها دائما.'	'Delete safety: Danger. This is a core system package, and the program never allows deleting or disabling it.'
+'أمان الحذف: معتمد XQ55. راجعه XQ55 ويمكن حذفه بدون مشاكل، ويمكن استعادته من زر استعادة المحذوفات إن احتجت إليه.'	'Delete safety: XQ55 approved. XQ55 reviewed it and it can be deleted without problems. You can bring it back with the Restore deleted button if you need it.'
+'أمان الحذف: خطر. حذفه أو تعطيله قد يُخل بالنظام أو يمنع تشغيل الجهاز، وهو مقفل حتى تفتح القفل.'	'Delete safety: Danger. Deleting or disabling it may damage the system or stop the device from starting. It is locked until you unlock it.'
+'أمان الحذف: بحذر. القائمة المجتمعية تعدّه آمنا، لكن XQ55 لا يعتمد تصنيفها الآمن، فلم يُصنَّف آمنا.'	'Delete safety: Caution. The community list calls it safe, but XQ55 does not rely on that rating.'
+'أمان الحذف: بحذر. القائمة تعدّه قابلا للحذف، لكن وصفه يذكر تحذيرا أو اعتمادا عليه أو شكا، فلم يُصنَّف آمنا.'	'Delete safety: Caution. The list calls it removable, but its description mentions a warning, a dependency or a doubt.'
+'أمان الحذف: بحذر. حذفه قد يوقف ميزة تعتمد عليها.'	'Delete safety: Caution. Deleting it may stop a feature that depends on it.'
+'أمان الحذف: غير مصنّف. التطبيق ليس في القائمة المجتمعية.'	'Delete safety: not rated. The app is not in the community list.'
+'مراجعة XQ55: '	'XQ55 review: '
+'الوصف من القائمة المجتمعية:'	'Description from the community list:'
+'قراءة التطبيقات'	'Reading apps'
+'جارٍ تحميل قائمة التطبيقات...'	'Loading the app list...'
+'الأداة المساعدة لم تُرجع القائمة: '	'The helper did not return the list: '
+'تعذّرت قراءة القائمة: '	'Could not read the list: '
+'توقفت قراءة التطبيقات. اضغط «عرض تطبيقات الجهاز» للمحاولة من جديد.'	'Reading the apps stopped. Press "Show apps" to try again.'
+"تم تحميل $count تطبيق."	"Apps loaded: $count"
+"تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly"	"Deleted apps with a backup on this computer: $pcOnly"
+"المعروض: $($Table.DefaultView.Count)   •   المحدد: $sel"	"Shown: $($Table.DefaultView.Count)   •   Selected: $sel"
+'لا توجد عملية حذف أو تعطيل مسجلة لهذا الجهاز للتراجع عنها.'	'There is no recorded delete or disable operation to undo on this device.'
+"آخر عملية كانت في $($op.Time)، وفيها $($op.Items.Count) تطبيق:`r`n`r`n$names"	"The last operation was on $($op.Time). Number of apps: $($op.Items.Count)`r`n`r`n$names"
+"`r`n... و$($op.Items.Count - 15) غيرها"	"`r`n... and $($op.Items.Count - 15) more"
+"`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"	"`r`n`r`nDeleted apps will be restored and disabled apps enabled. Continue?"
+'التراجع'	'Undo'
+'التراجع عن آخر عملية'	'Undo last operation'
+"لم يعد $fail تطبيق. السبب مكتوب في السجل أسفل النافذة، ويمكنك الضغط على «التراجع عن آخر عملية» مرة أخرى لإعادة المحاولة."	"Apps that did not come back: $fail. The reason is in the log at the bottom of the window. You can press `"Undo last operation`" again to retry."
+"تحذير شديد: قد يتوقف جهازك عن العمل"	"Serious warning: your device may stop working"
+"اخترت $($danger.Count) تطبيق مصنف «خطر». هذه التطبيقات جزء من نظام جهازك نفسه، وليست تطبيقات عادية.`r`n`r`n$Title هذه التطبيقات قد يجعل جهازك يعلق عند التشغيل ولا يفتح، أو يفقد الشبكة أو الاتصال أو الشاشة. إذا حدث ذلك فقد لا يمكن إصلاحه إلا بإعادة ضبط المصنع، وإعادة ضبط المصنع تمسح كل صورك ورسائلك وبياناتك.`r`n`r`nإذا لم تكن تعرف ما هذا التطبيق بالضبط فلا تكمل، واضغط «إلغاء»."	"Apps rated `"Danger`" in your selection: $($danger.Count). They are part of your device system, not ordinary apps.`r`n`r`nThe action `"$Title`" on these apps may leave your device stuck at startup, or without network, calls or display. If that happens, only a factory reset may fix it, and a factory reset erases all your photos, messages and data.`r`n`r`nIf you do not know exactly what an app is, do not continue. Press `"Cancel`"."
+"تنبيه: قد تتوقف ميزة تستخدمها"	"Note: a feature you use may stop"
+"اخترت $($warn.Count) تطبيق مصنف «بحذر». $Title هذه التطبيقات قد يوقف ميزة تستخدمها، مثل الإشعارات أو الحساب أو المزامنة أو الكاميرا.`r`n`r`nإذا لاحظت مشكلة بعد ذلك تستطيع إعادتها من زر «التراجع عن آخر عملية» أو «استعادة المحذوف»."	"Apps rated `"Caution`" in your selection: $($warn.Count). The action `"$Title`" on these apps may stop a feature you use, such as notifications, accounts, sync or the camera.`r`n`r`nIf you notice a problem later, bring them back with `"Undo last operation`" or `"Restore deleted`"."
+'فهمت أن جهازي قد يتوقف عن العمل، وأتحمل المسؤولية'	'I understand my device may stop working, and I take responsibility'
+'إلغاء، لا أريد'	'Cancel'
+"$Title رغم التحذير"	"$Title anyway"
+"وافق المستخدم على $Title $($danger.Count) تطبيق مصنف خطر."	"The user agreed to: $Title. Apps rated Danger: $($danger.Count)."
+'لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.'	'No app selected. Tick the apps first.'
+"هذه حزم أساسية للنظام ولن يُنفّذ عليها الإجراء:`r`n"	"These are core system packages and the action will not run on them:`r`n"
+"هذه التطبيقات مصنفة «خطر» وهي مقفلة، فلن يُنفّذ عليها الإجراء:`r`n`r`n"	"These apps are rated `"Danger`" and are locked, so the action will not run on them:`r`n`r`n"
+"`r`n`r`nلحذفها أو تعطيلها اضغط أولا «فتح قفل التطبيقات الخطرة» أسفل الأزرار."	"`r`n`r`nTo delete or disable them, first press `"Unlock dangerous apps`" below the buttons."
+"سيُنفّذ «$Title» على $($pkgs.Count) تطبيق:`r`n`r`n"	"The action `"$Title`" will run. Number of apps: $($pkgs.Count)`r`n`r`n"
+"`r`n... و$($pkgs.Count - 15) غيرها"	"`r`n... and $($pkgs.Count - 15) more"
+"`r`n`r`nهل تتابع؟"	"`r`n`r`nContinue?"
+"اسم حزمة غير صالح: $($p.Package)"	"Invalid package name: $($p.Package)"
+"عُطّل: $($p.Package)"	"Disabled: $($p.Package)"
+"فشل التعطيل: $($p.Package)"	"Disabling failed: $($p.Package)"
+"فُعّل: $($p.Package)"	"Enabled: $($p.Package)"
+"فشل التفعيل: $($p.Package)"	"Enabling failed: $($p.Package)"
+"حُفظت نسخة احتياطية على الكمبيوتر: $($p.Package)"	"Backup saved on this computer: $($p.Package)"
+"تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"	"The backup could not be saved, so the app was not deleted: $($p.Package)"
+"طُلب الإيقاف قبل الحذف، فلم يُحذف: $($p.Package)"	"Stop was pressed before deleting, so the app was not deleted: $($p.Package)"
+"حُذف: $($p.Package)"	"Deleted: $($p.Package)"
+"لم يكتمل الحذف: $($p.Package) ← $($h.Text)"	"Deleting did not finish: $($p.Package) → $($h.Text)"
+"الأداة المساعدة لم تحذفه: $($p.Package) ← $($h.Text)"	"The helper did not delete it: $($p.Package) → $($h.Text)"
+"حُذف للمستخدم الحالي: $($p.Package)"	"Deleted for the current user: $($p.Package)"
+"محذوف من قبل: $($p.Package)"	"Already deleted: $($p.Package)"
+"أندرويد 17 منع الحذف، فعُطّل بدلا منه: $($p.Package)"	"Android 17 refused to delete it, so it was disabled instead: $($p.Package)"
+"تعذّر الحذف، فعُطّل بدلا منه: $($p.Package)"	"It could not be deleted, so it was disabled instead: $($p.Package)"
+"سبب منع الحذف: $hint"	"Why deleting was refused: $hint"
+"فشل الحذف والتعطيل: $($p.Package)"	"Deleting and disabling failed: $($p.Package)"
+"فشل الحذف: $($p.Package)"	"Deleting failed: $($p.Package)"
+"استُعيد لكن تعذّر تفعيله: $($p.Package)"	"Restored, but it could not be enabled: $($p.Package)"
+"استُعيد من النسخة الاحتياطية على الكمبيوتر: $($p.Package)"	"Restored from the backup on this computer: $($p.Package)"
+"استُعيد: $($p.Package)"	"Restored: $($p.Package)"
+"فشلت الاستعادة: $($p.Package)"	"Restoring failed: $($p.Package)"
+"أُوقف: $($p.Package)"	"Stopped: $($p.Package)"
+"فشل الإيقاف: $($p.Package) ← $($r.Text)"	"Force stop failed: $($p.Package) → $($r.Text)"
+"مُسحت بياناته: $($p.Package)"	"Data cleared: $($p.Package)"
+"فشل مسح البيانات: $($p.Package)"	"Clearing data failed: $($p.Package)"
+'لم تحدد أي تطبيق.'	'No app selected.'
+'اختر مجلد حفظ ملفات APK'	'Choose the folder for the APK files'
+'استخراج APK'	'Extract APK'
+"لا يوجد ملف APK: $($p.Package) ← $($r.Text)"	"No APK file: $($p.Package) → $($r.Text)"
+"فشل سحب ${ap}: $($p.Package) ← $($pr.Text)"	"Pulling ${ap} failed: $($p.Package) → $($pr.Text)"
+"حُفظ في ${dest}: $($p.Package)"	"Saved in ${dest}: $($p.Package)"
+'اختر ملف APK أو أكثر'	'Choose one or more APK files'
+'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'	'Are these files parts of one Split APK app? Choose Yes to install them together as one app, or No to install each file as a separate app.'
+'تثبيت APK'	'Install APK'
+'جارٍ تثبيت الأجزاء معا...'	'Installing the parts together...'
+"جارٍ تثبيت $([IO.Path]::GetFileName($j[0]))..."	"Installing $([IO.Path]::GetFileName($j[0]))..."
+'النتيجة: نجح التثبيت.'	'Result: installed.'
+'فشل التثبيت'	'Installing failed'
+"لم يكتمل التثبيت.`r`n`r`n"	"The installation did not finish.`r`n`r`n"
+'لم تحدد أي تطبيق لحفظه في القائمة.'	'No app selected to save in the list.'
+'قائمة نصية (*.txt)|*.txt'	'Text list (*.txt)|*.txt'
+"حُفظت قائمة من $($pkgs.Count) تطبيق في $($dlg.FileName)"	"List saved in $($dlg.FileName). Number of apps: $($pkgs.Count)"
+'حمّل قائمة التطبيقات من الجهاز أولا.'	'Load the app list from the device first.'
+"القائمة فيها $($wanted.Count) حزمة، وُجد منها في الجهاز $found وحُددت."	"Packages in the list: $($wanted.Count). Found on the device and selected: $found."
+'الاتصال عبر Wi-Fi'	'Wi-Fi connection'
+"في جهازك: الإعدادات ← خيارات المطوّر ← تصحيح الأخطاء اللاسلكي ← إقران الجهاز باستخدام رمز الإقران.`r`nأولا: أدخل عنوان الإقران والرمز الظاهرين ثم اضغط إقران.`r`nثانيا: أدخل عنوان الاتصال الظاهر أعلى شاشة تصحيح الأخطاء اللاسلكي ثم اضغط اتصال.`r`nالجهاز والكمبيوتر يجب أن يكونا على نفس الشبكة."	"On your device: Settings → Developer options → Wireless debugging → Pair device with pairing code.`r`n1. Enter the pairing address and code shown there, then press Pair.`r`n2. Enter the connection address shown at the top of the Wireless debugging screen, then press Connect.`r`nThe device and the computer must be on the same network."
+'عنوان الإقران IP:Port'	'Pairing address IP:Port'
+'رمز الإقران'	'Pairing code'
+'عنوان الاتصال IP:Port'	'Connect address IP:Port'
+'إقران'	'Pair'
+'اتصال'	'Connect'
+'إغلاق'	'Close'
+'تحقق من عنوان الإقران ورمز الإقران.'	'Check the pairing address and the pairing code.'
+'الإقران: '	'Pairing: '
+'تحقق من عنوان الاتصال.'	'Check the connection address.'
+'الاتصال: '	'Connection: '
+'الكاميرا'	'Camera'
+'الميكروفون'	'Microphone'
+'الموقع الدقيق'	'Precise location'
+'الموقع التقريبي'	'Approximate location'
+'الموقع في الخلفية'	'Background location'
+'قراءة جهات الاتصال'	'Read contacts'
+'تعديل جهات الاتصال'	'Edit contacts'
+'الحسابات'	'Accounts'
+'قراءة التقويم'	'Read calendar'
+'تعديل التقويم'	'Edit calendar'
+'حالة الهاتف'	'Phone state'
+'أرقام الهاتف'	'Phone numbers'
+'إجراء المكالمات'	'Make calls'
+'الرد على المكالمات'	'Answer calls'
+'قراءة سجل المكالمات'	'Read call log'
+'تعديل سجل المكالمات'	'Edit call log'
+'إرسال الرسائل'	'Send SMS'
+'استقبال الرسائل'	'Receive SMS'
+'قراءة الرسائل'	'Read SMS'
+'استقبال رسائل الوسائط'	'Receive MMS'
+'قراءة الملفات'	'Read files'
+'كتابة الملفات'	'Write files'
+'الصور'	'Photos'
+'الفيديو'	'Videos'
+'الصوتيات'	'Audio'
+'الصور المختارة'	'Selected photos'
+'موقع التصوير في الصور'	'Photo location'
+'الإشعارات'	'Notifications'
+'مستشعرات الجسم'	'Body sensors'
+'مستشعرات الجسم في الخلفية'	'Background body sensors'
+'النشاط البدني'	'Physical activity'
+'الاتصال بأجهزة بلوتوث'	'Connect to Bluetooth devices'
+'البحث عن أجهزة بلوتوث'	'Find Bluetooth devices'
+'الظهور لأجهزة بلوتوث'	'Visible to Bluetooth devices'
+'أجهزة Wi-Fi القريبة'	'Nearby Wi-Fi devices'
+'أجهزة UWB القريبة'	'Nearby UWB devices'
+'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.'	'Tick one app only to see its permissions.'
+'التطبيق محذوف للمستخدم الحالي، فلا صلاحيات له الآن.'	'The app is deleted for the current user, so it has no permissions now.'
+"صلاحيات $($p.Label)"	"Permissions of $($p.Label)"
+'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'	'Click a box to grant or revoke the permission at once. The list shows the permissions the app requests and that can be controlled.'
+'مسموح'	'Allowed'
+'الصلاحية'	'Permission'
+'الاسم في النظام'	'System name'
+'هذا التطبيق لا يطلب صلاحيات يمكن التحكم فيها.'	'This app requests no permissions that can be controlled.'
+"سُحبت صلاحية $perm من $($p.Package)"	"Permission $perm revoked from $($p.Package)"
+"مُنحت صلاحية $perm لـ $($p.Package)"	"Permission $perm granted to $($p.Package)"
+"لم يقبل النظام تغيير هذه الصلاحية:`r`n"	"The system did not accept this permission change:`r`n"
+'رسائل الوسائط'	'MMS messages'
+'سجل المكالمات'	'Call log'
+'مراقبة المكالمات الصادرة'	'Monitor outgoing calls'
+'جهات الاتصال'	'Contacts'
+'رقم الهاتف'	'Phone number'
+'حساسات الجسم'	'Body sensor data'
+'الملفات'	'Files'
+'عالية'	'High'
+'متوسطة'	'Medium'
+'ملاحظة'	'Note'
+'الأداة المساعدة لم تُرجع بيانات الفحص: '	'The helper did not return the check data: '
+"مدرج في قائمة تطبيقات التجسس المعروفة باسم $spy."	"Listed as known stalkerware under the name $spy."
+'يتحكم في الجهاز كاملا بصفة مالك الجهاز Device Owner. هذا طبيعي فقط في أجهزة الشركات.'	'Controls the whole device as Device Owner. This is normal only on company devices.'
+'يدير ملف عمل أو ملفا مراقبا في الجهاز Profile Owner.'	'Manages a work or supervised profile on the device as Profile Owner.'
+'مسؤول جهاز Device Admin، فيصعب حذفه ويستطيع قفل الجهاز أو مسح بياناته.'	'Is a Device Admin, so it is hard to delete and can lock the device or erase its data.'
+'مفعل له خدمة إمكانية الوصول، فيستطيع قراءة كل ما على الشاشة والضغط بدلا منك.'	'Its accessibility service is on, so it can read everything on the screen and tap for you.'
+'يقرأ كل إشعاراتك وما فيها من رسائل ورموز تحقق.'	'Reads all your notifications, including messages and verification codes.'
+'لوحة مفاتيح من خارج النظام، ترى كل ما تكتبه ومنه كلمات المرور.'	'A third-party keyboard that sees everything you type, including passwords.'
+'هو تطبيق الرسائل الافتراضي، فيقرأ كل رسائلك ويرسل باسمك.'	'Is the default SMS app, so it reads all your messages and sends in your name.'
+'شبكة VPN دائمة، فكل إنترنت الجهاز يمر عبره.'	'An always-on VPN, so all internet traffic passes through it.'
+'يعرف التطبيقات التي تستخدمها ومتى تستخدمها.'	'Knows which apps you use and when.'
+'مسموح له بتثبيت تطبيقات أخرى.'	'Is allowed to install other apps.'
+'يستطيع الظهور فوق التطبيقات الأخرى.'	'Can appear on top of other apps.'
+'اسم حزمته يشبه حزم النظام، لكنه ليس من النظام ولم يُثبت من متجر.'	'Its package name looks like a system package, but it is not part of the system and was not installed from a store.'
+'(?i)^(system|android|settings|update|system ?update|google ?services?|services?|wi-?fi|sync|security|الإعدادات|إعدادات|النظام|تحديث|تحديث النظام|خدمات|خدمة)( |$)'	'(?i)^(system|android|settings|update|system ?update|google ?services?|services?|wi-?fi|sync|security|الإعدادات|إعدادات|النظام|تحديث|تحديث النظام|خدمات|خدمة)( |$)'
+"اسمه $($a.Label) يوحي بأنه جزء من النظام، لكنه ليس من النظام."	"Its name $($a.Label) suggests it is part of the system, but it is not."
+'يملك صلاحيات مراقبة: '	'Holds monitoring permissions: '
+'مخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس.'	'Hidden, with no icon in the app list, yet it holds sensitive permissions. This is the clearest sign of stalkerware.'
+'ليس له أيقونة في قائمة التطبيقات.'	'Has no icon in the app list.'
+'يجمع أكثر من صلاحية مراقبة عالية، ولم يُثبت من متجر.'	'Holds several strong monitoring permissions and was not installed from a store.'
+"ثُبّت بواسطة $($a.Installer) وليس من متجر معروف."	"Installed by $($a.Installer), not by a known store."
+'ثُبّت من ملف أو من كمبيوتر وليس من متجر.'	'Installed from a file or a computer, not from a store.'
+'الفحص يحتاج الأداة المساعدة على الجهاز، ولم تعمل. افصل الجهاز وصله من جديد ثم حاول.'	'The check needs the helper on the device, and it did not run. Reconnect the device, then try again.'
+'فحص التطبيقات'	'Checking apps'
+'جارٍ فحص التطبيقات بحثا عن تطبيقات مشبوهة...'	'Checking for suspicious apps...'
+'تعذر إكمال الفحص. افصل الجهاز وصله من جديد ثم حاول.'	'The check could not finish. Reconnect the device, then try again.'
+'توقف الفحص قبل أن يكتمل، فلا نتيجة له.'	'The check stopped before it finished, so there is no result.'
+"انتهى الفحص: خطورة عالية $hi، متوسطة $md، ملاحظات $($res.Count - $hi - $md)."	"Check finished: high risk $hi, medium $md, notes $($res.Count - $hi - $md)."
+'فحص التطبيقات المشبوهة'	'Suspicious apps check'
+"تحذير: وُجد $hi تطبيق مشبوه بدرجة عالية"	"Warning: suspicious apps with high risk: $hi"
+"تنبيه: $md تطبيق يملك صلاحيات حساسة، راجعها"	"Note: apps with sensitive access to review: $md"
+'لم يُعثر على تطبيق مشبوه'	'No suspicious app found'
+'الفحص يبحث عن تطبيقات التجسس المعروفة، والتطبيقات المخفية بلا أيقونة، والتطبيقات التي تنتحل اسم النظام، والتطبيقات التي تملك صلاحيات أعلى من الطبيعي. ظهور تطبيق هنا لا يعني أنه ضار، فاقرأ السبب واسأل نفسك: هل ثبته أنا وهل أعرفه؟ وعدم ظهور شيء لا يضمن خلو الجهاز تماما.'	'The check looks for known stalkerware, hidden apps without an icon, apps that pretend to be part of the system, and apps with more access than normal. An app shown here is not necessarily harmful, so read the reason and ask yourself: did I install it, and do I know it? An empty result does not guarantee that the device is completely clean.'
+"`r`n`r`nإذا وجدت تطبيقا لا تعرفه بدرجة عالية فحدده ثم اضغط «تعطيل»، وغيّر كلمة مرور حسابك في Google من جهاز آخر."	"`r`n`r`nIf you find a high risk app you do not know, select it and press `"Disable`", then change your Google account password from another device."
+'الخطورة'	'Risk'
+'التطبيق'	'App'
+'اسم الحزمة'	'Package name'
+'السبب'	'Reason'
+'تحديدها في القائمة'	'Select them in the list'
+'حفظ التقرير'	'Save report'
+"حُدد $marked تطبيق من نتيجة الفحص. راجعها ثم اختر الإجراء."	"Apps selected from the check result: $marked. Review them, then choose an action."
+'ملف نصي (*.txt)|*.txt'	'Text file (*.txt)|*.txt'
+'XQ55 فحص التطبيقات '	'XQ55 app check '
+"$AppName $AppVersion - فحص التطبيقات المشبوهة"	"$AppName $AppVersion - Suspicious apps check"
+"حُفظ تقرير الفحص: $($dlg.FileName)"	"Check report saved: $($dlg.FileName)"
+'التخزين الداخلي'	'Internal storage'
+'التنزيلات'	'Downloads'
+'الصور والفيديو'	'Photos and videos'
+'النغمات المحفوظة'	'Saved ringtones'
+'نغمات النظام'	'System ringtones'
+'نغمات الشركة'	'Manufacturer ringtones'
+'خطوط النظام'	'System fonts'
+'خطوط الشركة'	'Manufacturer fonts'
+'التطبيقات المثبتة'	'Installed apps'
+'تطبيقات النظام'	'System apps'
+'تطبيقات النظام الأساسية'	'Core system apps'
+'تطبيقات الشركة'	'Manufacturer apps'
+'مجلد'	'Folder'
+'اختصار'	'Shortcut'
+'ملف'	'File'
+'تطبيق'	'App'
+'تطبيق نظام'	'System app'
+'لا توجد صلاحية لقراءة هذا المجلد. الملفات المحمية في أندرويد لا تُقرأ بدون روت.'	'No permission to read this folder. Protected files in Android cannot be read without root.'
+'هذا المجلد غير موجود في جهازك.'	'This folder does not exist on your device.'
+"لا يوجد ملف APK: $($it.Package)"	"No APK file: $($it.Package)"
+"توقف سحب المجلد في منتصفه، وقد يكون آخر ملف فيه ناقصا: $($it.Path)"	"Pulling the folder stopped midway, and its last file may be incomplete: $($it.Path)"
+"سُحب: $($it.Path)"	"Pulled: $($it.Path)"
+"فشل السحب: $($it.Path) ← $($pr.Text)"	"Pulling failed: $($it.Path) → $($pr.Text)"
+'ملفات الجهاز'	'Device files'
+'المكان:'	'Place:'
+'للأعلى'	'Up'
+'تحديث'	'Refresh'
+'تحديد'	'Select'
+'الاسم'	'Name'
+'النوع'	'Type'
+'الحجم'	'Size'
+'التاريخ'	'Date'
+'سحب المحدد إلى الكمبيوتر'	'Pull selected to computer'
+'رفع ملفات إلى هنا'	'Upload files here'
+"العناصر: $($script:FbItems.Count)   •   المحدد: $n"	"Items: $($script:FbItems.Count)   •   Selected: $n"
+'خط'	'Font'
+'صوت'	'Sound'
+'ملف APK'	'APK file'
+'اختر المجلد الذي تُحفظ فيه الملفات في الكمبيوتر'	'Choose the folder on the computer where the files are saved'
+'سحب'	'Pull'
+"السحب إلى $($script:PullDir)"	"Pull to $($script:PullDir)"
+"انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟"	"Pull finished: succeeded $($res[0]), failed $($res[1]).`r`n`r`nDo you want to open the folder?"
+'اختر الملفات التي تُرفع إلى هذا المجلد في جهازك'	'Choose the files to upload to this folder on your device'
+'رفع'	'Upload'
+"رُفع إلى ${script:FbPath}: $([IO.Path]::GetFileName($fn))"	"Uploaded to ${script:FbPath}: $([IO.Path]::GetFileName($fn))"
+"توقف الرفع في منتصفه، وقد يبقى في جهازك ملف ناقص: $([IO.Path]::GetFileName($fn))"	"The upload stopped midway, and an incomplete file may remain on your device: $([IO.Path]::GetFileName($fn))"
+"فشل الرفع: $fn ← $($pr.Text)"	"Upload failed: $fn → $($pr.Text)"
+'الرفع'	'File upload'
+'نغمة XQ55.mp3'	'XQ55 tone.mp3'
+'نغمة الرنين.mp3'	'Ringtone.mp3'
+@"⏎أولا: افتح الإعدادات في جهازك، ثم «حول الهاتف» أو «حول الجهاز».⏎ثانيا: اضغط على «رقم الإصدار» سبع مرات متتالية حتى تظهر رسالة «أنت الآن مطوّر». في سامسونج تجده في «معلومات البرامج»، وفي شاومي اضغط على «إصدار HyperOS».⏎ثالثا: ارجع إلى الإعدادات وافتح «خيارات المطوّرين». في Pixel تجدها داخل «النظام»، وفي سامسونج في آخر قائمة الإعدادات، وفي شاومي داخل «إعدادات إضافية».⏎رابعا: فعّل «تصحيح أخطاء USB». في شاومي فعّل أيضا «تصحيح أخطاء USB، إعدادات الأمان» و«التثبيت عبر USB». في أوبو وريلمي وون بلس فعّل «تعطيل مراقبة الأذونات» في آخر القائمة. في vivo فعّل «التثبيت عبر USB». في سامسونج أوقف «الحظر التلقائي» من الأمان والخصوصية.⏎خامسا: صِل الجهاز بالكمبيوتر بالكيبل، ووافق في الجهاز على نافذة «السماح بتصحيح أخطاء USB»، واختر «السماح دائما من هذا الكمبيوتر».⏎سادسا: اضغط «تحديث الأجهزة» في البرنامج. إن لم يظهر جهازك فاضغط «تعريفات USB» لتنزيل التعريف من موقع XQ55.com.⏎"@	@"⏎1. On your device open Settings, then "About phone" or "About device".⏎2. Tap "Build number" seven times in a row until "You are now a developer" appears. On Samsung it is under "Software information", and on Xiaomi tap "HyperOS version".⏎3. Go back to Settings and open "Developer options". On Pixel it is inside "System", on Samsung at the end of the settings list, and on Xiaomi inside "Additional settings".⏎4. Turn on "USB debugging". On Xiaomi also turn on "USB debugging, Security settings" and "Install via USB". On Oppo, Realme and OnePlus turn on "Disable permission monitoring" at the end of the list. On vivo turn on "Install via USB". On Samsung turn off "Auto Blocker" in Security and privacy.⏎5. Connect the device to the computer with the cable, accept "Allow USB debugging" on the device, and tick "Always allow from this computer".⏎6. Press "Refresh devices" in the program. If your device does not appear, press "USB drivers" to download the driver from XQ55.com.⏎"@
+'تفعيل وضع المطوّر وتصحيح أخطاء USB'	'Turn on Developer options and USB debugging'
+'تحديث الأجهزة'	'Refresh devices'
+'اسم التطبيق'	'App name'
+'أمان الحذف'	'Delete safety'
+'خاكي معتمد XQ55: راجعه XQ55 ويمكن حذفه بدون مشاكل. أصفر بحذر: قد تفقد ميزة. أحمر خطر: حذفه قد يُخل بالنظام أو يمنع تشغيل الجهاز. التصنيف من القائمة المجتمعية Universal Android Debloater مع مراجعة XQ55، وما تعدّه القائمة آمنا يبقى بحذر.'	'Khaki, XQ55 approved: reviewed by XQ55 and can be deleted without problems. Yellow, Caution: you may lose a feature. Red, Danger: deleting it may damage the system or stop the device from starting. Ratings come from the Universal Android Debloater community list with an XQ55 review, and what the list calls safe stays Caution.'
+'الحالة'	'State'
+'نسخة احتياطية'	'Backup'
+'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'	'Where the copy that can bring a deleted app back is kept: the system copy on the device, or a copy the program saved on the computer before deleting.'
+'الجهاز:'	'Device:'
+'تفعيل وضع المطوّر'	'Developer mode'
+'تعريفات USB'	'USB drivers'
+'عرض تطبيقات الجهاز'	'Show apps'
+'صِل جهازك ثم اضغط تحديث الأجهزة.'	'Connect your device, then press Refresh devices.'
+'بحث:'	'Search:'
+'كل التطبيقات'	'All apps'
+'تطبيقات المستخدم'	'User apps'
+'المفعّلة'	'Enabled apps'
+'المعطّلة'	'Disabled apps'
+'المحذوفة وقابلة للاستعادة'	'Deleted, can be restored'
+'خطر حذفها'	'Dangerous to delete'
+'تحديد المعروض'	'Select shown'
+'إلغاء التحديد'	'Clear selection'
+'المعروض: 0   •   المحدد: 0'	'Shown: 0   •   Selected: 0'
+'الخيارات'	'Options'
+'إظهار أيقونات التطبيقات'	'Show app icons'
+'إظهار شرح التطبيق عند المرور عليه'	'Show the app explanation on hover'
+'التحقق من وجود تحديث الآن'	'Check for updates now'
+'التحقق من التحديث تلقائيا عند التشغيل'	'Check for updates at startup'
+'تعطيل'	'Disable'
+'تفعيل'	'Enable'
+'حذف'	'Delete'
+'استعادة المحذوف'	'Restore deleted'
+'إيقاف إجباري'	'Force stop'
+'مسح البيانات'	'Clear data'
+'حفظ المحدد في ملف'	'Save selection'
+'فتح قائمة محفوظة'	'Open saved list'
+'فتح قفل التطبيقات الخطرة'	'Unlock dangerous apps'
+'صلاحيات التطبيق'	'App permissions'
+'أمر للجهاز:'	'Command:'
+'تنفيذ'	'Run'
+'يوقف العملية الجارية. التطبيق الذي بدأ حذفه أو تعطيله يكتمل أولا، ثم يتوقف البرنامج ولا ينفذ على البقية.'	'Stops the running operation. An app that is already being deleted or disabled is finished first, then the program stops and leaves the rest.'
+'الاتصال بالجهاز'	'Connecting to the device'
+'وافق على نافذة السماح بتصحيح الأخطاء في جهازك، ثم اضغط تحديث الأجهزة.'	'Accept the debugging window on your device, then press Refresh devices.'
+"حالة الجهاز: $($script:SerialState)"	"Device state: $($script:SerialState)"
+'يعرض ملفات جهازك لتسحب منها ما تريد إلى الكمبيوتر، مثل الخطوط والنغمات وملفات APK للتطبيقات، وترفع ملفات إلى التخزين الداخلي. الملفات المحمية في النظام لا تُقرأ بدون روت.'	'Browse the files on your device and pull what you want to the computer, such as fonts, ringtones and app APK files, or upload files to internal storage. Protected system files cannot be read without root.'
+'يفحص كل التطبيقات ويبحث عن تطبيقات التجسس والمراقبة المعروفة، والتطبيقات المخفية بلا أيقونة، والتطبيقات التي تنتحل اسم النظام، والتطبيقات التي تملك صلاحيات أعلى من الطبيعي مثل قراءة الشاشة والإشعارات ولوحة المفاتيح. لا يغير شيئا في جهازك.'	'Checks all apps for known stalkerware, hidden apps without an icon, apps that pretend to be part of the system, and apps with more access than normal, such as reading the screen, notifications and keyboard. It changes nothing on your device.'
+'يعيد كل التطبيقات التي حذفتها أو عطّلتها في آخر عملية على هذا الجهاز، بضغطة واحدة. البرنامج يحفظ سجل العمليات حتى بعد إغلاقه.'	'Brings back all apps you deleted or disabled in the last operation on this device with one click. The program keeps the operation history even after it is closed.'
+'يعرض صلاحيات التطبيق المحدد، مثل الموقع والكاميرا والميكروفون وجهات الاتصال، ويمكنك منحها أو سحبها بنقرة. حدد تطبيقا واحدا أولا.'	'Shows the permissions of the selected app, such as location, camera, microphone and contacts, and lets you grant or revoke them with a click. Select one app first.'
+'قفل التطبيقات الخطرة من جديد'	'Lock dangerous apps again'
+'فُتح قفل التطبيقات الخطرة.'	'Dangerous apps are unlocked.'
+'التطبيقات الخطرة مقفلة.'	'Dangerous apps are locked.'
+"انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «لا» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"	"Note: this option is for expert users only.`r`n`r`nApps rated `"Danger`" are part of your device system. Deleting or disabling them may leave the device stuck at startup, or without network, calls or display, and only a factory reset that erases all your data may fix it.`r`n`r`nIf you are not sure, press `"No`" and keep them locked. Core packages such as the system interface and Settings stay protected even after unlocking.`r`n`r`nDo you want to unlock?"
+'التطبيقات المصنفة «خطر» مقفلة، فلا يمكن حذفها ولا تعطيلها ولا مسح بياناتها. اضغط هنا ووافق على التحذير لفتح القفل، واضغط مرة أخرى لإعادة القفل.'	'Apps rated "Danger" are locked, so they cannot be deleted, disabled or have their data cleared. Click here and accept the warning to unlock them, and click again to lock them.'
+'شرح خطوة بخطوة لتفعيل خيارات المطوّرين وتصحيح أخطاء USB في جهازك، وهو شرط ليتصل الجهاز بالبرنامج.'	'Step by step guide to turn on Developer options and USB debugging on your device, which the program needs to connect.'
+'الأجهزة المتصلة بالكمبيوتر عبر الكيبل أو Wi-Fi. اختر الجهاز الذي تريد إدارة تطبيقاته.'	'Devices connected to the computer by cable or Wi-Fi. Choose the device whose apps you want to manage.'
+'يبحث من جديد عن الأجهزة المتصلة. استخدمه بعد توصيل الجهاز أو بعد الموافقة على نافذة السماح بتصحيح الأخطاء في الجهاز.'	'Looks for connected devices again. Use it after connecting the device or after accepting the debugging window on it.'
+'يربط الجهاز بالكمبيوتر لاسلكيا عبر شبكة Wi-Fi بدل الكيبل، باستخدام رمز الإقران من خيارات المطوّر.'	'Connects the device to the computer over Wi-Fi instead of the cable, using the pairing code from Developer options.'
+'يفتح صفحة التعريفات في موقع XQ55.com لتنزيل تعريف USB، إذا لم يتعرّف الكمبيوتر على جهازك.'	'Opens the drivers page on XQ55.com to download the USB driver, if the computer does not recognize your device.'
+'يقرأ كل التطبيقات الموجودة في الجهاز ويعرضها في الجدول بأسمائها وأيقوناتها وحالتها. اضغطه لتحديث القائمة بعد أي تغيير. الاختصار: F5'	'Reads all apps on the device and shows them in the table with their names, icons and state. Press it to refresh the list after any change. Shortcut: F5'
+'ابحث باسم التطبيق بالعربي أو الإنجليزي، أو باسم الحزمة. الاختصار: Ctrl+F، وEsc يمسح البحث.'	'Search by app name or package name. Shortcut: Ctrl+F, and Esc clears the search.'
+'اعرض نوعا واحدا من التطبيقات. «معتمد XQ55» تعرض التطبيقات الموجودة في جهازك التي راجعها XQ55 ويمكن حذفها بدون مشاكل، فحدد ما تريد منها ثم اضغط حذف.'	'Show one kind of app. "XQ55 approved" shows the apps on your device that XQ55 reviewed and that can be deleted without problems. Tick what you want, then press Delete.'
+'يضع علامة التحديد على كل التطبيقات الظاهرة الآن في الجدول.'	'Ticks all apps shown in the table now.'
+'يلغي علامة التحديد عن كل التطبيقات الظاهرة في الجدول.'	'Clears the tick from all apps shown in the table.'
+'يوقف التطبيقات المحددة ويخفيها من الجهاز دون حذفها، ويمكن إرجاعها بزر تفعيل.'	'Stops and hides the selected apps without deleting them. The Enable button brings them back.'
+'يعيد تشغيل التطبيقات المعطّلة لتعمل من جديد.'	'Makes disabled apps work again.'
+'يحذف التطبيقات المحددة من الجهاز. تطبيقات النظام تبقى نسختها الأصلية في الجهاز، وتطبيقات المستخدم يحفظ البرنامج نسخة منها على الكمبيوتر قبل الحذف، فيمكن استرجاعها.'	'Deletes the selected apps from the device. System apps keep their original copy on the device, and the program saves a copy of user apps on the computer before deleting, so they can be restored.'
+'يعيد التطبيقات المحذوفة. تطبيقات النظام تعود من نسختها في الجهاز، وتطبيقات المستخدم تعود من النسخة الاحتياطية على الكمبيوتر مع بياناتها.'	'Brings deleted apps back. System apps return from their copy on the device, and user apps return from the backup on the computer with their data.'
+'يغلق التطبيقات المحددة فورا إن كانت تعمل في الخلفية.'	'Closes the selected apps at once if they run in the background.'
+'يمسح كل بيانات التطبيق وإعداداته فيعود كأنه مثبت من جديد. لا يمكن التراجع عن ذلك.'	'Erases all data and settings of the app, as if it were newly installed. This cannot be undone.'
+'يحفظ ملف APK للتطبيقات المحددة في مجلد تختاره على الكمبيوتر.'	'Saves the APK files of the selected apps to a folder you choose on the computer.'
+'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'	'Installs an app on the device from an APK file on the computer.'
+'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'	'Saves the names of the selected apps in a text file, to repeat the same selection later or on another device.'
+'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'	'Opens a saved list and ticks its apps in the table.'
+'اكتب أمرا يُنفذ في جهازك عبر adb shell، والنتيجة تظهر في السجل فوقه. Enter للتنفيذ، وShift مع Enter لسطر جديد، والسهم للأعلى والأسفل لاستعادة الأوامر السابقة.'	'Type a command to run on your device through adb shell. The result appears in the log above. Enter runs it, Shift with Enter adds a line, and the up and down arrows recall previous commands.'
+'ينفذ الأمر المكتوب في الجهاز ويعرض النتيجة في السجل.'	'Runs the typed command on the device and shows the result in the log.'
+'اسحب لتغيير المقاس.'	'Drag to resize.'
+'أيقونات التطبيقات ظاهرة.'	'App icons are shown.'
+'أيقونات التطبيقات مخفية، والقائمة تُحمَّل أسرع.'	'App icons are hidden, and the list loads faster.'
+'شرح التطبيق عند المرور عليه ظاهر.'	'The app explanation on hover is shown.'
+'شرح التطبيق عند المرور عليه مخفي.'	'The app explanation on hover is hidden.'
+'منه تختار لغة البرنامج، وإظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، وتتحقق من وجود إصدار أحدث. البرنامج يتذكر اختيارك.'	'Show or hide app icons and the app explanation on hover, choose the language, and check for a newer version. The program remembers your choice.'
+'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'	'Apps are deleted for the current user only, and can be brought back later with the Restore deleted button.'
+' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.'	' On Android 17, if the system refuses to delete an app, it is disabled instead.'
+'استعادة'	'Restore'
+'تنبيه: مسح البيانات يحذف كل إعدادات التطبيق وملفاته المحفوظة ولا يمكن التراجع عنه.'	'Warning: clearing data deletes all settings and saved files of the app and cannot be undone.'
+'أمر الجهاز'	'Device command'
+'متصل   •   Pixel 11 Pro XL   •   XQ55DEMO0001'	'Connected   •   Pixel 11 Pro XL   •   XQ55DEMO0001'
+"الشركة: Google   •   الطراز: Pixel 11 Pro XL   •   إصدار أندرويد: 17   •   مستوى SDK: 37`r`nأندرويد 17 أو أحدث: الحذف يتم عبر الأداة المساعدة، وإن رفضه النظام يُعطَّل التطبيق بدلا منه."	"Manufacturer: Google   •   Model: Pixel 11 Pro XL   •   Android version: 17   •   SDK level: 37`r`nAndroid 17 or later: apps are deleted through the helper. If the system refuses, the app is disabled instead."
+'واجهة النظام'	'System UI'
+'واتساب'	'WhatsApp'
+'الراجحي'	'Al Rajhi'
+'الرسائل'	'Messages'
+'تم تحميل 414 تطبيق.'	'Apps loaded: 414'
+'حُذف: com.google.android.apps.accessibility.voiceaccess'	'Deleted: com.google.android.apps.accessibility.voiceaccess'
+"انتهى «حذف»: نجح 2، فشل 0."	"`"Delete`" finished: succeeded 2, failed 0."
+'الهاتف'	'Phone'
+'خدمات Google Play'	'Google Play services'
+"مدرج في قائمة تطبيقات التجسس المعروفة باسم TheTruthSpy.`r`nمخفي بلا أيقونة في قائمة التطبيقات، ومع ذلك يملك صلاحيات حساسة. هذه أوضح علامة لتطبيقات التجسس.`r`nثُبّت من ملف أو من كمبيوتر وليس من متجر."	"Listed as known stalkerware under the name TheTruthSpy.`r`nHidden, with no icon in the app list, yet it holds sensitive permissions. This is the clearest sign of stalkerware.`r`nInstalled from a file or a computer, not from a store."
+"يعرف التطبيقات التي تستخدمها ومتى تستخدمها.`r`nثُبّت بواسطة com.google.android.packageinstaller وليس من متجر معروف."	"Knows which apps you use and when.`r`nInstalled by com.google.android.packageinstaller, not by a known store."
+'جار التحقق من وجود تحديث...'	'Checking for updates...'
+'XQ55 ADB Manager\s+(?:&#8211;\s*)?الإصدار\s+(\d+(?:\.\d+)+)'	'XQ55 ADB Manager\s+(?:&#8211;\s*)?الإصدار\s+(\d+(?:\.\d+)+)'
+"يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."	"A new version of XQ55 ADB Manager is available: $latest. Click here for the download page."
+"يتوفر إصدار جديد: $latest"	"New version available: $latest"
+"يتوفر إصدار جديد من XQ55 ADB Manager.`r`n`r`nإصدارك الحالي: $AppVersion`r`nالإصدار الجديد: $latest`r`n`r`nهل تريد فتح صفحة التنزيل الآن؟"	"A new version of XQ55 ADB Manager is available.`r`n`r`nYour version: $AppVersion`r`nNew version: $latest`r`n`r`nDo you want to open the download page now?"
+"لديك أحدث إصدار: $AppVersion"	"You have the latest version: $AppVersion"
+"لديك أحدث إصدار من XQ55 ADB Manager، وهو $AppVersion."	"You have the latest version of XQ55 ADB Manager, $AppVersion."
+'تعذر قراءة رقم الإصدار من صفحة البرنامج.'	'Could not read the version number from the program page.'
+'تعذر قراءة رقم أحدث إصدار من صفحة البرنامج في XQ55.com. حاول مرة أخرى لاحقا.'	'Could not read the latest version number from the program page on XQ55.com. Try again later.'
+'تعذر الاتصال بموقع XQ55.com للتحقق من التحديث.'	'Could not reach XQ55.com to check for updates.'
+'تعذر الاتصال بموقع XQ55.com. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.'	'Could not reach XQ55.com. Check your internet connection, then try again.'
+'تعذر التحقق من وجود تحديث. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.'	'Could not check for updates. Check your internet connection, then try again.'
+'التحقق من التحديث عند التشغيل مفعل.'	'Checking for updates at startup is on.'
+'التحقق من التحديث عند التشغيل متوقف. يمكنك التحقق يدويا من زر الخيارات.'	'Checking for updates at startup is off. You can check manually from the Options button.'
+'ويندوز في جهازك يمنع ملف المساعد XQ55.Native.dll لأنه غير موقع، وهذا من حماية Smart App Control. البرنامج يعمل بدونه، والفرق فقط في لون شريط العنوان.'	'Windows on this computer blocks the helper file XQ55.Native.dll because it is not signed. This is part of Smart App Control. The program works without it, and only the title bar color differs.'
+'لم يُحمَّل ملف المساعد XQ55.Native.dll، والبرنامج يعمل بدونه. السبب:'	'The helper file XQ55.Native.dll was not loaded. The program works without it. Reason:'
+'خطأ في إنشاء الجدول: '	'Error while creating the table: '
+'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟'	'The ADB tool was not found on this computer. Do you want to download the official Platform Tools from Google now?'
+'جارٍ تنزيل Platform Tools من Google...'	'Downloading Platform Tools from Google...'
+'فشل التنزيل: '	'Download failed: '
+'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.'	'The program needs the ADB tool. Put the platform-tools folder next to the program, then start it again.'
+'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟'	'An operation is running on your device. If you close the program it may not finish. Close it?'
+"حدث خطأ: $($_.Exception.Message)"	"An error occurred: $($_.Exception.Message)"
+'العربية'	'العربية'

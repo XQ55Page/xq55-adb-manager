@@ -1,9 +1,12 @@
-﻿XQ55 ADB Manager - version 1.46
+﻿XQ55 ADB Manager - version 1.47
 XQ55.com
 Copyright (c) 2026 Abdulrahman Alenezi (XQ55). All rights reserved. See LICENSE.txt.
 
 What it is
 A Windows program that manages the apps on an Android device over ADB: list apps with their names and icons, disable, enable, delete for the current user, restore, force stop, clear data, extract and install APKs, manage app permissions, undo the last operation, and check for suspicious apps. It works on Android 17 and later, where the usual "pm uninstall" command is refused for system apps.
+
+Language
+The program opens in Arabic. For English press the third button after the search filter, "الخيارات" (Options), and choose English. The program restarts in English. To go back choose العربية from the same button.
 
 Getting started
 1. The program comes as a .7z file. Windows 11 opens it directly; on Windows 10 use the free 7-Zip from 7-zip.org.
@@ -19,6 +22,7 @@ Windows 10 or 11. Nothing else to install: Google's official ADB is included in 
 
 Files in the package
 - files\XQ55_ADB_Manager.ps1: the program itself, a plain text PowerShell script.
+- files\XQ55_ADB_Manager_EN.ps1: the same program with English text, generated from the file above.
 - files\XQ55_Start.ps1: a tiny starter that closes the command window at once and then runs the program.
 - files\native\XQ55.Native.dll: a small library that runs on the PC. It only makes the window sharp on scaled displays and colors the title bar. It does not access the internet or your files. Source: app/native/Native.cs
 - files\helper\xq55-helper.jar: a helper that does not run on the PC and needs no Java there. The program copies it to /data/local/tmp on the phone, where it runs through Android's own app_process. It reads app names and icons, deletes and restores apps on Android 17 and later, and collects the data for the suspicious apps check. Source: helper/src/xq55/Helper.java

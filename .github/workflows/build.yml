@@ -217,6 +217,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           # program files
           Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1 $files
+          & .\tools\make-en.ps1 -Out "$files\XQ55_ADB_Manager_EN.ps1"
           Copy-Item app\XQ55_ADB_Manager.bat "$root\XQ55 ADB Manager.bat"
           Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
           Copy-Item app\assets\icons "$files\assets\icons" -Recurse
@@ -278,6 +279,16 @@ jobs:
           $t = 0
           while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
+          # الواجهة الإنجليزية
+          $shot3 = Join-Path (Resolve-Path dist) "preview_${ver}_en.png"
+          Remove-Item ($shot3 -replace '\.png$', '*.png') -ErrorAction SilentlyContinue
+          Remove-Item Env:XQ55_SCALE
+          $env:XQ55_PREVIEW = $shot3; $env:XQ55_LANG = 'en'
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
+          $t = 0
+          while (-not (Test-Path ($shot3 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
+          Remove-Item Env:XQ55_LANG
           Get-ChildItem dist
       - name: Connection diagnosis runs on Windows
         shell: powershell
