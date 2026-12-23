@@ -1,8 +1,8 @@
-version 1.45  built Sat Dec 19 05:20:05 UTC 2026
+version 1.46  built Wed Dec 23 10:22:03 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 142.8 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 42.1 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797657543398
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1797657543822
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798021242126
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798021242706
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=677, total=1.8ms, avg=0.003ms, max calls/s=88 max dur/s=0.0ms max time=1.3ms
+    LockGuard.guard(): count=486, total=14.8ms, avg=0.030ms, max calls/s=99 max dur/s=14.2ms max time=14.1ms
   
   Local Policies: 
     User 0:
@@ -109,8 +109,8 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1255 ms
-      probe accessibility: null
+Install command complete in 2535 ms
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -168,7 +168,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: android.content.pm.PackageManager$NameNotFoundException: Package com.xq55.testspy doesn't exist
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 265 تطبيق.
 PASS  undo brings the user app back
@@ -248,7 +248,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~HBgflAO1-hHdwWXSEghzlA==/com.xq55.testspy-6FXikaw3YmIQpkYnCW1cmQ==/base.apk
+      log: سُحب: /data/app/~~Nn11iH639nHNKyhOGCNM6Q==/com.xq55.testspy-s6h3928x7wluDtASOGAGGg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -257,20 +257,44 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == Older Android versions
-test-api30: RESULT pass=71 fail=0
-test-api31: RESULT pass=71 fail=0
-test-api33: RESULT pass=71 fail=0
-test-api34: RESULT pass=71 fail=0
-test-api35: RESULT pass=71 fail=0
-test-api36: RESULT pass=71 fail=0
+test-api30: RESULT pass=81 fail=0
+test-api31: RESULT pass=81 fail=0
+test-api33: RESULT pass=81 fail=0
+test-api34: RESULT pass=81 fail=0
+test-api35: RESULT pass=81 fail=0
+test-api36: RESULT pass=81 fail=0
 
 == API 30
 sdk: 30 release: 11 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 87.6 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 107.6 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -324,7 +348,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=858, total=1.1ms, avg=0.001ms, max calls/s=611 max dur/s=0.5ms max time=0.1ms
+    LockGuard.guard(): count=896, total=0.8ms, avg=0.001ms, max calls/s=615 max dur/s=0.4ms max time=0.0ms
   
   Encryption Status: per-user
   
@@ -419,7 +443,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: Package com.xq55.testspy installed for user: 0
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 201 تطبيق.
 PASS  undo brings the user app back
@@ -499,7 +523,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~_uk-Tj2GCKjf_C-oabqxPw==/com.xq55.testspy-L5tKT25wIYnzTJtPowmxtg==/base.apk
+      log: سُحب: /data/app/~~eWJ3e9FR2XF_huIJKFVFKQ==/com.xq55.testspy-8FxpOa2x8EFomenmEfM7ZA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -508,12 +532,36 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == API 31
 sdk: 31 release: 12 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 39.0 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 81.7 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -619,7 +667,7 @@ Performing Streamed Install
 Success
 Error: Unknown operation string: ACCESS_RESTRICTED_SETTINGS
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -676,7 +724,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: Package com.xq55.testspy installed for user: 0
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 177 تطبيق.
 PASS  undo brings the user app back
@@ -756,7 +804,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~37FAC7SB_bxNa0w9hSdWkw==/com.xq55.testspy-8qU0X5hOauMK_-6PoIJKgw==/base.apk
+      log: سُحب: /data/app/~~0FCAI3Y9QEpx1eitLJAuWQ==/com.xq55.testspy-8kCvHHgWuhlqISR-lK83rg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -765,12 +813,36 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == API 33
 sdk: 33 release: 13 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 65.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 126.0 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -932,7 +1004,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: Package com.xq55.testspy installed for user: 0
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 206 تطبيق.
 PASS  undo brings the user app back
@@ -1012,7 +1084,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~_k70RvbrDuEAjxukH4WaQQ==/com.xq55.testspy-OJfqbRuu8eywDrdFKJbHEA==/base.apk
+      log: سُحب: /data/app/~~fOlsbyNvN9xPQ_9Jm76F5Q==/com.xq55.testspy-q9bJb5pehxpIJWd4dIcSKA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1021,12 +1093,36 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == API 34
 sdk: 34 release: 14 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 93.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 50.2 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1131,7 +1227,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1188,7 +1284,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: android.content.pm.PackageManager$NameNotFoundException: Package com.xq55.testspy doesn't exist
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 224 تطبيق.
 PASS  undo brings the user app back
@@ -1268,7 +1364,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~OEHiuKZWxT0c_RM6_IGHxw==/com.xq55.testspy-a_iPUdIGo2Lqj309KhjTXQ==/base.apk
+      log: سُحب: /data/app/~~pUlz-Ou2zpxXOHVZ8kNu2Q==/com.xq55.testspy-yxAFZ2n5NuZM4SEe5VgFOg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1277,12 +1373,36 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == API 35
 sdk: 35 release: 15 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 138.3 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 88.8 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1299,8 +1419,8 @@ ICONS	241
 png files: 241
 == scan
 scan lines: 241
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797657695216
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1797657695750
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798021404638
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798021405081
 END	241
 == security probes
 @@XQ@@
@@ -1308,7 +1428,7 @@ null
 @@XQ@@
 com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
 @@XQ@@
-com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;1594443099:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
 @@XQ@@
 null
 @@XQ@@
@@ -1336,7 +1456,7 @@ Current Device Policy Manager state:
     mPasswordOwner=-1
     mPasswordTokenHandle=0
     mAppsSuspended=false
-    mUserSetupComplete=true
+    mUserSetupComplete=false
     mAffiliationIds={}
     mNewUserDisclaimer=null
   
@@ -1348,19 +1468,19 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=663, total=0.8ms, avg=0.001ms, max calls/s=121 max dur/s=0.1ms max time=0.0ms
+    LockGuard.guard(): count=176, total=0.2ms, avg=0.001ms, max calls/s=53 max dur/s=0.0ms max time=0.0ms
   
   Local Policies: 
-    User 0:
-      DefaultPolicyKey userControlDisabledPackages
-        Per-admin Policy:
-          EnforcingAdmin { mPackageName= com.google.android.devicelockcontroller, mAuthorities= [role:android.app.role.SYSTEM_FINANCED_DEVICE_CONTROLLER], mUserId= 0, mIsRoleAuthority= true }
-            PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
-        Resolved Policy (PackageSetUnion):
-          PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
-      
   
   Global Policies: 
+  
+  Default admin policy size limit: -1
+  Current admin policy size limit: -1
+  Admin Policies size: 
+
+Encryption Status: per-user
+Logout user: -10000
+
 == test package: com.android.egg
 -- pm uninstall -k --user 0
 Success
@@ -1387,7 +1507,7 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: null
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -1445,7 +1565,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: android.content.pm.PackageManager$NameNotFoundException: Package com.xq55.testspy doesn't exist
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 242 تطبيق.
 PASS  undo brings the user app back
@@ -1525,7 +1645,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~SWL44AoJBqIWOGKcjwetZg==/com.xq55.testspy-zbMpHYXunc9oRVwQ9CSuTg==/base.apk
+      log: سُحب: /data/app/~~gE9VZKQbJfmZs5JrteSuAQ==/com.xq55.testspy-3YcAEEgD3OJDxGE17X0HIA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1534,12 +1654,36 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0
 
 == API 36
 sdk: 36 release: 16 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 130.0 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 117.2 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1556,8 +1700,8 @@ ICONS	248
 png files: 248
 == scan
 scan lines: 248
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1797657717301
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1797657717925
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798021408370
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798021408826
 END	248
 == security probes
 @@XQ@@
@@ -1605,7 +1749,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=385, total=1.3ms, avg=0.003ms, max calls/s=46 max dur/s=0.8ms max time=0.8ms
+    LockGuard.guard(): count=261, total=14.3ms, avg=0.055ms, max calls/s=52 max dur/s=10.4ms max time=10.4ms
   
   Local Policies: 
   
@@ -1645,7 +1789,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: null
-      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1702,7 +1846,7 @@ PASS  backup column shows the PC copy only
 PASS  operation recorded for undo
       install-existing on user app: android.content.pm.PackageManager$NameNotFoundException: Package com.xq55.testspy doesn't exist
       log: استُعيد من النسخة الاحتياطية على الكمبيوتر: com.xq55.testspy
-      log: انتهى التراجع عن آخر عملية: نجح 1، فشل 0.
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 249 تطبيق.
 PASS  undo brings the user app back
@@ -1782,7 +1926,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~Yb5c7A8T1MS7J31R8gEcMQ==/com.xq55.testspy-zjPkNg4YpNfGkdelSzeYwg==/base.apk
+      log: سُحب: /data/app/~~ttkH9WHQorRIOhA3XzTGwQ==/com.xq55.testspy-RhoQbzpWjAhJM5izQXjDCQ==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1791,4 +1935,28 @@ PASS  folder pulled with its content
 PASS  font pulled
 PASS  app pulled as APK
 PASS  upload to internal storage
-RESULT pass=71 fail=0
+PASS  a stuck command ends at its time limit
+PASS  nothing is sent after a stuck command
+PASS  the next operation works again
+PASS  stop ends a running command and keeps its output
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  two apps selected for the stop test
+      log: عُطّل: com.android.egg
+      log: توقف «تعطيل» بطلبك: نجح 1، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  stop finishes the current app and leaves the rest
+PASS  stop is written in the log with its counts
+      log: استُعيد: com.android.egg
+      log: انتهى «التراجع عن آخر عملية»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  an operation that was stopped can be undone
+      log: تعذّر حفظ نسخة احتياطية، فلم يُحذف: com.xq55.testspy
+      log: توقف «حذف» بطلبك: نجح 0، فشل 0، لم يُنفذ أو لم يكتمل 1.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  stop during the backup keeps the app installed
+PASS  stop during the backup leaves no partial copy
+RESULT pass=81 fail=0

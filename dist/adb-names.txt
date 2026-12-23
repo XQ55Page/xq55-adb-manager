@@ -9,6 +9,9 @@ PASS  pulled file has its Arabic name in an Arabic folder
 PASS  pulled file content unchanged
 PASS  upload reports success
 PASS  device received the uploaded file under its Arabic name
+PASS  a stuck command ends at its time limit
+PASS  a change that was asked for before the stop is not cut
+PASS  nothing new is sent after the stop
       server log:
         req host:version
         req host-serial:XQ55DEMO0001:features
@@ -29,4 +32,12 @@ PASS  device received the uploaded file under its Arabic name
         sync SEND /sdcard/XQ55 Test/رفع تجربة.txt,33206
         sync stored /sdcard/XQ55 Test/رفع تجربة.txt
         sync QUIT
-RESULT pass=8 fail=0
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:sleep 30
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:pm uninstall x
+RESULT pass=11 fail=0
