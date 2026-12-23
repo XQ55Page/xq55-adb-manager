@@ -17,7 +17,13 @@ function Find-Name([string]$Name, [int]$Seconds = 60) {
   }
   throw "Not found on screen: $Name"
 }
-function Press($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+Add-Type -Namespace XQ -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][XQ.Mouse]::SetProcessDPIAware()
+function Press($e) {
+  $r = $e.Current.BoundingRectangle
+  [void][XQ.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
+  [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
+}
 function Lang { return (Get-Content (Join-Path $dir 'options.json') -Raw | ConvertFrom-Json).Lang }
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 $o = Find-Name 'الخيارات'; 'PASS  starts in Arabic'
