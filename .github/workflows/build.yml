@@ -49,6 +49,7 @@ jobs:
           keytool -genkeypair -keystore $T/k.jks -storepass android -keypass android -alias t -keyalg RSA -keysize 2048 -validity 3650 -dname CN=XQ55Test >/dev/null 2>&1
           "$BT/apksigner" sign --ks $T/k.jks --ks-pass pass:android --out build/testspy.apk $T/aligned.apk
           ls -la build/testspy.apk
+          bash tests/build-testsplit.sh "$PLAT/android.jar" "$BT" build/testsplit
 
       - name: Check PowerShell syntax
         shell: pwsh
@@ -123,7 +124,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: testspy
-          path: build/testspy.apk
+          path: |
+            build/testspy.apk
+            build/testsplit
 
   # الأجهزة المنتشرة تعمل بإصدارات أقدم من 16 و17، فتجري الاختبارات نفسها على أندرويد 11 إلى 15
   compat:

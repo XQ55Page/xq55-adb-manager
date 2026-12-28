@@ -16,11 +16,12 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-HistoryFile', 'Add-OpHistory', 'Get-LastOperation', 'Undo-LastOperation', 'Invoke-OnSelected', 'Get-AppPermissions',
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
   'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail',
-  'Invoke-Adb', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Show-Hung', 'Complete-Op', 'Remove-Partial')
+  'Invoke-Adb', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Show-Hung', 'Complete-Op', 'Remove-Partial',
+  'Select-Splits', 'Copy-ZipEntry', 'Expand-Bundle', 'Remove-BundleTemp', 'Get-BundleError', 'Install-Files', 'Install-Dropped')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
   'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear',
-  'OpBar', 'OpCancel', 'OpCancelAt', 'OpAborted', 'OpHung', 'OpGrace', 'Closing')
+  'OpBar', 'OpCancel', 'OpCancelAt', 'OpAborted', 'OpHung', 'OpGrace', 'Closing', 'InstallRx', 'AbiRx')
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($st in $ast.EndBlock.Statements) {
   if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $st.Name) { $parts.Add($st.Extent.Text); continue }
@@ -314,6 +315,36 @@ Invoke-OnSelected 'حذف' $ActUninstall
 $script:Tick = $null
 Check 'stop during the backup keeps the app installed' (Installed $T)
 Check 'stop during the backup leaves no partial copy' (-not (Test-Path (Get-BackupDir $T)) -and -not (Test-Path ((Get-BackupDir $T) + '.new')))
+
+# ---------- app bundles ----------
+$abi = @('arm64-v8a', 'armeabi-v7a', 'armeabi')
+$s1 = (Select-Splits @('com.x.apk', 'config.arm64_v8a.apk', 'config.armeabi_v7a.apk', 'config.x86_64.apk', 'config.ar.apk', 'config.xxhdpi.apk') $abi).Files -join ','
+Check 'bundle: parts for the best processor only' ($s1 -eq 'com.x.apk,config.arm64_v8a.apk,config.ar.apk,config.xxhdpi.apk') $s1
+Check 'bundle: 32-bit parts on a 32-bit device' (((Select-Splits @('base.apk', 'split_config.arm64_v8a.apk', 'split_config.armeabi_v7a.apk') @('armeabi-v7a')).Files -join ',') -eq 'base.apk,split_config.armeabi_v7a.apk')
+Check 'bundle: another processor is refused' ((Select-Splits @('base.apk', 'split_config.x86.apk') $abi).Error -eq 'abi')
+$s2 = (Select-Splits @('splits/base-ar.apk', 'splits/base-master.apk', 'splits/base-master_2.apk', 'splits/base-x86_64.apk', 'splits/base-x86_64_2.apk', 'standalones/standalone-x86_64.apk') @('x86_64')).Files -join ','
+Check 'bundle: newest variant from bundletool folders' ($s2 -eq 'splits/base-ar.apk,splits/base-master_2.apk,splits/base-x86_64_2.apk') $s2
+$TS = 'com.xq55.testsplit'; $BD = Join-Path $PWD 'build/testsplit'
+function Temp-Left { return @(Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter 'XQ55-*').Count }
+foreach ($k in 'xapk', 'apks', 'apkm') {
+  adb shell pm uninstall $TS | Out-Null
+  $script:Log.Clear(); Install-Dropped @("$BD/test.$k", "$BD/readme.txt")
+  $paths = (adb shell pm path $TS) -join ' '
+  Check "$k installed with the parts for this device" ((Installed $TS) -and $paths -match 'x86_64' -and $paths -notmatch 'arm64_v8a') "$paths $($script:Log -join ' / ')"
+}
+adb shell pm uninstall $TS | Out-Null
+Install-Files @("$BD/test.xapk")
+$obb = (adb shell "cat /sdcard/Android/obb/$TS/main.1.$TS.obb") -join ''
+Check 'xapk data file copied to the device' ($obb -eq 'data') $obb
+adb shell pm uninstall $TS | Out-Null
+$script:Log.Clear(); Install-Files @("$BD/broken.apkm", "$BD/test.apkm")
+Check 'a damaged bundle is explained and the next one installed' ((Installed $TS) -and @($script:Log | Where-Object { $_ -match 'تالف أو مشفر' }).Count -eq 1) ($script:Log -join ' / ')
+adb shell pm uninstall $TS | Out-Null
+$script:Tick = { if ($script:Busy -and -not $script:OpCancel -and $script:OpTitle -eq 'تثبيت APK') { Stop-Op } }
+Install-Files @("$BD/test.xapk")
+$script:Tick = $null
+Check 'stop before installing leaves the app out' (-not (Installed $TS))
+Check 'no temporary files are left' ((Temp-Left) -eq 0) "left=$(Temp-Left)"
 
 # ---------- cleanup ----------
 adb shell pm uninstall $T | Out-Null

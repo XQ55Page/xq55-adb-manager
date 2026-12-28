@@ -41,5 +41,30 @@ Start-Sleep 8
 Press $o; [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}')
 [void](Find-Name 'الخيارات'); if ((Lang) -ne 'ar') { throw 'Arabic was not saved' }; 'PASS  restarts in Arabic'
 Start-Sleep 5
+# a file dragged from another program is dropped on the list and on the log
+$src = Join-Path $env:TEMP 'xq55-drag.ps1'; $txt = Join-Path $env:TEMP 'xq55-note.txt'; Set-Content $txt 'x'
+@'
+param($File)
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$f = New-Object System.Windows.Forms.Form; $f.Text = 'XQDRAG'; $f.TopMost = $true; $f.StartPosition = 'Manual'; $f.Location = '0,0'; $f.Size = '220,160'
+$l = New-Object System.Windows.Forms.Label; $l.Text = 'XQDRAGME'; $l.Dock = 'Fill'; $f.Controls.Add($l)
+$l.Add_MouseDown({ $d = New-Object System.Windows.Forms.DataObject; $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)); [void]$l.DoDragDrop($d, 'Copy') })
+[System.Windows.Forms.Application]::Run($f)
+'@ | Set-Content $src
+$drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$src`" `"$txt`""
+$me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
+$owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId
+$win = $A::FromHandle($owner.MainWindowHandle); $wr = $win.Current.BoundingRectangle
+$isDoc = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
+$lr = $win.FindFirst($Tree::Subtree, $isDoc).Current.BoundingRectangle
+function Move-To([double]$X, [double]$Y) { [void][XQ.Mouse]::SetCursorPos([int]$X, [int]$Y); [XQ.Mouse]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
+foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @('log', ($lr.X + $lr.Width / 2), ($lr.Y + $lr.Height / 2))) {
+  Move-To ($from.X + 60) ($from.Y + 60); [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400
+  Move-To ($from.X + 90) ($from.Y + 70); Move-To ($t[1] - 10) ($t[2] - 5); Move-To $t[1] $t[2]
+  [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  [void](Find-Name 'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.' 15); "PASS  a file dropped on the $($t[0]) reaches the program"
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
+}
+Stop-Process -Id $drag.Id
 $n = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*XQ55_Start*' }).Count
 if ($n -ne 1) { throw "running copies: $n" }; 'PASS  one copy is running'

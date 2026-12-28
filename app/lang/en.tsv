@@ -174,11 +174,8 @@
 "لا يوجد ملف APK: $($p.Package) ← $($r.Text)"	"No APK file: $($p.Package) → $($r.Text)"
 "فشل سحب ${ap}: $($p.Package) ← $($pr.Text)"	"Pulling ${ap} failed: $($p.Package) → $($pr.Text)"
 "حُفظ في ${dest}: $($p.Package)"	"Saved in ${dest}: $($p.Package)"
-'اختر ملف APK أو أكثر'	'Choose one or more APK files'
 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'	'Are these files parts of one Split APK app? Choose Yes to install them together as one app, or No to install each file as a separate app.'
 'تثبيت APK'	'Install APK'
-'جارٍ تثبيت الأجزاء معا...'	'Installing the parts together...'
-"جارٍ تثبيت $([IO.Path]::GetFileName($j[0]))..."	"Installing $([IO.Path]::GetFileName($j[0]))..."
 'النتيجة: نجح التثبيت.'	'Result: installed.'
 'فشل التثبيت'	'Installing failed'
 "لم يكتمل التثبيت.`r`n`r`n"	"The installation did not finish.`r`n`r`n"
@@ -422,7 +419,6 @@
 'يغلق التطبيقات المحددة فورا إن كانت تعمل في الخلفية.'	'Closes the selected apps at once if they run in the background.'
 'يمسح كل بيانات التطبيق وإعداداته فيعود كأنه مثبت من جديد. لا يمكن التراجع عن ذلك.'	'Erases all data and settings of the app, as if it were newly installed. This cannot be undone.'
 'يحفظ ملف APK للتطبيقات المحددة في مجلد تختاره على الكمبيوتر.'	'Saves the APK files of the selected apps to a folder you choose on the computer.'
-'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'	'Installs an app on the device from an APK file on the computer.'
 'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'	'Saves the names of the selected apps in a text file, to repeat the same selection later or on another device.'
 'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'	'Opens a saved list and ticks its apps in the table.'
 'اكتب أمرا يُنفذ في جهازك عبر adb shell، والنتيجة تظهر في السجل فوقه. Enter للتنفيذ، وShift مع Enter لسطر جديد، والسهم للأعلى والأسفل لاستعادة الأوامر السابقة.'	'Type a command to run on your device through adb shell. The result appears in the log above. Enter runs it, Shift with Enter adds a line, and the up and down arrows recall previous commands.'
@@ -475,3 +471,20 @@
 'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟'	'An operation is running on your device. If you close the program it may not finish. Close it?'
 "حدث خطأ: $($_.Exception.Message)"	"An error occurred: $($_.Exception.Message)"
 'العربية'	'العربية'
+'الملف تالف أو مشفر فلا يمكن فتحه. نزّله من جديد، أو نزّل التطبيق بصيغة أخرى.'	'The file is damaged or encrypted and cannot be opened. Download it again, or get the app in another format.'
+'لا يوجد ملف APK داخل الحزمة.'	'There is no APK file inside the bundle.'
+'هذه الحزمة لا تناسب معالج جهازك. نزّل نسخة أخرى من التطبيق تناسبه.'	'This bundle does not fit the processor of your device. Download another version of the app that does.'
+'تعذّر فك الحزمة: '	'Could not unpack the bundle: '
+'ملفات التطبيقات|*.apk;*.apks;*.xapk;*.apkm'	'App files|*.apk;*.apks;*.xapk;*.apkm'
+'اختر ملف تطبيق أو أكثر'	'Choose one or more app files'
+'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.'	'The files you dropped are not apps. Accepted formats: APK, APKS, XAPK and APKM.'
+"`r`n... و$($files.Count - 15) غيرها"	"`r`n... and $($files.Count - 15) more"
+"سيُثبّت في جهازك:`r`n`r`n$names`r`n`r`nهل تتابع؟"	"This will be installed on your device:`r`n`r`n$names`r`n`r`nContinue?"
+"جارٍ فك الحزمة $name..."	"Unpacking $name..."
+"فشل التثبيت: $name ← $h"	"Installing failed: $name → $h"
+"جارٍ تثبيت $name، وعدد أجزائه $($files.Count)..."	"Installing $name. Number of parts: $($files.Count)..."
+"ثُبّت التطبيق لكن لم يكتمل نقل ملف بياناته، وقد لا يعمل: $($d.Name) ← $($pr.Text)"	"The app was installed, but copying its data file did not finish, so it may not work: $($d.Name) → $($pr.Text)"
+"نُقل ملف البيانات: $($d.Name)"	"Data file copied: $($d.Name)"
+'هذا جزء واحد من تطبيق مقسم. حدد كل أجزائه معا، أو نزّل التطبيق بصيغة XAPK أو APKS أو APKM.'	'This is only one part of a split app. Select all of its parts together, or download the app as XAPK, APKS or APKM.'
+'هذا التطبيق لا يناسب معالج جهازك. نزّل نسخة أخرى منه تناسبه.'	'This app does not fit the processor of your device. Download another version that does.'
+'يثبت في الجهاز تطبيقا من ملف موجود على الكمبيوتر، بصيغة APK أو APKS أو XAPK أو APKM. ويمكنك أيضا سحب الملف وإفلاته على النافذة.'	'Installs an app on the device from a file on the computer: APK, APKS, XAPK or APKM. You can also drag the file and drop it on the window.'

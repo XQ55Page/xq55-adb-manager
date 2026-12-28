@@ -1,9 +1,9 @@
-﻿XQ55 ADB Manager - version 1.47
+﻿XQ55 ADB Manager - version 1.48
 XQ55.com
 Copyright (c) 2026 Abdulrahman Alenezi (XQ55). All rights reserved. See LICENSE.txt.
 
 What it is
-A Windows program that manages the apps on an Android device over ADB: list apps with their names and icons, disable, enable, delete for the current user, restore, force stop, clear data, extract and install APKs, manage app permissions, undo the last operation, and check for suspicious apps. It works on Android 17 and later, where the usual "pm uninstall" command is refused for system apps.
+A Windows program that manages the apps on an Android device over ADB: list apps with their names and icons, disable, enable, delete for the current user, restore, force stop, clear data, extract APKs, install APK, APKS, XAPK and APKM files with a button or by dropping them on the window, manage app permissions, undo the last operation, and check for suspicious apps. It works on Android 17 and later, where the usual "pm uninstall" command is refused for system apps.
 
 Language
 The program opens in Arabic. For English press the third button after the search filter, "الخيارات" (Options), and choose English. The program restarts in English. To go back choose العربية from the same button.

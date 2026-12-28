@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.47
+# الإصدار 1.48
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.47'
+$AppVersion = '1.48'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -16,6 +16,8 @@ if ($Rtl) { $UiRtl = 'Yes' } else { $UiRtl = 'No' }
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 # ---------- ثوابت ----------
@@ -641,6 +643,8 @@ function Get-OemHint([string]$Text) {
   $vi = $m -match '(?i)vivo|iqoo'
   if ($Text -match 'protected package') { return 'الشركة المصنعة تحمي هذا التطبيق، فلا يمكن تغييره عبر ADB.' }
   if ($Text -match 'cannot change component state') { return 'النظام نفسه عطّل هذا التطبيق، ولا يستطيع ADB تفعيله. فعّله من إعدادات التطبيقات في جهازك إن وجدت ذلك.' }
+  if ($Text -match 'INSTALL_FAILED_MISSING_SPLIT') { return 'هذا جزء واحد من تطبيق مقسم. حدد كل أجزائه معا، أو نزّل التطبيق بصيغة XAPK أو APKS أو APKM.' }
+  if ($Text -match 'INSTALL_FAILED_NO_MATCHING_ABIS') { return 'هذا التطبيق لا يناسب معالج جهازك. نزّل نسخة أخرى منه تناسبه.' }
   if ($Text -match 'INSTALL_FAILED_USER_RESTRICTED') {
     if ($xi) { return 'شاومي تمنع التثبيت من الكمبيوتر. فعّل «التثبيت عبر USB» في خيارات المطوّرين، ويحتاج ذلك حساب شاومي وشريحة اتصال، ثم أعد المحاولة ووافق على النافذة في جهازك.' }
     if ($vi) { return 'فعّل «التثبيت عبر USB» في خيارات المطوّرين، وقد يطلب جهازك كلمة مرور حساب vivo، ثم أعد المحاولة.' }
@@ -1484,38 +1488,167 @@ function Export-Apks {
   [void](Complete-Op 'استخراج APK' $ok $fail $pkgs.Count)
 }
 
+# حزم التطبيقات XAPK وAPKS وAPKM ملفات مضغوطة، فيها أجزاء APK للتطبيق وقد تكون معها ملفات بيانات OBB
+$InstallRx = '(?i)\.(apk|apks|xapk|apkm)$'
+$AbiRx = '(?i)(arm64[-_]v8a|armeabi[-_]v7a|armeabi|x86_64|x86)(?=(_\d+)?\.apk$)'
+
+# يختار من أجزاء الحزمة ما يناسب جهازك. Abis معالجات الجهاز، والأفضل أولا
+function Select-Splits([string[]]$Names, [string[]]$Abis) {
+  $list = @($Names | Where-Object { $_ -match '(?i)\.apk$' -and $_ -notmatch '__MACOSX' })
+  # ملفات bundletool: الأجزاء في مجلد splits، والبقية نسخ كاملة لأجهزة قديمة
+  $sp = @($list | Where-Object { $_ -match '(?i)(^|/)splits/' })
+  $uni = @($list | Where-Object { $_ -match '(?i)(^|/)universal\.apk$' })
+  if ($sp.Count) {
+    $best = @{}
+    foreach ($n in $sp) {
+      $key = $n; $ver = 1
+      # الاسم مع _2 نسخة من الجزء نفسه لإصدار أندرويد أحدث
+      if ($n -match '^(.*)_(\d+)\.apk$' -and $sp -contains ($Matches[1] + '.apk')) { $key = $Matches[1] + '.apk'; $ver = [int]$Matches[2] }
+      if (-not $best.ContainsKey($key) -or $best[$key][0] -lt $ver) { $best[$key] = @($ver, $n) }
+    }
+    $keep = @($best.Values | ForEach-Object { $_[1] })
+    $list = @($sp | Where-Object { $keep -contains $_ })
+  } elseif ($uni.Count) { return [pscustomobject]@{ Files = @($uni[0]); Error = '' } }
+  if ($list.Count -eq 0) { return [pscustomobject]@{ Files = @(); Error = 'empty' } }
+  if ($list.Count -eq 1) { return [pscustomobject]@{ Files = $list; Error = '' } }
+  $have = @{}
+  foreach ($n in $list) { if ($n -match $AbiRx) { $have[$n] = $Matches[1].ToLower().Replace('-', '_') } }
+  if ($have.Count) {
+    $use = ''
+    foreach ($ab in $Abis) { $k = $ab.Trim().ToLower().Replace('-', '_'); if ($k -and $have.Values -contains $k) { $use = $k; break } }
+    if (-not $use) { return [pscustomobject]@{ Files = @(); Error = 'abi' } }
+    $list = @($list | Where-Object { -not $have.ContainsKey($_) -or $have[$_] -eq $use })
+  }
+  return [pscustomobject]@{ Files = $list; Error = '' }
+}
+
+# نسخ جزء من الحزمة إلى ملف مؤقت على دفعات، فتبقى النافذة تستجيب ويعمل زر الإيقاف
+function Copy-ZipEntry($Entry, [string]$Dest) {
+  $in = $Entry.Open(); $out = $null
+  try {
+    $out = [IO.File]::Create($Dest); $buf = New-Object byte[] 1048576
+    while (($got = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+      $out.Write($buf, 0, $got)
+      [System.Windows.Forms.Application]::DoEvents()
+      if ($script:Busy) { Update-OpBar }
+      if ($script:OpCancel) { $script:OpAborted = $true; return $false }
+    }
+  } finally { if ($out) { $out.Dispose() }; $in.Dispose() }
+  return $true
+}
+# يفك الحزمة في مجلد مؤقت، والأسماء داخلها لا تُستعمل مسارات في الكمبيوتر
+function Expand-Bundle([string]$Path, [string]$Dir, [string[]]$Abis) {
+  $res = [pscustomobject]@{ Files = @(); Obb = @(); Error = '' }
+  try { $zip = [IO.Compression.ZipFile]::OpenRead($Path) } catch { $res.Error = 'zip'; return $res }
+  try {
+    $map = @{}; foreach ($en in $zip.Entries) { $map[$en.FullName.Replace('\', '/')] = $en }
+    $sel = Select-Splits @($map.Keys | Sort-Object) $Abis
+    if ($sel.Error) { $res.Error = $sel.Error; return $res }
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    $i = 0
+    foreach ($n in $sel.Files) {
+      $f = Join-Path $Dir "part$i.apk"; $i++
+      if (-not (Copy-ZipEntry $map[$n] $f)) { $res.Error = 'stop'; return $res }
+      $res.Files += $f
+    }
+    foreach ($n in @($map.Keys | Sort-Object)) {
+      if ($n -notmatch '^Android/obb/([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/([A-Za-z0-9_][A-Za-z0-9_.\-]*\.obb)$') { continue }
+      $pk = $Matches[1]; $nm = $Matches[2]
+      $f = Join-Path $Dir "data$i.obb"; $i++
+      if (-not (Copy-ZipEntry $map[$n] $f)) { $res.Error = 'stop'; return $res }
+      $res.Obb += [pscustomobject]@{ Local = $f; Package = $pk; Name = $nm }
+    }
+  } catch { $res.Error = 'read: ' + $_.Exception.Message }
+  finally { $zip.Dispose() }
+  return $res
+}
+# يحذف المجلد المؤقت الذي أنشأه البرنامج لفك الحزمة، ولا يقبل مجلدا غيره
+function Remove-BundleTemp([string]$Dir) {
+  if ($Dir -match '[\\/]XQ55-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $Dir -PathType Container)) { Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+function Get-BundleError([string]$Code) {
+  switch ($Code) {
+    'zip'   { return 'الملف تالف أو مشفر فلا يمكن فتحه. نزّله من جديد، أو نزّل التطبيق بصيغة أخرى.' }
+    'empty' { return 'لا يوجد ملف APK داخل الحزمة.' }
+    'abi'   { return 'هذه الحزمة لا تناسب معالج جهازك. نزّل نسخة أخرى من التطبيق تناسبه.' }
+  }
+  return ('تعذّر فك الحزمة: ' + ($Code -replace '^read: ', ''))
+}
+
 function Install-Apks {
   if (-not (Test-DeviceReady)) { return }
   $dlg = New-Object System.Windows.Forms.OpenFileDialog
-  $dlg.Filter = 'APK (*.apk)|*.apk'
+  $dlg.Filter = 'ملفات التطبيقات|*.apk;*.apks;*.xapk;*.apkm'
   $dlg.Multiselect = $true
-  $dlg.Title = 'اختر ملف APK أو أكثر'
+  $dlg.Title = 'اختر ملف تطبيق أو أكثر'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
-  $files = @($dlg.FileNames)
+  Install-Files @($dlg.FileNames)
+}
+# ملفات أُفلتت على النافذة: يُسأل المستخدم قبل التثبيت، لأن الإفلات قد يكون بالخطأ
+function Install-Dropped([string[]]$Paths) {
+  if ($script:Busy) { return }
+  $files = @($Paths | Where-Object { $_ -match $InstallRx -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+  if ($files.Count -eq 0) { Show-Info 'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.' 'Warning'; return }
+  if (-not (Test-DeviceReady)) { return }
+  $names = (@($files | Select-Object -First 15) | ForEach-Object { [IO.Path]::GetFileName($_) }) -join "`r`n"
+  if ($files.Count -gt 15) { $names += "`r`n... و$($files.Count - 15) غيرها" }
+  if (Ask-YesNo "سيُثبّت في جهازك:`r`n`r`n$names`r`n`r`nهل تتابع؟") { Install-Files $files }
+}
+function Install-Files([string[]]$Paths) {
+  $apks = @($Paths | Where-Object { $_ -match '(?i)\.apk$' }); $bundles = @($Paths | Where-Object { $_ -match '(?i)\.(apks|xapk|apkm)$' })
   $split = $false
-  if ($files.Count -gt 1) {
+  if ($apks.Count -gt 1) {
     $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'
   }
-  Set-Busy $true 'تثبيت APK'
-  $ok = 0; $fail = 0; $n = 0; $hints = New-Object System.Collections.Generic.List[string]
   $jobs = @()
-  if ($split) { $jobs = @(,@($files)) } else { $jobs = @($files | ForEach-Object { ,@($_) }) }
+  if ($split) { $jobs += [pscustomobject]@{ Files = $apks; Bundle = $false } }
+  else { foreach ($a in $apks) { $jobs += [pscustomobject]@{ Files = @($a); Bundle = $false } } }
+  foreach ($b in $bundles) { $jobs += [pscustomobject]@{ Files = @($b); Bundle = $true } }
+  if ($jobs.Count -eq 0) { return }
+  Set-Busy $true 'تثبيت APK'
+  $ok = 0; $fail = 0; $n = 0; $abis = $null; $hints = New-Object System.Collections.Generic.List[string]
+  $tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ('XQ55-' + [guid]::NewGuid().ToString('N'))
   try {
     foreach ($j in $jobs) {
       if ($script:OpCancel -or $script:OpAborted) { break }
-      $n++; Set-Progress $n $jobs.Count ([IO.Path]::GetFileName($j[0]))
-      $quoted = ($j | ForEach-Object { "`"$_`"" }) -join ' '
-      if ($split) { Write-Log 'جارٍ تثبيت الأجزاء معا...'; $r = Invoke-Adb "install-multiple -r $quoted" }
-      else { Write-Log "جارٍ تثبيت $([IO.Path]::GetFileName($j[0]))..."; $r = Invoke-Adb "install -r $quoted" }
-      if ($r.Text -match '(?m)^Success') { $ok++; Write-Log 'النتيجة: نجح التثبيت.' }
+      $n++; $name = [IO.Path]::GetFileName($j.Files[0]); Set-Progress $n $jobs.Count $name
+      $files = $j.Files; $obb = @()
+      if ($j.Bundle) {
+        if (-not $abis) { $abis = @((Invoke-Adb 'shell getprop ro.product.cpu.abilist').Out.Trim() -split ',') }
+        if ($script:OpAborted) { break }
+        Write-Log "جارٍ فك الحزمة $name..."
+        $x = Expand-Bundle $j.Files[0] $tmpRoot $abis
+        if ($x.Error -eq 'stop') { break }
+        if ($x.Error) {
+          $fail++; $h = Get-BundleError $x.Error; Write-Log "فشل التثبيت: $name ← $h"
+          if (-not $hints.Contains($h)) { $hints.Add($h) }
+          Remove-BundleTemp $tmpRoot; continue
+        }
+        $files = $x.Files; $obb = $x.Obb
+      }
+      $quoted = ($files | ForEach-Object { "`"$_`"" }) -join ' '
+      Write-Log "جارٍ تثبيت $name، وعدد أجزائه $($files.Count)..."
+      if ($files.Count -gt 1) { $r = Invoke-Adb "install-multiple -r $quoted" } else { $r = Invoke-Adb "install -r $quoted" }
+      if ($r.Text -match '(?m)^Success') {
+        $good = $true
+        foreach ($d in $obb) {
+          $to = "/sdcard/Android/obb/$($d.Package)"
+          $pr = Invoke-Adb "shell mkdir -p $to"
+          if ($pr.Code -eq 0) { $pr = Invoke-Adb "push `"$($d.Local)`" $to/$($d.Name)" }
+          if ($pr.Code -ne 0) { $good = $false; Write-Log "ثُبّت التطبيق لكن لم يكتمل نقل ملف بياناته، وقد لا يعمل: $($d.Name) ← $($pr.Text)"; break }
+          Write-Log "نُقل ملف البيانات: $($d.Name)"
+        }
+        if ($good) { $ok++; Write-Log 'النتيجة: نجح التثبيت.' } elseif (-not $script:OpAborted) { $fail++ }
+      }
       elseif (-not $script:OpAborted) {
         $fail++; Write-Fail 'فشل التثبيت' $r.Text
         $h = Get-OemHint $r.Text
         if ($h -and -not $hints.Contains($h)) { $hints.Add($h) }
       }
+      if ($j.Bundle) { Remove-BundleTemp $tmpRoot }
       [System.Windows.Forms.Application]::DoEvents()
     }
-  } finally { Set-Busy $false }
+  } finally { Remove-BundleTemp $tmpRoot; Set-Busy $false }
   $alive = Complete-Op 'تثبيت APK' $ok $fail $jobs.Count
   if ($hints.Count) { Show-Info ("لم يكتمل التثبيت.`r`n`r`n" + ($hints -join "`r`n`r`n")) 'Warning' }
   if ($alive) { Load-Apps }
@@ -3318,7 +3451,7 @@ Set-Tip $bRestore 'يعيد التطبيقات المحذوفة. تطبيقات 
 Set-Tip $bStop 'يغلق التطبيقات المحددة فورا إن كانت تعمل في الخلفية.'
 Set-Tip $bClear 'يمسح كل بيانات التطبيق وإعداداته فيعود كأنه مثبت من جديد. لا يمكن التراجع عن ذلك.'
 Set-Tip $bExport 'يحفظ ملف APK للتطبيقات المحددة في مجلد تختاره على الكمبيوتر.'
-Set-Tip $bInstall 'يثبت في الجهاز تطبيقا من ملف APK موجود على الكمبيوتر.'
+Set-Tip $bInstall 'يثبت في الجهاز تطبيقا من ملف موجود على الكمبيوتر، بصيغة APK أو APKS أو XAPK أو APKM. ويمكنك أيضا سحب الملف وإفلاته على النافذة.'
 Set-Tip $bSave 'يحفظ أسماء التطبيقات المحددة في ملف نصي، لتعيد نفس الاختيار لاحقا أو على جهاز آخر.'
 Set-Tip $bOpen 'يفتح ملف قائمة محفوظا ويضع علامة التحديد على تطبيقاته في الجدول.'
 Set-Tip @($shellInput, $tbShell, $shellPrefix) 'اكتب أمرا يُنفذ في جهازك عبر adb shell، والنتيجة تظهر في السجل فوقه. Enter للتنفيذ، وShift مع Enter لسطر جديد، والسهم للأعلى والأسفل لاستعادة الأوامر السابقة.'
@@ -3363,6 +3496,20 @@ $bStop.Add_Click({ Safe { Invoke-OnSelected -Title 'إيقاف إجباري' -Ac
 $bClear.Add_Click({ Safe { Invoke-OnSelected -Title 'مسح البيانات' -Action $ActClear -BlockProtected -Warning 'تنبيه: مسح البيانات يحذف كل إعدادات التطبيق وملفاته المحفوظة ولا يمكن التراجع عنه.' } })
 $bExport.Add_Click({ Safe { Export-Apks } })
 $bInstall.Add_Click({ Safe { Install-Apks } })
+# إفلات ملفات التطبيقات على النافذة. التثبيت يبدأ بعد انتهاء الإفلات، حتى لا تتوقف نافذة الملفات في ويندوز
+$script:Dropped = @()
+$dropTimer = New-Object System.Windows.Forms.Timer; $dropTimer.Interval = 50
+$dropTimer.Add_Tick({ $dropTimer.Stop(); $d = $script:Dropped; $script:Dropped = @(); $form.Activate(); Safe { Install-Dropped $d } })
+$onDragEnter = {
+  param($s, $e)
+  if (-not $script:Busy -and $e.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $e.Effect = [System.Windows.Forms.DragDropEffects]::Copy }
+}
+$onDragDrop = {
+  param($s, $e)
+  $script:Dropped = [string[]]$e.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop); $dropTimer.Start()
+}
+# مربع السجل يستقبل الإفلات وحده في ويندوز، فيُربط بالدالتين نفسيهما
+foreach ($c in $form, $logBox) { $c.AllowDrop = $true; $c.Add_DragEnter($onDragEnter); $c.Add_DragDrop($onDragDrop) }
 $bSave.Add_Click({ Safe { Save-List } })
 $bOpen.Add_Click({ Safe { Load-List } })
 
