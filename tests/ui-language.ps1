@@ -45,10 +45,13 @@ Start-Sleep 5
 $src = Join-Path $env:TEMP 'xq55-drag.ps1'; $txt = Join-Path $env:TEMP 'xq55-note.txt'; Set-Content $txt 'x'
 @'
 param($File)
+$trace = "$File.log"; Set-Content $trace 'ready'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form; $f.Text = 'XQDRAG'; $f.TopMost = $true; $f.StartPosition = 'Manual'; $f.Location = '0,0'; $f.Size = '220,160'
 $l = New-Object System.Windows.Forms.Label; $l.Text = 'XQDRAGME'; $l.Dock = 'Fill'; $f.Controls.Add($l)
-$l.Add_MouseDown({ $d = New-Object System.Windows.Forms.DataObject; $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)); [void]$l.DoDragDrop($d, 'Copy') })
+$script:Last = ''
+$l.Add_GiveFeedback({ param($s, $e) $t = "$($e.Effect) at $([System.Windows.Forms.Cursor]::Position)"; if ($t -ne $script:Last) { $script:Last = $t; Add-Content $trace $t } })
+$l.Add_MouseDown({ Add-Content $trace 'mouse down'; $d = New-Object System.Windows.Forms.DataObject; $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)); Add-Content $trace "result $($l.DoDragDrop($d, 'Copy'))" })
 # started hidden, so the first Show is ignored by Windows
 $f.Show(); $f.Hide(); $f.Show()
 [System.Windows.Forms.Application]::Run($f)
@@ -64,6 +67,7 @@ foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @
   Move-To ($from.X + 60) ($from.Y + 60); [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400
   Move-To ($from.X + 90) ($from.Y + 70); Move-To ($t[1] - 10) ($t[2] - 5); Move-To $t[1] $t[2]
   [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep 1; "TRACE $($t[0]) target $($t[1]),$($t[2]): $((Get-Content "$txt.log") -join ' | ')"
   [void](Find-Name 'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.' 15); "PASS  a file dropped on the $($t[0]) reaches the program"
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
 }
