@@ -49,6 +49,8 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form; $f.Text = 'XQDRAG'; $f.TopMost = $true; $f.StartPosition = 'Manual'; $f.Location = '0,0'; $f.Size = '220,160'
 $l = New-Object System.Windows.Forms.Label; $l.Text = 'XQDRAGME'; $l.Dock = 'Fill'; $f.Controls.Add($l)
 $l.Add_MouseDown({ $d = New-Object System.Windows.Forms.DataObject; $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)); [void]$l.DoDragDrop($d, 'Copy') })
+# started hidden, so the first Show is ignored by Windows
+$f.Show(); $f.Hide(); $f.Show()
 [System.Windows.Forms.Application]::Run($f)
 '@ | Set-Content $src
 $drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$src`" `"$txt`""

@@ -325,7 +325,7 @@ Check 'bundle: another processor is refused' ((Select-Splits @('base.apk', 'spli
 $s2 = (Select-Splits @('splits/base-ar.apk', 'splits/base-master.apk', 'splits/base-master_2.apk', 'splits/base-x86_64.apk', 'splits/base-x86_64_2.apk', 'standalones/standalone-x86_64.apk') @('x86_64')).Files -join ','
 Check 'bundle: newest variant from bundletool folders' ($s2 -eq 'splits/base-ar.apk,splits/base-master_2.apk,splits/base-x86_64_2.apk') $s2
 $TS = 'com.xq55.testsplit'; $BD = Join-Path $PWD 'build/testsplit'
-function Temp-Left { return @(Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter 'XQ55-*').Count }
+function Temp-Left { return @(Get-ChildItem ([IO.Path]::GetTempPath()) -Directory | Where-Object { $_.Name -cmatch '^XQ55-[0-9a-f]{32}$' }).Count }
 foreach ($k in 'xapk', 'apks', 'apkm') {
   adb shell pm uninstall $TS | Out-Null
   $script:Log.Clear(); Install-Dropped @("$BD/test.$k", "$BD/readme.txt")
@@ -333,9 +333,12 @@ foreach ($k in 'xapk', 'apks', 'apkm') {
   Check "$k installed with the parts for this device" ((Installed $TS) -and $paths -match 'x86_64' -and $paths -notmatch 'arm64_v8a') "$paths $($script:Log -join ' / ')"
 }
 adb shell pm uninstall $TS | Out-Null
-Install-Files @("$BD/test.xapk")
+$script:Log.Clear(); Install-Files @("$BD/test.xapk")
 $obb = (adb shell "cat /sdcard/Android/obb/$TS/main.1.$TS.obb") -join ''
-Check 'xapk data file copied to the device' ($obb -eq 'data') $obb
+# the Android 11 emulator refuses to create the data folder over ADB; the program must then say so and not count a success
+$denied = @($script:Log | Where-Object { $_ -match 'لم يكتمل نقل ملف بياناته.*Permission denied' }).Count -eq 1 -and @($script:Log | Where-Object { $_ -match 'نجح 0، فشل 1' }).Count -eq 1
+if ($script:Sdk -eq 30 -and $denied) { Check 'xapk data file refused by Android 11 and reported' (Installed $TS) }
+else { Check 'xapk data file copied to the device' ($obb -eq 'data') $obb }
 adb shell pm uninstall $TS | Out-Null
 $script:Log.Clear(); Install-Files @("$BD/broken.apkm", "$BD/test.apkm")
 Check 'a damaged bundle is explained and the next one installed' ((Installed $TS) -and @($script:Log | Where-Object { $_ -match 'تالف أو مشفر' }).Count -eq 1) ($script:Log -join ' / ')

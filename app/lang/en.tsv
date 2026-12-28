@@ -488,3 +488,4 @@
 'هذا جزء واحد من تطبيق مقسم. حدد كل أجزائه معا، أو نزّل التطبيق بصيغة XAPK أو APKS أو APKM.'	'This is only one part of a split app. Select all of its parts together, or download the app as XAPK, APKS or APKM.'
 'هذا التطبيق لا يناسب معالج جهازك. نزّل نسخة أخرى منه تناسبه.'	'This app does not fit the processor of your device. Download another version that does.'
 'يثبت في الجهاز تطبيقا من ملف موجود على الكمبيوتر، بصيغة APK أو APKS أو XAPK أو APKM. ويمكنك أيضا سحب الملف وإفلاته على النافذة.'	'Installs an app on the device from a file on the computer: APK, APKS, XAPK or APKM. You can also drag the file and drop it on the window.'
+'التطبيق مثبت، لكن جهازك منع نقل ملف بياناته OBB. افتح التطبيق فقد ينزّل بياناته بنفسه، وإلا فانقل الملف يدويا من جهازك.'	'The app is installed, but your device did not allow copying its OBB data file. Open the app, as it may download its data by itself. Otherwise copy the file manually on your device.'

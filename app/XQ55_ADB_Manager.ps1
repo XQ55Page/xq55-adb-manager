@@ -1635,7 +1635,11 @@ function Install-Files([string[]]$Paths) {
           $to = "/sdcard/Android/obb/$($d.Package)"
           $pr = Invoke-Adb "shell mkdir -p $to"
           if ($pr.Code -eq 0) { $pr = Invoke-Adb "push `"$($d.Local)`" $to/$($d.Name)" }
-          if ($pr.Code -ne 0) { $good = $false; Write-Log "ثُبّت التطبيق لكن لم يكتمل نقل ملف بياناته، وقد لا يعمل: $($d.Name) ← $($pr.Text)"; break }
+          if ($pr.Code -ne 0) { $good = $false; Write-Log "ثُبّت التطبيق لكن لم يكتمل نقل ملف بياناته، وقد لا يعمل: $($d.Name) ← $($pr.Text)"
+            # يحدث في أندرويد 11، ففيه يُمنع إنشاء مجلد البيانات عبر ADB في بعض الأجهزة
+            if ($pr.Text -match 'Permission denied|Operation not permitted') { $h = 'التطبيق مثبت، لكن جهازك منع نقل ملف بياناته OBB. افتح التطبيق فقد ينزّل بياناته بنفسه، وإلا فانقل الملف يدويا من جهازك.'; if (-not $hints.Contains($h)) { $hints.Add($h) } }
+            break
+          }
           Write-Log "نُقل ملف البيانات: $($d.Name)"
         }
         if ($good) { $ok++; Write-Log 'النتيجة: نجح التثبيت.' } elseif (-not $script:OpAborted) { $fail++ }
