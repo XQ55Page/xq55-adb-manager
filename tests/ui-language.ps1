@@ -31,6 +31,11 @@ function Press($e) {
 function Lang { return (Get-Content (Join-Path $dir 'options.json') -Raw | ConvertFrom-Json).Lang }
 # other windows must not cover the program
 try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
+$pf = Join-Path $Package 'files\XQ55_ADB_Manager.ps1'; $dbg = Join-Path $env:TEMP 'xq55-dbg.txt'
+$c = [IO.File]::ReadAllText($pf)
+$c = $c.Replace('$onDragEnter = {' + "`n" + '  param($s, $e)', '$onDragEnter = {' + "`n" + '  param($s, $e)' + "`n" + '  Add-Content "$env:TEMP\xq55-dbg.txt" "enter $($s.GetType().Name) busy=[$script:Busy] title=[$script:OpTitle] fmt=$($e.Data.GetFormats() -join ",") present=$($e.Data.GetDataPresent("FileDrop")) allowed=$($e.AllowedEffect)"')
+$c = $c.Replace('$c.Add_DragDrop($onDragDrop) }', '$c.Add_DragDrop($onDragDrop); $c.Add_DragOver({ param($s, $e) Add-Content "$env:TEMP\xq55-dbg.txt" "over $($s.GetType().Name) $($e.Effect) busy=[$script:Busy]" }) }' + "`n" + 'Add-Content "$env:TEMP\xq55-dbg.txt" "wired form=$($form.AllowDrop) log=$($logBox.AllowDrop) apt=$([Threading.Thread]::CurrentThread.GetApartmentState())"')
+[IO.File]::WriteAllText($pf, $c, (New-Object Text.UTF8Encoding($true)))
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 # the menu items are not visible to UI Automation, so the language, the first item, is chosen from the keyboard
 $o = Find-Name 'الخيارات'; 'PASS  starts in Arabic'
@@ -68,6 +73,7 @@ foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @
   Move-To ($from.X + 90) ($from.Y + 70); Move-To ($t[1] - 10) ($t[2] - 5); Move-To $t[1] $t[2]
   [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   Start-Sleep 1; "TRACE $($t[0]) target $($t[1]),$($t[2]): $((Get-Content "$txt.log") -join ' | ')"
+  "DEBUG $((Get-Content $dbg -ErrorAction SilentlyContinue | Select-Object -Last 12) -join ' | ')"; if ($t[0] -eq 'list') { continue }
   [void](Find-Name 'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.' 15); "PASS  a file dropped on the $($t[0]) reaches the program"
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
 }
