@@ -31,11 +31,6 @@ function Press($e) {
 function Lang { return (Get-Content (Join-Path $dir 'options.json') -Raw | ConvertFrom-Json).Lang }
 # other windows must not cover the program
 try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
-$pf = Join-Path $Package 'files\XQ55_ADB_Manager.ps1'; $dbg = Join-Path $env:TEMP 'xq55-dbg.txt'
-$c = [IO.File]::ReadAllText($pf)
-$c = $c.Replace('$onDragEnter = {' + "`n" + '  param($s, $e)', '$onDragEnter = {' + "`n" + '  param($s, $e)' + "`n" + '  Add-Content "$env:TEMP\xq55-dbg.txt" "enter $($s.GetType().Name) busy=[$script:Busy] title=[$script:OpTitle] fmt=$($e.Data.GetFormats() -join ",") present=$($e.Data.GetDataPresent("FileDrop")) allowed=$($e.AllowedEffect)"')
-$c = $c.Replace('$c.Add_DragDrop($onDragDrop) }', '$c.Add_DragDrop($onDragDrop); $c.Add_DragOver({ param($s, $e) Add-Content "$env:TEMP\xq55-dbg.txt" "over $($s.GetType().Name) $($e.Effect) busy=[$script:Busy]" }) }' + "`n" + 'Add-Content "$env:TEMP\xq55-dbg.txt" "wired form=$($form.AllowDrop) log=$($logBox.AllowDrop) apt=$([Threading.Thread]::CurrentThread.GetApartmentState())"')
-[IO.File]::WriteAllText($pf, $c, (New-Object Text.UTF8Encoding($true)))
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 # the menu items are not visible to UI Automation, so the language, the first item, is chosen from the keyboard
 $o = Find-Name 'الخيارات'; 'PASS  starts in Arabic'
@@ -65,36 +60,14 @@ $drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-N
 $me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
 $owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId
 $win = $A::FromHandle($owner.MainWindowHandle); $wr = $win.Current.BoundingRectangle
-$isDoc = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
-$lr = $win.FindFirst($Tree::Subtree, $isDoc).Current.BoundingRectangle
+$lr = @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'RichEdit' })[0].Current.BoundingRectangle
+if ($lr.Width -lt 100) { throw 'the log was not found' }
 function Move-To([double]$X, [double]$Y) { [void][XQ.Mouse]::SetCursorPos([int]$X, [int]$Y); [XQ.Mouse]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
-Add-Type -Namespace XQ -Name Win -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; } [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p); [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string n); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
-function Chain([double]$X, [double]$Y) {
-  $q = New-Object XQ.Win+P; $q.X = [int]$X; $q.Y = [int]$Y; $h = [XQ.Win]::WindowFromPoint($q); $o = @()
-  while ($h -ne [IntPtr]::Zero) { $b = New-Object Text.StringBuilder 200; [void][XQ.Win]::GetClassName($h, $b, 200); $z = 0; [void][XQ.Win]::GetWindowThreadProcessId($h, [ref]$z); $o += "$b pid=$z drop=$([XQ.Win]::GetProp($h, 'OleDropTargetInterface'))"; $h = [XQ.Win]::GetParent($h) }
-  return $o -join ' < '
-}
-$tf = Join-Path $env:TEMP 'xq55-plain.ps1'
-@'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$f = New-Object System.Windows.Forms.Form; $f.Text = 'XQPLAIN'; $f.TopMost = $true; $f.StartPosition = 'Manual'; $f.Location = '0,300'; $f.Size = '220,160'; $f.AllowDrop = $true
-$l = New-Object System.Windows.Forms.Label; $l.Text = 'XQPLAINTARGET'; $l.Dock = 'Fill'; $f.Controls.Add($l)
-$f.Add_DragEnter({ param($s, $e) $e.Effect = 'Copy' }); $f.Add_DragDrop({ $l.Text = 'dropped' })
-$f.Show(); $f.Hide(); $f.Show()
-[System.Windows.Forms.Application]::Run($f)
-'@ | Set-Content $tf
-$plain = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$tf`""
-$pr = (Find-Name 'XQPLAINTARGET').Current.BoundingRectangle
-"owner pid $($owner.Id) drag pid $($drag.Id)"
-"CHAIN list $(Chain ($wr.X + $wr.Width / 2) ($wr.Y + $wr.Height * 0.4))"
-"CHAIN log $(Chain ($wr.X + $wr.Width / 2) ($wr.Y + $wr.Height * 0.82))"
-"CHAIN plain $(Chain ($pr.X + 80) ($pr.Y + 60))"
-foreach ($t in @('plain', ($pr.X + 80), ($pr.Y + 60)), @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @('log', ($lr.X + $lr.Width / 2), ($lr.Y + $lr.Height / 2))) {
+foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @('log', ($lr.X + $lr.Width / 2), ($lr.Y + $lr.Height / 2))) {
   Move-To ($from.X + 60) ($from.Y + 60); [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400
   Move-To ($from.X + 90) ($from.Y + 70); Move-To ($t[1] - 10) ($t[2] - 5); Move-To $t[1] $t[2]
   [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   Start-Sleep 1; "TRACE $($t[0]) target $($t[1]),$($t[2]): $((Get-Content "$txt.log") -join ' | ')"
-  "DEBUG $((Get-Content $dbg -ErrorAction SilentlyContinue | Select-Object -Last 12) -join ' | ')"; if ($t[0] -ne 'log') { continue }
   [void](Find-Name 'الملفات التي أفلتها ليست تطبيقات. الصيغ المقبولة: APK وAPKS وXAPK وAPKM.' 15); "PASS  a file dropped on the $($t[0]) reaches the program"
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1
 }

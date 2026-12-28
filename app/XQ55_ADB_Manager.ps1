@@ -3504,13 +3504,21 @@ $bInstall.Add_Click({ Safe { Install-Apks } })
 $script:Dropped = @()
 $dropTimer = New-Object System.Windows.Forms.Timer; $dropTimer.Interval = 50
 $dropTimer.Add_Tick({ $dropTimer.Stop(); $d = $script:Dropped; $script:Dropped = @(); $form.Activate(); Safe { Install-Dropped $d } })
+# البيانات القادمة من برنامج .NET آخر لا يقرؤها PowerShell مباشرة، فتوضع في DataObject أولا
+function Get-DroppedFiles($Data) {
+  try {
+    $o = New-Object System.Windows.Forms.DataObject -ArgumentList $Data
+    if ($o.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { return @($o.GetData([System.Windows.Forms.DataFormats]::FileDrop)) }
+  } catch { }
+  return @()
+}
 $onDragEnter = {
   param($s, $e)
-  if (-not $script:Busy -and $e.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $e.Effect = [System.Windows.Forms.DragDropEffects]::Copy }
+  if (-not $script:Busy -and @(Get-DroppedFiles $e.Data).Count) { $e.Effect = [System.Windows.Forms.DragDropEffects]::Copy }
 }
 $onDragDrop = {
   param($s, $e)
-  $script:Dropped = [string[]]$e.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop); $dropTimer.Start()
+  $script:Dropped = @(Get-DroppedFiles $e.Data); $dropTimer.Start()
 }
 # مربع السجل يستقبل الإفلات وحده في ويندوز، فيُربط بالدالتين نفسيهما
 foreach ($c in $form, $logBox) { $c.AllowDrop = $true; $c.Add_DragEnter($onDragEnter); $c.Add_DragDrop($onDragDrop) }

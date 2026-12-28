@@ -3,6 +3,11 @@ name: ui-language
 # يختبر تبديل اللغة من زر الخيارات وإفلات الملفات على النافذة في الحزمة الجاهزة داخل dist
 on:
   workflow_dispatch:
+    inputs:
+      from_source:
+        description: Use the program file from app instead of the one in the package
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,8 +20,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Switch the language in the real program
         shell: powershell
+        env:
+          FROM_SOURCE: ${{ inputs.from_source }}
         run: |
           $name = "XQ55_ADB_Manager_$((Get-Content VERSION -Raw).Trim())"
           & 7z x -y "dist\$name.7z" -oui | Out-Null
+          if ($env:FROM_SOURCE -eq 'true') {
+            Copy-Item app\XQ55_ADB_Manager.ps1 "ui\$name\files\" -Force
+            pwsh -NoProfile -File tools\make-en.ps1 -Out "ui\$name\files\XQ55_ADB_Manager_EN.ps1"
+          }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package (Resolve-Path "ui\$name").Path
           exit $LASTEXITCODE
