@@ -36,7 +36,7 @@ $c = [IO.File]::ReadAllText($pf)
 $c = $c.Replace('$onDragEnter = {' + "`n" + '  param($s, $e)', '$onDragEnter = {' + "`n" + '  param($s, $e)' + "`n" + '  Add-Content "$env:TEMP\xq55-dbg.txt" "enter $($s.GetType().Name) busy=[$script:Busy] title=[$script:OpTitle] fmt=$($e.Data.GetFormats() -join ",") present=$($e.Data.GetDataPresent("FileDrop")) allowed=$($e.AllowedEffect)"')
 $c = $c.Replace('$c.Add_DragDrop($onDragDrop) }', '$c.Add_DragDrop($onDragDrop); $c.Add_DragOver({ param($s, $e) Add-Content "$env:TEMP\xq55-dbg.txt" "over $($s.GetType().Name) $($e.Effect) busy=[$script:Busy]" }) }' + "`n" + 'Add-Content "$env:TEMP\xq55-dbg.txt" "wired form=$($form.AllowDrop) log=$($logBox.AllowDrop) apt=$([Threading.Thread]::CurrentThread.GetApartmentState())"')
 $c = $c.Replace("`r`n", "`n")
-$c = $c.Replace('$onDragEnter = {' + "`n" + '  param($s, $e)', '$onDragEnter = {' + "`n" + '  param($s, $e)' + "`n" + '  Add-Content "$env:TEMP\xq55-dbg.txt" "enter"')
+$c = $c.Replace('$onDragEnter = {' + "`n" + '  param($s, $e)', '$onDragEnter = {' + "`n" + '  param($s, $e)' + "`n" + '  Add-Content "$env:TEMP\xq55-dbg.txt" "enter busy=[$script:Busy] fmt=$($e.Data.GetFormats() -join ",") present=$($e.Data.GetDataPresent("FileDrop")) allowed=$($e.AllowedEffect)"')
 if ($V -eq 'shown') { $c = $c.Replace('$onDragEnter = {', '$form.Add_Shown({ $form.AllowDrop = $false; $form.AllowDrop = $true })' + "`n" + '$onDragEnter = {') }
 if ($V -eq 'ltr') { $c = $c.Replace('$Rtl = $true', '$Rtl = $false') }
 if ($V -eq 'nolog') { $c = $c.Replace('in $form, $logBox) { $c.AllowDrop', 'in @($form)) { $c.AllowDrop') }
@@ -60,11 +60,11 @@ $f = New-Object System.Windows.Forms.Form; $f.Text = 'XQDRAG'; $f.TopMost = $tru
 $l = New-Object System.Windows.Forms.Label; $l.Text = 'XQDRAGME'; $l.Dock = 'Fill'; $f.Controls.Add($l)
 $script:Last = ''
 $l.Add_GiveFeedback({ param($s, $e) $t = "$($e.Effect) at $([System.Windows.Forms.Cursor]::Position)"; if ($t -ne $script:Last) { $script:Last = $t; Add-Content $trace $t } })
-$l.Add_MouseDown({ Add-Content $trace 'mouse down'; $d = New-Object System.Windows.Forms.DataObject; $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)); Add-Content $trace "result $($l.DoDragDrop($d, 'Copy'))" })
+$l.Add_MouseDown({ Add-Content $trace 'mouse down'; $d = New-Object System.Windows.Forms.DataObject; if ('VVV' -eq 'list') { $k = New-Object System.Collections.Specialized.StringCollection; [void]$k.Add($File); $d.SetFileDropList($k) } else { $d.SetData([System.Windows.Forms.DataFormats]::FileDrop, [string[]]@($File)) }; Add-Content $trace "result $($l.DoDragDrop($d, 'Copy'))" })
 # started hidden, so the first Show is ignored by Windows
 $f.Show(); $f.Hide(); $f.Show()
 [System.Windows.Forms.Application]::Run($f)
-'@ | Set-Content $src
+'@.Replace('VVV', $V) | Set-Content $src
 $drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$src`" `"$txt`""
 $me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
 $owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId

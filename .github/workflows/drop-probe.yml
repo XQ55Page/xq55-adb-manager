@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [base, direct, nodll, ltr, nolog, shown]
+        v: [base, list]
     steps:
       - uses: actions/checkout@v4
       - name: Switch the language in the real program
