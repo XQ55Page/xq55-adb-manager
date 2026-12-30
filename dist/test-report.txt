@@ -1,8 +1,8 @@
-version 1.51  built Wed Dec 30 09:40:59 UTC 2026
+version 1.51  built Wed Dec 30 18:44:25 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 83.8 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 83.6 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623592122
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798623592463
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798656166733
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798656167685
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=624, total=1.0ms, avg=0.002ms, max calls/s=226 max dur/s=0.6ms max time=0.5ms
+    LockGuard.guard(): count=706, total=0.8ms, avg=0.001ms, max calls/s=142 max dur/s=0.2ms max time=0.1ms
   
   Local Policies: 
     User 0:
@@ -109,7 +109,7 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1853 ms
+Install command complete in 3411 ms
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
@@ -248,7 +248,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~x88P-ztDLXY1C9XC86_MNA==/com.xq55.testspy-RuBGqUhsC07W-npv-bsH2A==/base.apk
+      log: سُحب: /data/app/~~ihEeoUHRnvBSvbj6oIsdlQ==/com.xq55.testspy-UR-hEDq3_FkHxSBWoALiwA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -332,20 +332,43 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 265 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+All files should be loaded. Notifying the device.
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 265 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == Older Android versions
-test-api30: RESULT pass=92 fail=0
-test-api31: RESULT pass=92 fail=0
-test-api33: RESULT pass=92 fail=0
-test-api34: RESULT pass=92 fail=0
-test-api35: RESULT pass=92 fail=0
-test-api36: RESULT pass=92 fail=0
+test-api30: RESULT pass=97 fail=1
+test-api31: RESULT pass=97 fail=1
+test-api33: RESULT pass=97 fail=1
+test-api34: RESULT pass=97 fail=1
+test-api35: RESULT pass=97 fail=1
+test-api36: RESULT pass=97 fail=1
 
 == API 30
 sdk: 30 release: 11 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 124.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 80.6 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -399,7 +422,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=861, total=1.1ms, avg=0.001ms, max calls/s=609 max dur/s=0.5ms max time=0.1ms
+    LockGuard.guard(): count=881, total=0.7ms, avg=0.001ms, max calls/s=621 max dur/s=0.4ms max time=0.0ms
   
   Encryption Status: per-user
   
@@ -574,7 +597,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~5x_KGr0A3vOaeKcdTocoAQ==/com.xq55.testspy-GnfBiIcbuny6ENnEntKU3A==/base.apk
+      log: سُحب: /data/app/~~WpqOFXlT4LLiJMkdYpFM_w==/com.xq55.testspy-GL5O4k0kOH1uPo5DpZYZaw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -663,12 +686,34 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 201 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 201 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == API 31
 sdk: 31 release: 12 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 86.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 110.5 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -911,7 +956,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~Ed7f7hrDA7OAll19Zdb9UA==/com.xq55.testspy-kfprYpFrnAMvgmKwb7DI_Q==/base.apk
+      log: سُحب: /data/app/~~Y9BbBhznGatOQzdwHO09VA==/com.xq55.testspy-wesmZQ9dBpAeRYEXHXQ7IA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -995,12 +1040,34 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 177 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 177 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == API 33
 sdk: 33 release: 13 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 66.7 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 140.3 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1105,7 +1172,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1242,7 +1309,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~y09RPTPWJYzQuPb2g2Q6GA==/com.xq55.testspy-lAeEPznXme5DzC9JcevHnA==/base.apk
+      log: سُحب: /data/app/~~AWLi_bg0NXGVhLf3370zXg==/com.xq55.testspy-poyd29tCnWeQakSsTJ86iA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1326,12 +1393,34 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 206 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 206 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == API 34
 sdk: 34 release: 14 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 37.0 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 80.9 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1436,7 +1525,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1573,7 +1662,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~5WUa4SrVnkJQkUgmyZ9lCQ==/com.xq55.testspy-HkOPNQifdki4pAusEeO2Xw==/base.apk
+      log: سُحب: /data/app/~~6o4-LibGnWXOTCfswC2nJA==/com.xq55.testspy-HaG1aAiUqhbf9t7dpA-Vow==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1657,12 +1746,34 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 224 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 224 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == API 35
 sdk: 35 release: 15 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 85.1 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 97.2 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1679,8 +1790,8 @@ ICONS	241
 png files: 241
 == scan
 scan lines: 241
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623735457
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798623736164
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798656341218
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798656341970
 END	241
 == security probes
 @@XQ@@
@@ -1728,7 +1839,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=801, total=91.9ms, avg=0.115ms, max calls/s=136 max dur/s=72.5ms max time=58.3ms
+    LockGuard.guard(): count=745, total=18.5ms, avg=0.025ms, max calls/s=160 max dur/s=17.2ms max time=17.2ms
   
   Local Policies: 
   
@@ -1767,7 +1878,7 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe accessibility: null
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -1905,7 +2016,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~GClBMFwX8qy1ERqfH2T7dA==/com.xq55.testspy-d-MDXjgqdHTzd7-SuOyRRQ==/base.apk
+      log: سُحب: /data/app/~~MDqtIRaW5xfiVPpDhy4xgw==/com.xq55.testspy-UW3EDzQoWNgvLF9PAxARrg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1989,12 +2100,34 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 242 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 242 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
 
 == API 36
 sdk: 36 release: 16 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 99.4 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 71.9 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -2011,8 +2144,8 @@ ICONS	248
 png files: 248
 == scan
 scan lines: 248
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623748347
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798623749149
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798656365854
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798656366688
 END	248
 == security probes
 @@XQ@@
@@ -2060,7 +2193,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=471, total=23.0ms, avg=0.049ms, max calls/s=101 max dur/s=22.3ms max time=22.3ms
+    LockGuard.guard(): count=389, total=99.6ms, avg=0.256ms, max calls/s=107 max dur/s=73.0ms max time=72.5ms
   
   Local Policies: 
   
@@ -2099,8 +2232,8 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe accessibility: null
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -2237,7 +2370,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~r5324LOC4labbY_K7PPCHQ==/com.xq55.testspy-Gv-LcZ-fQvAXNISARsKU1Q==/base.apk
+      log: سُحب: /data/app/~~ZqXSyGxc5g05y97b3c3oAA==/com.xq55.testspy-Ut-qbtlZn8zl9S5BhCXvmg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -2321,4 +2454,26 @@ PASS  a damaged bundle is explained and the next one installed
       log: تم تحميل 249 تطبيق.
 PASS  stop before installing leaves the app out
 PASS  no temporary files are left
-RESULT pass=92 fail=0
+PASS  a second profile was created
+PASS  plain adb install adds the app to both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  updating an app keeps it in both profiles
+      log: جارٍ تثبيت testspy.apk، وعدد أجزائه 1...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  APK installed for the current user only
+FAIL  backup restored for the current user only  
+      log: جارٍ فك الحزمة test.apks...
+      log: جارٍ تثبيت test.apks، وعدد أجزائه 2...
+      log: النتيجة: نجح التثبيت.
+      log: انتهى «تثبيت APK»: نجح 1، فشل 0.
+      log: جارٍ تحميل قائمة التطبيقات...
+      log: تم تحميل 249 تطبيق.
+PASS  bundle installed for the current user only
+RESULT pass=97 fail=1
