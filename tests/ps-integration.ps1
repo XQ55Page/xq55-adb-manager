@@ -364,11 +364,16 @@ if ($U2) {
   adb shell pm uninstall $T | Out-Null
   Install-Files @("$Root/build/testspy.apk")
   Check 'APK installed for the current user only' ((Installed $T) -and -not (In2 $T))
+  $saved = Save-Backup ([pscustomobject]@{ Package = $T; Label = 'test' })
   adb shell pm uninstall $T | Out-Null
-  $back = Restore-FromPc ([pscustomobject]@{ Package = $T })
+  $back = $saved -and (Restore-FromPc ([pscustomobject]@{ Package = $T }))
   Check 'backup restored for the current user only' ($back -and (Installed $T) -and -not (In2 $T))
   Install-Files @("$BD/test.apks")
   Check 'bundle installed for the current user only' ((Installed $TS) -and -not (In2 $TS))
+  $saved = Save-Backup ([pscustomobject]@{ Package = $TS; Label = 'test' })
+  adb shell pm uninstall $TS | Out-Null
+  $back = $saved -and (Restore-FromPc ([pscustomobject]@{ Package = $TS }))
+  Check 'app in parts restored for the current user only' ($back -and (Installed $TS) -and -not (In2 $TS))
   adb shell pm remove-user $U2 | Out-Null
   adb shell pm uninstall $TS | Out-Null
 }
