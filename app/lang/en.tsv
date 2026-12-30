@@ -114,7 +114,7 @@
 'الوصف من القائمة المجتمعية:'	'Description from the community list:'
 'قراءة التطبيقات'	'Reading apps'
 'جارٍ تحميل قائمة التطبيقات...'	'Loading the app list...'
-'الأداة المساعدة لم تُرجع القائمة: '	'The helper did not return the list: '
+'الأداة المساعدة لم تُرجع القائمة كاملة: '	'The helper did not return the full list: '
 'تعذّرت قراءة القائمة: '	'Could not read the list: '
 'توقفت قراءة التطبيقات. اضغط «عرض تطبيقات الجهاز» للمحاولة من جديد.'	'Reading the apps stopped. Press "Show apps" to try again.'
 "تم تحميل $count تطبيق."	"Apps loaded: $count"
@@ -253,7 +253,7 @@
 'عالية'	'High'
 'متوسطة'	'Medium'
 'ملاحظة'	'Note'
-'الأداة المساعدة لم تُرجع بيانات الفحص: '	'The helper did not return the check data: '
+'الأداة المساعدة لم تُرجع بيانات الفحص كاملة: '	'The helper did not return the full check data: '
 "مدرج في قائمة تطبيقات التجسس المعروفة باسم $spy."	"Listed as known stalkerware under the name $spy."
 'يتحكم في الجهاز كاملا بصفة مالك الجهاز Device Owner. هذا طبيعي فقط في أجهزة الشركات.'	'Controls the whole device as Device Owner. This is normal only on company devices.'
 'يدير ملف عمل أو ملفا مراقبا في الجهاز Profile Owner.'	'Manages a work or supervised profile on the device as Profile Owner.'
@@ -491,3 +491,6 @@
 'التطبيق مثبت، لكن جهازك منع نقل ملف بياناته OBB. افتح التطبيق فقد ينزّل بياناته بنفسه، وإلا فانقل الملف يدويا من جهازك.'	'The app is installed, but your device did not allow copying its OBB data file. Open the app, as it may download its data by itself. Otherwise copy the file manually on your device.'
 "النسخة الاحتياطية السابقة محفوظة في: $prev"	"The previous backup is kept in: $prev"
 "لم تُستبدل النسخة الاحتياطية السابقة. أغلق ما هو مفتوح من هذا المجلد ثم أعد المحاولة: $Dest"	"The previous backup was not replaced. Close anything open from this folder and try again: $Dest"
+'تعذّرت قراءة صلاحيات التطبيق: '	'Could not read the app permissions: '
+"`r`n... و$($Names.Count - 15) غيرها"	"`r`n... and $($Names.Count - 15) more"
+"هذه الأسماء موجودة في المكان الذي اخترته، وستُستبدل ملفاتها:`r`n`r`n$t`r`n`r`nهل تتابع؟"	"These names already exist in the place you chose, and their files will be replaced:`r`n`r`n$t`r`n`r`nContinue?"

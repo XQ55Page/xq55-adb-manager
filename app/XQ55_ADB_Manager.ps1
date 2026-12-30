@@ -1093,7 +1093,7 @@ function Load-Apps {
   Write-Log 'جارٍ تحميل قائمة التطبيقات...'
   $Table.BeginLoadData()
   $Table.Rows.Clear()
-  $count = 0
+  $count = 0; $full = $false
   if ($script:HelperReady) {
     $r = Invoke-Helper 'list'
     foreach ($line in ($r.Out -split "`r?`n")) {
@@ -1103,14 +1103,17 @@ function Load-Apps {
         $count++
       }
     }
-    if ($count -eq 0 -and -not $script:OpAborted) { Write-Log ('الأداة المساعدة لم تُرجع القائمة: ' + $r.Text) }
+    # السطر END يأتي بعد آخر تطبيق، وغيابه يعني أن الاتصال انقطع في منتصف القائمة
+    $full = ($count -gt 0 -and $r.Out -match '(?m)^END\t')
+    if (-not $full) { $count = 0; $Table.Rows.Clear() }
+    if (-not $full -and -not $script:OpAborted) { Write-Log ('الأداة المساعدة لم تُرجع القائمة كاملة: ' + $r.Err.Trim()) }
   }
   if ($count -eq 0 -and -not $script:OpAborted) {
     $sep = '===XQ==='
-    $cmd = "shell `"pm list packages -s -u --user 0; echo $sep; pm list packages -d --user 0; echo $sep; pm list packages -u --user 0; echo $sep; pm list packages --user 0`""
+    $cmd = "shell `"pm list packages -s -u --user 0; echo $sep; pm list packages -d --user 0; echo $sep; pm list packages -u --user 0; echo $sep; pm list packages --user 0; echo $sep`""
     $r = Invoke-Adb $cmd
     $parts = @($r.Out -split [regex]::Escape($sep))
-    if ($parts.Count -ge 4) {
+    if ($parts.Count -ge 5) {
       $sets = @()
       for ($i = 0; $i -lt 4; $i++) {
         $h = New-Object 'System.Collections.Generic.HashSet[string]'
@@ -1124,12 +1127,11 @@ function Load-Apps {
         Add-AppRow $pkg '' $sets[0].Contains($pkg) $sets[3].Contains($pkg) (-not $sets[1].Contains($pkg))
         $count++
       }
-    } else {
-      Write-Log ('تعذّرت قراءة القائمة: ' + $r.Text)
-    }
+      $full = ($count -gt 0)
+    } elseif (-not $script:OpAborted) { Write-Log ('تعذّرت قراءة القائمة: ' + $r.Err.Trim()) }
   }
   # قائمة لم تكتمل لا تُعرض، حتى لا تظهر تطبيقات مثبتة كأنها محذوفة
-  if ($script:OpAborted) {
+  if ($script:OpAborted -or -not $full) {
     $Table.Rows.Clear(); $Table.EndLoadData()
     Set-Busy $false; Apply-Filter
     Write-Log 'توقفت قراءة التطبيقات. اضغط «عرض تطبيقات الجهاز» للمحاولة من جديد.'
@@ -1477,6 +1479,17 @@ $ActClear = {
 function Remove-Partial([string]$Path) {
   if (Test-Path -LiteralPath $Path -PathType Leaf) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
 }
+# ما كان موجودا بالاسم نفسه لا يُستبدل إلا بعد موافقة المستخدم
+function Get-PcConflicts([string[]]$Names, [string]$Dest) {
+  return @($Names | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $Dest $_)) })
+}
+function Confirm-Overwrite([string[]]$Names) {
+  $Names = @($Names | Where-Object { $_ })
+  if ($Names.Count -eq 0) { return $true }
+  $t = (@($Names | Select-Object -First 15)) -join "`r`n"
+  if ($Names.Count -gt 15) { $t += "`r`n... و$($Names.Count - 15) غيرها" }
+  return (Ask-YesNo "هذه الأسماء موجودة في المكان الذي اخترته، وستُستبدل ملفاتها:`r`n`r`n$t`r`n`r`nهل تتابع؟")
+}
 function Export-Apks {
   if (-not (Test-DeviceReady)) { return }
   $pkgs = @(Get-SelectedPackages)
@@ -1484,6 +1497,7 @@ function Export-Apks {
   $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
   $dlg.Description = 'اختر مجلد حفظ ملفات APK'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
+  if (-not (Confirm-Overwrite (Get-PcConflicts @($pkgs | ForEach-Object { $_.Package }) $dlg.SelectedPath))) { return }
   Set-Busy $true 'استخراج APK'
   $ok = 0; $fail = 0; $n = 0
   foreach ($p in $pkgs) {
@@ -1697,7 +1711,8 @@ function Load-List {
   foreach ($l in [IO.File]::ReadAllLines($dlg.FileName)) { $x = $l.Trim(); if ($x -and -not $x.StartsWith('#')) { [void]$wanted.Add($x) } }
   $found = 0
   foreach ($row in $Table.Rows) {
-    if ($wanted.Contains([string]$row['Package'])) { $row['Sel'] = $true; $found++ }
+    $row['Sel'] = $wanted.Contains([string]$row['Package'])
+    if ($row['Sel']) { $found++ }
   }
   $cbFilter.SelectedIndex = 0; $tbSearch.Text = ''
   Apply-Filter
@@ -1814,6 +1829,7 @@ $PermNames = @{
 }
 function Get-AppPermissions([string]$Pkg) {
   $r = Invoke-Adb "shell dumpsys package $Pkg"
+  if ($r.Code -ne 0) { throw ('تعذّرت قراءة صلاحيات التطبيق: ' + $r.Text) }
   $list = New-Object System.Collections.ArrayList
   $seen = New-Object 'System.Collections.Generic.HashSet[string]'
   $inUser0 = $false; $inRuntime = $false
@@ -1953,14 +1969,15 @@ function Get-ScanFindings {
         Launcher = ($f[6] -eq '1'); Certs = @($f[7].Split(',') | Where-Object { $_ }); Perms = @($f[8].Split(',') | Where-Object { $_ }) }
     }
   }
-  if ($apps.Count -eq 0) { throw ('الأداة المساعدة لم تُرجع بيانات الفحص: ' + $r.Text) }
+  if ($apps.Count -eq 0 -or $r.Out -notmatch '(?m)^END\t') { throw ('الأداة المساعدة لم تُرجع بيانات الفحص كاملة: ' + $r.Err.Trim()) }
   $sep = '@@XQ@@'
   $q = @('settings get secure enabled_accessibility_services', 'settings get secure enabled_notification_listeners', 'settings get secure enabled_input_methods',
     'settings get secure always_on_vpn_app', 'cmd role get-role-holders --user 0 android.app.role.SMS', 'cmd appops query-op --user 0 GET_USAGE_STATS allow',
     'cmd appops query-op --user 0 SYSTEM_ALERT_WINDOW allow', 'cmd appops query-op --user 0 REQUEST_INSTALL_PACKAGES allow', 'dumpsys device_policy')
-  $r2 = Invoke-Adb ("shell `"" + (($q | ForEach-Object { "echo $sep; $_ 2>/dev/null" }) -join '; ') + "`"")
+  $r2 = Invoke-Adb ("shell `"" + (($q | ForEach-Object { "echo $sep; $_ 2>/dev/null" }) -join '; ') + "; echo $sep`"")
   $parts = @($r2.Out -split [regex]::Escape($sep))
-  while ($parts.Count -lt 10) { $parts += '' }
+  # الفاصل الأخير يؤكد أن كل الأوامر اكتملت، فلا تُبنى النتيجة على بيانات ناقصة
+  if ($parts.Count -lt 11) { throw ('الأداة المساعدة لم تُرجع بيانات الفحص كاملة: ' + $r2.Err.Trim()) }
   $acc = Get-ComponentPkgs $parts[1]; $nls = Get-ComponentPkgs $parts[2]; $ime = Get-ComponentPkgs $parts[3]
   $vpn = Get-PkgSet $parts[4] $apps; $sms = Get-PkgSet $parts[5] $apps; $usage = Get-PkgSet $parts[6] $apps
   $overlay = Get-PkgSet $parts[7] $apps; $installer = Get-PkgSet $parts[8] $apps
@@ -2023,7 +2040,8 @@ function Start-SuspiciousScan {
   if (-not $script:HelperReady) { Show-Info 'الفحص يحتاج الأداة المساعدة على الجهاز، ولم تعمل. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
   Set-Busy $true 'فحص التطبيقات'
   Write-Log 'جارٍ فحص التطبيقات بحثا عن تطبيقات مشبوهة...'
-  try { $res = @(Get-ScanFindings) } catch { Set-Busy $false; Write-Log ([string]$_); Show-Info 'تعذر إكمال الفحص. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return }
+  $res = @()
+  try { $res = @(Get-ScanFindings) } catch { if (-not $script:OpAborted) { Set-Busy $false; Write-Log ([string]$_); Show-Info 'تعذر إكمال الفحص. افصل الجهاز وصله من جديد ثم حاول.' 'Warning'; return } }
   Set-Busy $false
   # فحص لم يكتمل لا تُعرض نتيجته، حتى لا يبدو جهازك سليما وهو لم يُفحص
   if ($script:OpAborted) { Write-Log 'توقف الفحص قبل أن يكتمل، فلا نتيجة له.'; if ($script:OpHung) { Show-Hung }; return }
@@ -2401,6 +2419,8 @@ function Show-FileBrowser([string]$Shot) {
     if ($script:PullDir -and (Test-Path $script:PullDir)) { $dlg.SelectedPath = $script:PullDir }
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $script:PullDir = $dlg.SelectedPath
+    $nm = @($sel | ForEach-Object { if ($_.Package) { $_.Package; $_.Package + '.apk' } else { [string]$_.Name } })
+    if (-not (Confirm-Overwrite (Get-PcConflicts $nm $dlg.SelectedPath))) { return }
     & $fbBusy $true 'سحب'
     try { $res = Invoke-PullItems $sel $dlg.SelectedPath } finally { & $fbBusy $false }
     & $updateStatus
@@ -2414,6 +2434,8 @@ function Show-FileBrowser([string]$Shot) {
     $dlg.Multiselect = $true; $dlg.Title = 'اختر الملفات التي تُرفع إلى هذا المجلد في جهازك'
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $ok = 0; $fail = 0; $n = 0; $names = @($dlg.FileNames)
+    $have = @((Get-RemoteDir $script:FbPath).Items | ForEach-Object { $_.Name })
+    if (-not (Confirm-Overwrite @($names | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $have -contains $_ }))) { return }
     & $fbBusy $true 'رفع'
     try {
       foreach ($fn in $names) {
