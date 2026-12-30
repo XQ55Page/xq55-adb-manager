@@ -871,7 +871,8 @@ function Restore-FromPc($p) {
   $d = Get-BackupDir $p.Package
   $apks = @(Get-ChildItem -Path $d -Filter '*.apk' -ErrorAction SilentlyContinue | ForEach-Object { "`"$($_.FullName)`"" })
   if ($apks.Count -eq 0) { return $false }
-  if ($apks.Count -eq 1) { $r = Invoke-Adb "install -r $($apks[0])" } else { $r = Invoke-Adb "install-multiple -r $($apks -join ' ')" }
+  # للمستخدم الحالي وحده، وإلا ثبّته أندرويد أيضا في الملفات الأخرى مثل Dual Messenger في سامسونج
+  if ($apks.Count -eq 1) { $r = Invoke-Adb "install -r --user 0 $($apks[0])" } else { $r = Invoke-Adb "install-multiple -r --user 0 $($apks -join ' ')" }
   if ($r.Text -match 'Success') { return $true }
   Write-Fail "فشل التثبيت من النسخة الاحتياطية: $($p.Package)" $r.Text
   return $false
@@ -1661,7 +1662,7 @@ function Install-Files([string[]]$Paths) {
       }
       $quoted = ($files | ForEach-Object { "`"$_`"" }) -join ' '
       Write-Log "جارٍ تثبيت $name، وعدد أجزائه $($files.Count)..."
-      if ($files.Count -gt 1) { $r = Invoke-Adb "install-multiple -r $quoted" } else { $r = Invoke-Adb "install -r $quoted" }
+      if ($files.Count -gt 1) { $r = Invoke-Adb "install-multiple -r --user 0 $quoted" } else { $r = Invoke-Adb "install -r --user 0 $quoted" }
       if ($r.Text -match '(?m)^Success') {
         $good = $true
         foreach ($d in $obb) {
