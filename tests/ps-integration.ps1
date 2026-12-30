@@ -11,7 +11,7 @@ function Check([string]$Name, [bool]$Ok, [string]$Info = '') {
 $src = Get-Content "$Root/app/XQ55_ADB_Manager.ps1" -Raw
 $tk = $null; $er = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
-$fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Test-PcBackup', 'Save-Backup', 'Restore-FromPc',
+$fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Test-PcBackup', 'Save-Backup', 'Move-NewBackup', 'Restore-FromPc',
   'Get-XqRule', 'Get-SafetyRank', 'Get-AppExplain', 'Get-Safety', 'Add-AppRow', 'Add-PcOnlyRows', 'Load-Apps', 'Get-SelectedPackages',
   'Get-HistoryFile', 'Add-OpHistory', 'Get-LastOperation', 'Undo-LastOperation', 'Invoke-OnSelected', 'Get-AppPermissions',
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',

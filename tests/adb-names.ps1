@@ -88,6 +88,7 @@ public class FakeAdbServer {
   // Only the listing command of the file browser: ls -la '<folder>' 2>&1
   string Shell(string cmd) {
     if (cmd == "sleep 30") { Thread.Sleep(30000); return ""; }
+    if (cmd == "pm path --user 0 com.demo.app") return "package:/data/app/demo/base.apk\n";
     Match m = Regex.Match(cmd, "^ls -la '(.*)' 2>&1$");
     if (!m.Success) return "";
     string dir = Norm(m.Groups[1].Value.Replace("'\\''", "'"));
@@ -151,7 +152,8 @@ public class FakeAdbServer {
 $src = Get-Content "$Root/app/XQ55_ADB_Manager.ps1" -Raw -Encoding UTF8
 $tk = $null; $er = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
-$fn = @('Invoke-Adb', 'ConvertTo-DevicePath', 'Get-RemoteDir', 'Invoke-PullItems', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Remove-Partial')
+$fn = @('Invoke-Adb', 'ConvertTo-DevicePath', 'Get-RemoteDir', 'Invoke-PullItems', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Remove-Partial',
+  'Get-BackupDir', 'Test-PcBackup', 'Save-Backup', 'Move-NewBackup')
 $parts = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $_.Name } | ForEach-Object { $_.Extent.Text })
 Check 'program functions found' ($parts.Count -eq $fn.Count) "found $($parts.Count) of $($fn.Count)"
 $code = $parts -join "`n"
@@ -205,6 +207,23 @@ try {
   Check 'upload reports success' ($pr.Code -eq 0) $pr.Text
   $stored = $srv.GetFile("$Dir/رفع تجربة.txt")
   Check 'device received the uploaded file under its Arabic name' ($null -ne $stored -and [Text.Encoding]::UTF8.GetString($stored) -eq 'up')
+
+  # a second backup replaces the first; if a file of the first is open, the first stays whole and the backup reports a failure
+  $BackupRoot = Join-Path $Local 'نسخ'; $script:DeviceKey = ''
+  $demo = [pscustomobject]@{ Package = 'com.demo.app'; Label = 'تجربة' }; $bd = Get-BackupDir 'com.demo.app'; $apk = Join-Path $bd 'base.apk'
+  $srv.AddFile('/data/app/demo/base.apk', [Text.Encoding]::ASCII.GetBytes('one'))
+  Check 'first backup saved' ((Save-Backup $demo) -eq $true -and [IO.File]::ReadAllText($apk) -eq 'one')
+  $srv.AddFile('/data/app/demo/base.apk', [Text.Encoding]::ASCII.GetBytes('second'))
+  Check 'second backup replaces the first' ((Save-Backup $demo) -eq $true -and [IO.File]::ReadAllText($apk) -eq 'second')
+  if ($OnWindows) {
+    $srv.AddFile('/data/app/demo/base.apk', [Text.Encoding]::ASCII.GetBytes('third copy'))
+    $lock = [IO.File]::Open($apk, 'Open', 'Read', 'Read')
+    $res = Save-Backup $demo; $kept = [IO.File]::ReadAllText($apk); $lock.Dispose()
+    Check 'an open file in the backup folder is reported as a failure' ($res -eq $false) "$res"
+    Check 'the earlier backup stays whole' ($kept -eq 'second' -and (Test-Path -LiteralPath (Join-Path $bd 'label.txt')))
+    Check 'the backup works again after the file is closed' ((Save-Backup $demo) -eq $true -and [IO.File]::ReadAllText($apk) -eq 'third copy')
+  }
+  Check 'no extra backup folders are left' (@(Get-ChildItem -LiteralPath (Get-BackupDir '')).Count -eq 1) ((Get-ChildItem -LiteralPath (Get-BackupDir '') | ForEach-Object Name) -join ', ')
 
   # a device that does not answer, and the stop button
   $script:Busy = $true; $sw = [System.Diagnostics.Stopwatch]::StartNew()

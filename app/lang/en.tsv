@@ -489,3 +489,5 @@
 'هذا التطبيق لا يناسب معالج جهازك. نزّل نسخة أخرى منه تناسبه.'	'This app does not fit the processor of your device. Download another version that does.'
 'يثبت في الجهاز تطبيقا من ملف موجود على الكمبيوتر، بصيغة APK أو APKS أو XAPK أو APKM. ويمكنك أيضا سحب الملف وإفلاته على النافذة.'	'Installs an app on the device from a file on the computer: APK, APKS, XAPK or APKM. You can also drag the file and drop it on the window.'
 'التطبيق مثبت، لكن جهازك منع نقل ملف بياناته OBB. افتح التطبيق فقد ينزّل بياناته بنفسه، وإلا فانقل الملف يدويا من جهازك.'	'The app is installed, but your device did not allow copying its OBB data file. Open the app, as it may download its data by itself. Otherwise copy the file manually on your device.'
+"النسخة الاحتياطية السابقة محفوظة في: $prev"	"The previous backup is kept in: $prev"
+"لم تُستبدل النسخة الاحتياطية السابقة. أغلق ما هو مفتوح من هذا المجلد ثم أعد المحاولة: $Dest"	"The previous backup was not replaced. Close anything open from this folder and try again: $Dest"

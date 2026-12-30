@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.49
+# الإصدار 1.50
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.49'
+$AppVersion = '1.50'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -844,8 +844,27 @@ function Save-Backup($p) {
     if ($pr.Code -ne 0) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; return $false }
   }
   [IO.File]::WriteAllText((Join-Path $tmp 'label.txt'), [string]$p.Label, (New-Object System.Text.UTF8Encoding($false)))
-  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
-  Move-Item -LiteralPath $tmp -Destination $dest -Force
+  return (Move-NewBackup $tmp $dest)
+}
+# يضع النسخة الجديدة مكان السابقة، ولا ينجح إلا إذا صارت الجديدة في مكانها. وإن تعذّر ذلك عادت السابقة كما كانت
+function Move-NewBackup([string]$New, [string]$Dest) {
+  $prev = "$Dest-previous"; $moved = $false
+  try {
+    $want = @(Get-ChildItem -LiteralPath $New -Filter '*.apk' -ErrorAction Stop | Where-Object { $_.Length -gt 0 })
+    if ($want.Count -eq 0) { throw 'empty' }
+    if (Test-Path -LiteralPath $Dest) {
+      if (Test-Path -LiteralPath $prev) { Remove-Item -LiteralPath $prev -Recurse -Force -ErrorAction Stop }
+      [IO.Directory]::Move($Dest, $prev); $moved = $true
+    }
+    [IO.Directory]::Move($New, $Dest)
+    foreach ($a in $want) { if ((Get-Item -LiteralPath (Join-Path $Dest $a.Name) -ErrorAction Stop).Length -ne $a.Length) { throw $a.Name } }
+  } catch {
+    if ($moved) { try { if (Test-Path -LiteralPath $Dest) { [IO.Directory]::Move($Dest, $New) }; [IO.Directory]::Move($prev, $Dest) } catch { Write-Log "النسخة الاحتياطية السابقة محفوظة في: $prev" } }
+    if (Test-Path -LiteralPath $New) { Remove-Item -LiteralPath $New -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Log "لم تُستبدل النسخة الاحتياطية السابقة. أغلق ما هو مفتوح من هذا المجلد ثم أعد المحاولة: $Dest"
+    return $false
+  }
+  if ($moved) { Remove-Item -LiteralPath $prev -Recurse -Force -ErrorAction SilentlyContinue }
   return $true
 }
 function Restore-FromPc($p) {
@@ -1055,7 +1074,7 @@ function Add-PcOnlyRows {
   if (-not (Test-Path $root)) { return 0 }
   $n = 0
   foreach ($d in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
-    if ($d.Name -like '*.new') { continue }
+    if ($d.Name -like '*.new' -or $d.Name -like '*-previous') { continue }
     if ($Table.Rows.Find($d.Name)) { continue }
     if (-not (Test-PcBackup $d.Name)) { continue }
     $lf = Join-Path $d.FullName 'label.txt'
