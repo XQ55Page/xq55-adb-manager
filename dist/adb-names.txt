@@ -9,6 +9,13 @@ PASS  pulled file has its Arabic name in an Arabic folder
 PASS  pulled file content unchanged
 PASS  upload reports success
 PASS  device received the uploaded file under its Arabic name
+PASS  first backup saved
+PASS  second backup replaces the first
+      log: لم تُستبدل النسخة الاحتياطية السابقة. أغلق ما هو مفتوح من هذا المجلد ثم أعد المحاولة: C:\Users\runneradmin\AppData\Local\Temp\xq55 اختبار الأسماء\نسخ\XQ55DEMO0001\com.demo.app
+PASS  an open file in the backup folder is reported as a failure
+PASS  the earlier backup stays whole
+PASS  the backup works again after the file is closed
+PASS  no extra backup folders are left
 PASS  a stuck command ends at its time limit
 PASS  a change that was asked for before the stop is not cut
 PASS  nothing new is sent after the stop
@@ -35,9 +42,53 @@ PASS  nothing new is sent after the stop
         req host:version
         req host-serial:XQ55DEMO0001:features
         req host:tport:serial:XQ55DEMO0001
+        req shell:pm path --user 0 com.demo.app
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /data/app/demo/base.apk
+        sync RECV /data/app/demo/base.apk
+        sync QUIT
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:pm path --user 0 com.demo.app
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /data/app/demo/base.apk
+        sync RECV /data/app/demo/base.apk
+        sync QUIT
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:pm path --user 0 com.demo.app
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /data/app/demo/base.apk
+        sync RECV /data/app/demo/base.apk
+        sync QUIT
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req shell:pm path --user 0 com.demo.app
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
+        req sync:
+        sync STAT /data/app/demo/base.apk
+        sync RECV /data/app/demo/base.apk
+        sync QUIT
+        req host:version
+        req host-serial:XQ55DEMO0001:features
+        req host:tport:serial:XQ55DEMO0001
         req shell:sleep 30
         req host:version
         req host-serial:XQ55DEMO0001:features
         req host:tport:serial:XQ55DEMO0001
         req shell:pm uninstall x
-RESULT pass=11 fail=0
+RESULT pass=17 fail=0
