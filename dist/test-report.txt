@@ -1,8 +1,8 @@
-version 1.50  built Wed Dec 30 06:27:34 UTC 2026
+version 1.51  built Wed Dec 30 09:40:59 UTC 2026
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 79.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 83.8 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798611959394
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798611960143
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623592122
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798623592463
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=451, total=0.5ms, avg=0.001ms, max calls/s=88 max dur/s=0.1ms max time=0.0ms
+    LockGuard.guard(): count=624, total=1.0ms, avg=0.002ms, max calls/s=226 max dur/s=0.6ms max time=0.5ms
   
   Local Policies: 
     User 0:
@@ -109,8 +109,8 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 2866 ms
-      probe accessibility: null
+Install command complete in 1853 ms
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -248,7 +248,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~ilxdtNDaAj8exWHPXFjCjw==/com.xq55.testspy-q9efv1Ma7R1ij5ecXeYvmQ==/base.apk
+      log: سُحب: /data/app/~~x88P-ztDLXY1C9XC86_MNA==/com.xq55.testspy-RuBGqUhsC07W-npv-bsH2A==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -345,7 +345,7 @@ test-api36: RESULT pass=92 fail=0
 == API 30
 sdk: 30 release: 11 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 82.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 124.9 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -399,7 +399,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=836, total=1.3ms, avg=0.002ms, max calls/s=611 max dur/s=0.6ms max time=0.2ms
+    LockGuard.guard(): count=861, total=1.1ms, avg=0.001ms, max calls/s=609 max dur/s=0.5ms max time=0.1ms
   
   Encryption Status: per-user
   
@@ -574,7 +574,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~wn-KcNXS_3Up7huSJcPqLg==/com.xq55.testspy-_I-Nq3YLeQvgPg9UkkTISw==/base.apk
+      log: سُحب: /data/app/~~5x_KGr0A3vOaeKcdTocoAQ==/com.xq55.testspy-GnfBiIcbuny6ENnEntKU3A==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -668,7 +668,7 @@ RESULT pass=92 fail=0
 == API 31
 sdk: 31 release: 12 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 90.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 86.2 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -911,7 +911,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~hwy5lO59Fd9grEuA-dyN6g==/com.xq55.testspy-Ii1ii2DOnHtkgWTzYTzsQg==/base.apk
+      log: سُحب: /data/app/~~Ed7f7hrDA7OAll19Zdb9UA==/com.xq55.testspy-kfprYpFrnAMvgmKwb7DI_Q==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1000,7 +1000,7 @@ RESULT pass=92 fail=0
 == API 33
 sdk: 33 release: 13 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 64.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 66.7 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1105,7 +1105,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1242,7 +1242,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~Dgv32rSkza8B7F14ObNBKw==/com.xq55.testspy-9kId1nHxa1roYF8L0pNgNg==/base.apk
+      log: سُحب: /data/app/~~y09RPTPWJYzQuPb2g2Q6GA==/com.xq55.testspy-lAeEPznXme5DzC9JcevHnA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1331,7 +1331,7 @@ RESULT pass=92 fail=0
 == API 34
 sdk: 34 release: 14 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 66.6 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 37.0 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1436,7 +1436,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1573,7 +1573,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~iQeJF7qxzF579LZ3te1gdA==/com.xq55.testspy-HFBkj5h2MgCDkhxcM2kkQQ==/base.apk
+      log: سُحب: /data/app/~~5WUa4SrVnkJQkUgmyZ9lCQ==/com.xq55.testspy-HkOPNQifdki4pAusEeO2Xw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1662,7 +1662,7 @@ RESULT pass=92 fail=0
 == API 35
 sdk: 35 release: 15 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 96.0 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 85.1 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1679,8 +1679,8 @@ ICONS	241
 png files: 241
 == scan
 scan lines: 241
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798612818759
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798612819285
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623735457
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798623736164
 END	241
 == security probes
 @@XQ@@
@@ -1728,19 +1728,19 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=1000, total=1.9ms, avg=0.002ms, max calls/s=145 max dur/s=0.8ms max time=0.7ms
+    LockGuard.guard(): count=801, total=91.9ms, avg=0.115ms, max calls/s=136 max dur/s=72.5ms max time=58.3ms
   
   Local Policies: 
-    User 0:
-      DefaultPolicyKey userControlDisabledPackages
-        Per-admin Policy:
-          EnforcingAdmin { mPackageName= com.google.android.devicelockcontroller, mAuthorities= [role:android.app.role.SYSTEM_FINANCED_DEVICE_CONTROLLER], mUserId= 0, mIsRoleAuthority= true }
-            PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
-        Resolved Policy (PackageSetUnion):
-          PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
-      
   
   Global Policies: 
+  
+  Default admin policy size limit: -1
+  Current admin policy size limit: -1
+  Admin Policies size: 
+
+Encryption Status: per-user
+Logout user: -10000
+
 == test package: com.android.egg
 -- pm uninstall -k --user 0
 Success
@@ -1905,7 +1905,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~9FkdjAs2820vknA5ojeagA==/com.xq55.testspy-oxq2HqQTWpsjn-P4peDj2g==/base.apk
+      log: سُحب: /data/app/~~GClBMFwX8qy1ERqfH2T7dA==/com.xq55.testspy-d-MDXjgqdHTzd7-SuOyRRQ==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1994,7 +1994,7 @@ RESULT pass=92 fail=0
 == API 36
 sdk: 36 release: 16 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 93.5 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 99.4 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -2011,8 +2011,8 @@ ICONS	248
 png files: 248
 == scan
 scan lines: 248
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798612146877
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798612147449
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798623748347
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798623749149
 END	248
 == security probes
 @@XQ@@
@@ -2060,7 +2060,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=615, total=142.8ms, avg=0.232ms, max calls/s=52 max dur/s=142.0ms max time=134.1ms
+    LockGuard.guard(): count=471, total=23.0ms, avg=0.049ms, max calls/s=101 max dur/s=22.3ms max time=22.3ms
   
   Local Policies: 
   
@@ -2099,8 +2099,8 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: null
-      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -2237,7 +2237,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~pU5quvxoYhJolJX0rArnZw==/com.xq55.testspy-DVBXDicz7nAq2TXrPv2i-Q==/base.apk
+      log: سُحب: /data/app/~~r5324LOC4labbY_K7PPCHQ==/com.xq55.testspy-Gv-LcZ-fQvAXNISARsKU1Q==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
