@@ -349,6 +349,30 @@ $script:Tick = $null
 Check 'stop before installing leaves the app out' (-not (Installed $TS))
 Check 'no temporary files are left' ((Temp-Left) -eq 0) "left=$(Temp-Left)"
 
+# ---------- second profile, like Dual Messenger ----------
+$made = (adb shell pm create-user --profileOf 0 --managed xq55test 2>&1) -join ' '
+if ($made -notmatch 'id (\d+)') { $made = (adb shell pm create-user xq55test 2>&1) -join ' ' }
+$U2 = ''; if ($made -match 'id (\d+)') { $U2 = $Matches[1] }
+Check 'a second profile was created' ($U2 -ne '') $made
+if ($U2) {
+  function In2([string]$Pkg) { return [bool]((adb shell pm list packages --user $U2 $Pkg) -match "^package:$([regex]::Escape($Pkg))$") }
+  adb shell pm uninstall $T | Out-Null; adb shell pm uninstall $TS | Out-Null
+  adb install -r "$Root/build/testspy.apk" | Out-Null
+  Check 'plain adb install adds the app to both profiles' ((Installed $T) -and (In2 $T))
+  Install-Files @("$Root/build/testspy.apk")
+  Check 'updating an app keeps it in both profiles' (@($script:Log | Select-Object -Last 30 | Where-Object { $_ -match 'نجح التثبيت' }).Count -ge 1 -and (Installed $T) -and (In2 $T))
+  adb shell pm uninstall $T | Out-Null
+  Install-Files @("$Root/build/testspy.apk")
+  Check 'APK installed for the current user only' ((Installed $T) -and -not (In2 $T))
+  adb shell pm uninstall $T | Out-Null
+  $back = Restore-FromPc ([pscustomobject]@{ Package = $T })
+  Check 'backup restored for the current user only' ($back -and (Installed $T) -and -not (In2 $T))
+  Install-Files @("$BD/test.apks")
+  Check 'bundle installed for the current user only' ((Installed $TS) -and -not (In2 $TS))
+  adb shell pm remove-user $U2 | Out-Null
+  adb shell pm uninstall $TS | Out-Null
+}
+
 # ---------- cleanup ----------
 adb shell pm uninstall $T | Out-Null
 Write-Host "RESULT pass=$($script:Pass) fail=$($script:Fail)"
