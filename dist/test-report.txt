@@ -362,7 +362,7 @@ RESULT pass=99 fail=0
 test-api30: RESULT pass=99 fail=0
 test-api31: RESULT pass=99 fail=0
 test-api33: RESULT pass=99 fail=0
-test-api34: RESULT pass=98 fail=1
+test-api34: RESULT pass=99 fail=0
 test-api35: RESULT pass=99 fail=0
 test-api36: RESULT pass=99 fail=0
 
@@ -1424,7 +1424,7 @@ RESULT pass=99 fail=0
 == API 34
 sdk: 34 release: 14 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 59.9 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 76.3 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1568,8 +1568,8 @@ PASS  known stalkerware list loaded
 PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
-      dumpsys after revoke:       android.permission.RECORD_AUDIO
-FAIL  permission revoke is seen  
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 224 تطبيق.
       log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
@@ -1666,7 +1666,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~mscvE21w6IwaEvLjaM5YYQ==/com.xq55.testspy-aon_ycu-SyG15JLcQN9cXQ==/base.apk
+      log: سُحب: /data/app/~~K_UuvkkX-L4bzrB3tDLb7Q==/com.xq55.testspy-5jySzwMfVz7ds1vjjRusBg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1773,7 +1773,7 @@ PASS  backup restored for the current user only
       log: تم تحميل 225 تطبيق.
 PASS  bundle installed for the current user only
 PASS  app in parts restored for the current user only
-RESULT pass=98 fail=1
+RESULT pass=99 fail=0
 
 == API 35
 sdk: 35 release: 15 type: userdebug
