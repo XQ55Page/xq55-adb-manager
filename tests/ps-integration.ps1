@@ -17,11 +17,11 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
   'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail',
   'Invoke-Adb', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Show-Hung', 'Complete-Op', 'Remove-Partial',
-  'Select-Splits', 'Copy-ZipEntry', 'Expand-Bundle', 'Remove-BundleTemp', 'Get-BundleError', 'Install-Files', 'Install-Dropped')
+  'Select-Splits', 'Copy-ZipEntry', 'Expand-Bundle', 'Remove-BundleTemp', 'Get-BundleError', 'Install-Files', 'Install-Dropped', 'Test-SameDevice', 'Test-LinkLost', 'Show-Lost')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
   'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear',
-  'OpBar', 'OpCancel', 'OpCancelAt', 'OpAborted', 'OpHung', 'OpGrace', 'Closing', 'InstallRx', 'AbiRx')
+  'OpBar', 'OpCancel', 'OpCancelAt', 'OpAborted', 'OpHung', 'OpLost', 'LinkError', 'OpGrace', 'Closing', 'InstallRx', 'AbiRx')
 $parts = New-Object System.Collections.Generic.List[string]
 foreach ($st in $ast.EndBlock.Statements) {
   if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $st.Name) { $parts.Add($st.Extent.Text); continue }
@@ -44,7 +44,7 @@ function Write-Log([string]$Text) { $script:Log.Add($Text); Write-Host "      lo
 $script:Tick = $null
 function Invoke-Tick { if ($script:Tick) { & $script:Tick } }
 function Set-Busy([bool]$Busy, [string]$Title = '') {
-  if ($Busy) { $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false; $script:OpTitle = $Title }
+  if ($Busy) { $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false; $script:OpLost = $false; $script:OpTitle = $Title }
   $script:Busy = $Busy
 }
 function Apply-Filter { }
@@ -64,6 +64,7 @@ Remove-Item /tmp/xq55-test -Recurse -Force -ErrorAction SilentlyContinue
 $script:Adb = 'adb'
 $script:Serial = ((adb devices | Select-String '^(\S+)\s+device$' | Select-Object -First 1).Matches[0].Groups[1].Value)
 $script:SerialState = 'device'
+$script:DeviceKey = ((adb shell getprop ro.serialno) -join '').Trim() -replace '[^A-Za-z0-9._-]', '_'
 $script:Sdk = [int](adb shell getprop ro.build.version.sdk).Trim()
 $script:HelperLocal = "$Root/build/xq55-helper.jar"; $script:HelperRemote = '/data/local/tmp/xq55-helper.jar'
 $script:DangerUnlocked = $false
@@ -348,6 +349,21 @@ Install-Files @("$BD/test.xapk")
 $script:Tick = $null
 Check 'stop before installing leaves the app out' (-not (Installed $TS))
 Check 'no temporary files are left' ((Temp-Left) -eq 0) "left=$(Temp-Left)"
+
+# ---------- lost connection and another device, with the real adb ----------
+Load-Apps
+$sys = @($Table.Rows | Where-Object { $_['Type'] -eq $TypeSystem -and $_['State'] -eq $StEnabled -and $Protected -notcontains $_['Package'] } | Select-Object -First 1)[0]['Package']
+$keepSerial = $script:Serial; $keepKey = $script:DeviceKey
+Select-Only @($sys); $script:Serial = 'emulator-5998'; $script:Log.Clear()
+Invoke-OnSelected 'تعطيل' $ActDisable
+Check 'a device that is gone is explained and nothing is sent' ((Enabled $sys) -and @($script:Log | Where-Object { $_ -match 'انقطع الاتصال بجهازك' }).Count -eq 1) ($script:Log -join ' / ')
+$gone = Invoke-Adb 'get-state'
+Check 'the real adb message has no serial number' ($gone.Code -ne 0 -and $gone.Text -and $gone.Text -notmatch 'emulator-5998') $gone.Text
+Check 'a folder on a device that is gone is an error' ((Get-RemoteDir '/sdcard/').Error -eq $LinkError)
+$script:Serial = $keepSerial; $script:DeviceKey = 'ANOTHERDEVICE'; $script:Log.Clear()
+Invoke-OnSelected 'تعطيل' $ActDisable
+Check 'an app list of another device changes nothing here' ((Enabled $sys) -and @($script:Log | Where-Object { $_ -match 'غير الجهاز الذي' }).Count -eq 1) ($script:Log -join ' / ')
+$script:DeviceKey = $keepKey
 
 # ---------- second profile, like Dual Messenger ----------
 $made = (adb shell pm create-user --profileOf 0 --managed xq55test 2>&1) -join ' '

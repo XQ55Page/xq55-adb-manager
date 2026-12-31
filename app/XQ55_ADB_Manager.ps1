@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.52
+# الإصدار 1.53
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.52'
+$AppVersion = '1.53'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -325,7 +325,7 @@ function Install-PlatformTools {
 
 # حالة العملية الجارية: طلب الإيقاف، وتوقف أمر قبل اكتماله، وعدم رد الجهاز
 $script:OpCancel = $false; $script:OpCancelAt = $null
-$script:OpAborted = $false; $script:OpHung = $false; $script:Closing = $false
+$script:OpAborted = $false; $script:OpHung = $false; $script:OpLost = $false; $script:Closing = $false
 # الثواني التي يُنتظر فيها اكتمال أمر يغيّر الجهاز بعد طلب الإيقاف
 $script:OpGrace = 10
 
@@ -353,7 +353,7 @@ function Invoke-Adb {
   }
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $script:Adb
-  if (-not $NoSerial -and $script:Serial) { $Arguments = "-s $($script:Serial) $Arguments" }
+  if (-not $NoSerial -and $script:Serial) { $Arguments = "-s `"$($script:Serial)`" $Arguments" }
   $psi.Arguments = $Arguments
   $psi.UseShellExecute = $false
   $psi.RedirectStandardOutput = $true
@@ -388,6 +388,8 @@ function Invoke-Adb {
   }
   $p.WaitForExit()
   $out = $o.Result; $err = $e.Result
+  # رسائل adb تذكر رقم الجهاز، فلا يصل إلى السجل
+  if (-not $Raw -and -not $NoSerial -and $script:Serial) { $err = $err.Replace("'$($script:Serial)'", '').Replace($script:Serial, '') }
   return [pscustomobject]@{ Code = $p.ExitCode; Out = $out; Err = $err; Text = ("$out $err").Trim(); Killed = $false }
 }
 
@@ -443,7 +445,7 @@ function Load-Icons {
 $script:Busy = $false
 function Set-Busy([bool]$Busy, [string]$Title = '') {
   if ($Busy) {
-    $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false
+    $script:OpCancel = $false; $script:OpAborted = $false; $script:OpHung = $false; $script:OpLost = $false
     $script:OpTitle = $Title; $script:OpName = ''; $script:OpNow = 0; $script:OpTotal = 0
     $script:OpClock = [System.Diagnostics.Stopwatch]::StartNew(); $script:OpDrawn = -1000
   }
@@ -500,6 +502,41 @@ function Show-Hung {
   Write-Log 'لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.'
   Show-Info "لم يرد جهازك في الوقت المتوقع، فتوقفت العملية.`r`n`r`nأولا: افتح شاشة جهازك، ووافق على أي نافذة ظاهرة فيها.`r`nثانيا: افصل السلك وصله من جديد، أو أعد الاتصال اللاسلكي.`r`nثالثا: اضغط «تحديث الأجهزة»، ثم راجع حالة التطبيقات في القائمة." 'Warning'
 }
+# بعد فشل أمر: هل ما زال الجهاز متصلا؟ إن انقطع تتوقف العملية، فلا يُرسل بقية الأوامر إلى جهاز غير موجود
+function Test-LinkLost {
+  if ($script:OpAborted -or $script:OpCancel) { return $false }
+  if ((Invoke-Adb 'get-state').Out.Trim() -eq 'device' -or $script:OpAborted) { return $false }
+  $script:OpLost = $true; $script:OpAborted = $true
+  return $true
+}
+function Show-Lost {
+  if ($script:Closing) { return }
+  Write-Log 'انقطع الاتصال بجهازك، فتوقفت العملية.'
+  Show-Info "انقطع الاتصال بجهازك، فتوقفت العملية.`r`n`r`nأولا: صِل جهازك من جديد.`r`nثانيا: اضغط «تحديث الأجهزة»، ثم راجع حالة التطبيقات في القائمة." 'Warning'
+}
+# قبل تنفيذ عملية: الجهاز الذي يرد الآن هو الذي عُرضت تطبيقاته. فالعنوان نفسه قد ينتقل إلى جهاز آخر
+function Test-SameDevice {
+  Set-Busy $true 'التحقق من الجهاز'
+  $r = Invoke-Adb 'shell "getprop ro.serialno; getprop ro.boot.serialno; echo XQEND"'
+  $hung = $script:OpHung; $stop = $script:OpCancel
+  Set-Busy $false
+  if ($stop) { return $false }
+  if ($hung) { Show-Hung; return $false }
+  if ($r.Out -notmatch '(?m)^XQEND') { Show-Lost; return $false }
+  $key = ''
+  foreach ($k in ($r.Out -split "`r?`n")) {
+    $k = $k.Trim() -replace '[^A-Za-z0-9._-]', '_'
+    if ($k -eq 'XQEND') { break }
+    if ($k -and $k -ne 'unknown') { $key = $k; break }
+  }
+  if ($script:DeviceKey -and $key -and $key -ne $script:DeviceKey) {
+    $Table.Rows.Clear(); Render-Grid
+    Write-Log 'الجهاز المتصل الآن غير الجهاز الذي عُرضت تطبيقاته، فلم يُنفّذ شيء.'
+    Show-Info "الجهاز المتصل الآن غير الجهاز الذي عُرضت تطبيقاته، فلم يُنفّذ شيء.`r`n`r`nاضغط «تحديث الأجهزة» واختر الجهاز الذي تريده." 'Warning'
+    return $false
+  }
+  return $true
+}
 # يكتب نتيجة العملية في السجل، ويعيد $true إن كان الجهاز يرد فتُقرأ القائمة من جديد
 function Complete-Op([string]$Title, [int]$Ok, [int]$Fail, [int]$Total) {
   $left = $Total - $Ok - $Fail
@@ -508,6 +545,7 @@ function Complete-Op([string]$Title, [int]$Ok, [int]$Fail, [int]$Total) {
     Write-Log "توقف «$Title»${who}: نجح $Ok، فشل $Fail، لم يُنفذ أو لم يكتمل $left."
   } else { Write-Log "انتهى «$Title»: نجح $Ok، فشل $Fail." }
   if ($script:OpHung) { Show-Hung; return $false }
+  if ($script:OpLost) { Show-Lost; return $false }
   return $true
 }
 
@@ -719,7 +757,7 @@ function Get-UsbDiagnosis([string]$AdbText) {
   } elseif ($adbIf | Where-Object { -not $_.ConfigManagerErrorCode }) {
     $msgs.Add('ويندوز يرى واجهة ADB لكن ADB لا يجد الجهاز. هذا يحدث إذا كان تعريف الشركة يحجز الواجهة لبرنامجها، أو إذا كانت الواجهة لبرنامج الشركة لا لـ ADB. جرّب: اضغط «تعريفات USB» وثبت تعريف Google، ثم في «إدارة الأجهزة» اضغط على الواجهة بزر الفأرة الأيمن واختر «تحديث برنامج التشغيل» ثم اختر تعريف Android ADB Interface. وإن ظهرت نافذة السماح في جهازك فوافق عليها.')
   } elseif ($broken.Count) {
-    $msgs.Add('جهازك موصول لكن تعريف ADB غير مثبت أو لا يعمل: ' + (($broken | ForEach-Object { if ($_.Name) { $_.Name } else { $_.PNPDeviceID } }) -join '، ') + '. اضغط «تعريفات USB» وثبت التعريف ثم صل الجهاز من جديد.')
+    $msgs.Add('جهازك موصول لكن تعريف ADB غير مثبت أو لا يعمل: ' + (($broken | ForEach-Object { if ($_.Name) { $_.Name } else { $_.PNPDeviceID -replace '^([^\\]*\\[^\\]*).*$', '$1' } }) -join '، ') + '. اضغط «تعريفات USB» وثبت التعريف ثم صل الجهاز من جديد.')
   } elseif ($phones.Count) {
     $msgs.Add('ويندوز يرى جهازك لكن بدون واجهة تصحيح الأخطاء ADB. تأكد أن «تصحيح أخطاء USB» مفعل في خيارات المطور. في أجهزة Honor وHuawei فعّل أيضا «السماح بتصحيح ADB في وضع الشحن فقط»، أو اسحب الإشعارات في جهازك واختر «نقل الملفات» بدل «الشحن فقط». وفي سامسونج أوقف «الحظر التلقائي» من الإعدادات ثم الأمان والخصوصية، لأنه يمنع أوامر USB.')
   } else {
@@ -729,12 +767,14 @@ function Get-UsbDiagnosis([string]$AdbText) {
 }
 
 function Refresh-Devices {
+  # نافذة Wi-Fi تبقى مفتوحة أثناء قراءة التطبيقات، فلا تبدأ قراءة ثانية داخل الأولى وتختلط قائمتا جهازين
+  if ($script:Busy) { return }
   $keep = $script:Serial
   $r = Invoke-Adb 'devices -l' -NoSerial
   $cbDevices.Items.Clear()
   $script:Serials = @()
   foreach ($line in ($r.Out -split "`r?`n")) {
-    if ($line -match '^(\S+)\s+(device|unauthorized|offline|recovery|sideload|authorizing)\b(.*)$') {
+    if ($line -match '^(\S.*?)\s+(device|unauthorized|offline|recovery|sideload|authorizing)(?=\s|$)(.*)$') {
       $serial = $Matches[1]; $state = $Matches[2]; $rest = $Matches[3]
       $model = ''
       if ($rest -match 'model:(\S+)') { $model = $Matches[1] -replace '_', ' ' }
@@ -1246,6 +1286,7 @@ function Undo-LastOperation {
   if ($op.Items.Count -gt 15) { $msg += "`r`n... و$($op.Items.Count - 15) غيرها" }
   $msg += "`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"
   if (-not (Ask-YesNo $msg)) { return }
+  if (-not (Test-SameDevice)) { return }
   Set-Busy $true 'التراجع'
   $ok = 0; $fail = 0; $n = 0; $total = @($op.Items).Count
   foreach ($it in $op.Items) {
@@ -1253,7 +1294,7 @@ function Undo-LastOperation {
     $n++; Set-Progress $n $total $it[3]
     $p = [pscustomobject]@{ Package = $it[3]; IsSystem = $true; State = $StRemoved; Label = $it[4] }
     if ($it[2] -eq 'uninstall') { $res = & $ActRestore $p } else { $res = & $ActEnable $p }
-    if ($res -eq $true) { $ok++ } elseif (-not $script:OpAborted) { $fail++ }
+    if ($res -eq $true) { $ok++ } elseif (-not (Test-LinkLost) -and -not $script:OpAborted) { $fail++ }
     [System.Windows.Forms.Application]::DoEvents()
   }
   # لا تُعلَّم العملية منتهية إلا إذا عاد كل شيء، حتى يمكن إعادة المحاولة لما فشل
@@ -1365,6 +1406,7 @@ function Invoke-OnSelected {
   if ($Warning) { $msg += "`r`n`r`n$Warning" }
   $msg += "`r`n`r`nهل تتابع؟"
   if (-not (Ask-YesNo $msg)) { return }
+  if (-not (Test-SameDevice)) { return }
 
   Set-Busy $true $Title
   $ok = 0; $fail = 0; $n = 0
@@ -1372,10 +1414,13 @@ function Invoke-OnSelected {
   foreach ($p in $pkgs) {
     if ($script:OpCancel -or $script:OpAborted) { break }
     $n++; Set-Progress $n $pkgs.Count $p.Package
-    $script:ActKind = ''
+    $script:ActKind = ''; $script:ActTry = ''
     if (-not (Test-PackageName $p.Package)) { Write-Log "اسم حزمة غير صالح: $($p.Package)"; $fail++; continue }
     $res = & $Action $p
-    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-OpHistory $opId $script:ActKind $p } } elseif (-not $script:OpAborted) { $fail++ }
+    if ($res -eq $true) { $ok++; if ($script:ActKind) { Add-OpHistory $opId $script:ActKind $p } }
+    elseif (-not (Test-LinkLost) -and -not $script:OpAborted) { $fail++ }
+    # أمر أُرسل ولم تصل نتيجته قد يكون نُفّذ في الجهاز، فيُسجَّل حتى يمكن التراجع عنه
+    if ($res -ne $true -and $script:OpAborted -and $script:ActTry) { Add-OpHistory $opId $script:ActTry $p; Write-Log "لم تصل نتيجة الأمر، وقد يكون نُفّذ: $($p.Package)" }
     [System.Windows.Forms.Application]::DoEvents()
   }
   Set-Busy $false
@@ -1385,6 +1430,7 @@ function Invoke-OnSelected {
 # ---------- الإجراءات ----------
 $ActDisable = {
   param($p)
+  if ($p.State -eq $StEnabled) { $script:ActTry = 'disable' }
   $r = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
   $ok = ($r.Text -match 'new state')
   if ($ok) { $script:ActKind = 'disable'; Write-Log "عُطّل: $($p.Package)" } else { Write-Fail "فشل التعطيل: $($p.Package)" $r.Text }
@@ -1407,6 +1453,7 @@ $ActUninstall = {
     else { Write-Log "تعذّر حفظ نسخة احتياطية، فلم يُحذف: $($p.Package)"; return $false }
     if ($script:OpCancel) { $script:OpAborted = $true; Write-Log "طُلب الإيقاف قبل الحذف، فلم يُحذف: $($p.Package)"; return $false }
   }
+  if ($p.State -ne $StRemoved) { $script:ActTry = 'uninstall' }
   if ($script:HelperReady) {
     $h = Invoke-Helper "uninstall $($p.Package)"
     if ($h.Out -match '(?m)^OK\t') { $script:ActKind = 'uninstall'; Write-Log "حُذف: $($p.Package)"; return $true }
@@ -1415,8 +1462,11 @@ $ActUninstall = {
   }
   $r = Invoke-Adb "shell pm uninstall -k --user 0 $($p.Package)"
   if ($r.Text -match 'Success') { $script:ActKind = 'uninstall'; Write-Log "حُذف للمستخدم الحالي: $($p.Package)"; return $true }
-  # محذوف من قبل للمستخدم الحالي، فلا يُعد فشلا
-  if ($r.Text -match 'not installed for 0' -and -not (Test-Installed $p.Package)) { Write-Log "محذوف من قبل: $($p.Package)"; return $true }
+  # محذوف من قبل للمستخدم الحالي، فلا يُعد فشلا. وإن كان مثبتا في القائمة فقد حذفه أمر الأداة المساعدة ولم تصل نتيجته، فيُسجَّل
+  if ($r.Text -match 'not installed for 0' -and -not (Test-Installed $p.Package)) {
+    if ($script:ActTry -and -not $script:OpAborted) { $script:ActKind = 'uninstall'; Write-Log "حُذف: $($p.Package)"; return $true }
+    Write-Log "محذوف من قبل: $($p.Package)"; return $true
+  }
   $hint = Get-OemHint "$($h.Text) $($r.Text)"
   if ($p.IsSystem) {
     $r2 = Invoke-Adb "shell pm disable-user --user 0 $($p.Package)"
@@ -1639,6 +1689,7 @@ function Install-Files([string[]]$Paths) {
   else { foreach ($a in $apks) { $jobs += [pscustomobject]@{ Files = @($a); Bundle = $false } } }
   foreach ($b in $bundles) { $jobs += [pscustomobject]@{ Files = @($b); Bundle = $true } }
   if ($jobs.Count -eq 0) { return }
+  if (-not (Test-SameDevice)) { return }
   Set-Busy $true 'تثبيت APK'
   $ok = 0; $fail = 0; $n = 0; $abis = $null; $hints = New-Object System.Collections.Generic.List[string]
   $tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ('XQ55-' + [guid]::NewGuid().ToString('N'))
@@ -1678,7 +1729,7 @@ function Install-Files([string[]]$Paths) {
         }
         if ($good) { $ok++; Write-Log 'النتيجة: نجح التثبيت.' } elseif (-not $script:OpAborted) { $fail++ }
       }
-      elseif (-not $script:OpAborted) {
+      elseif (-not (Test-LinkLost) -and -not $script:OpAborted) {
         $fail++; Write-Fail 'فشل التثبيت' $r.Text
         $h = Get-OemHint $r.Text
         if ($h -and -not $hints.Contains($h)) { $hints.Add($h) }
@@ -1776,6 +1827,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $f.CancelButton = $btnClose
 
   $btnPair.Add_Click({ Safe {
+    if ($script:Busy) { return }
     $a = $tbPair.Text.Trim(); $c = $tbCode.Text.Trim()
     if ($a -notmatch '^[0-9A-Za-z\.\-:\[\]]+:\d+$' -or $c -notmatch '^\d{4,10}$') { Show-Info 'تحقق من عنوان الإقران ورمز الإقران.' 'Warning'; return }
     $r = Invoke-Adb "pair $a $c" -NoSerial
@@ -1783,6 +1835,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     Show-Info $r.Text
   } })
   $btnConn.Add_Click({ Safe {
+    if ($script:Busy) { return }
     $a = $tbConn.Text.Trim()
     if ($a -notmatch '^[0-9A-Za-z\.\-:\[\]]+:\d+$') { Show-Info 'تحقق من عنوان الاتصال.' 'Warning'; return }
     $r = Invoke-Adb "connect $a" -NoSerial
@@ -2177,9 +2230,10 @@ function Get-FileIconName($It) {
 }
 
 # محتوى مجلد في الجهاز من أمر ls، مع رسالة الخطأ إن لم يمكن قراءته
+$LinkError = 'تعذّرت القراءة من جهازك. تأكد من الاتصال ثم اضغط «تحديث».'
 function Get-RemoteDir([string]$Path) {
   if (-not $Path.EndsWith('/')) { $Path += '/' }
-  $r = Invoke-Adb ("shell `"ls -la " + (ConvertTo-DevicePath $Path) + " 2>&1`"")
+  $r = Invoke-Adb ("shell `"ls -la " + (ConvertTo-DevicePath $Path) + " 2>&1; echo; echo XQEND`"")
   $items = New-Object System.Collections.ArrayList
   $err = ''
   foreach ($ln in ($r.Out -split "`r?`n")) {
@@ -2195,6 +2249,8 @@ function Get-RemoteDir([string]$Path) {
   }
   # رسالة الخطأ فقط إذا لم يُقرأ شيء، فبعض المجلدات تُقرأ جزئيا
   if ($items.Count -gt 0 -and $err -ne 'notdir') { $err = '' }
+  # غياب السطر الأخير يعني أن الاتصال انقطع، فلا يُعرض المجلد فارغا أو ناقصا
+  if ($r.Out -notmatch '(?m)^XQEND') { $items.Clear(); $err = $LinkError }
   $sorted = @($items | Sort-Object @{ Expression = { if ($_.Kind -eq 'file') { 1 } else { 0 } } }, @{ Expression = { $_.Name.ToLowerInvariant() } })
   return [pscustomobject]@{ Path = $Path; Items = $sorted; Error = $err }
 }
@@ -2202,9 +2258,11 @@ function Get-RemoteDir([string]$Path) {
 # التطبيقات المثبتة مع مسار ملف APK الأساسي لكل تطبيق
 function Get-InstalledApkItems {
   $user = New-Object 'System.Collections.Generic.HashSet[string]'
-  foreach ($ln in ((Invoke-Adb 'shell pm list packages -3 --user 0').Out -split "`r?`n")) { if ($ln -match '^package:(\S+)') { [void]$user.Add($Matches[1]) } }
+  $r3 = Invoke-Adb 'shell pm list packages -3 --user 0'; $rf = Invoke-Adb 'shell pm list packages -f --user 0'
+  if ($r3.Code -ne 0 -or $rf.Code -ne 0) { return [pscustomobject]@{ Path = $AppsPlace; Items = @(); Error = $LinkError } }
+  foreach ($ln in ($r3.Out -split "`r?`n")) { if ($ln -match '^package:(\S+)') { [void]$user.Add($Matches[1]) } }
   $items = New-Object System.Collections.ArrayList
-  foreach ($ln in ((Invoke-Adb 'shell pm list packages -f --user 0').Out -split "`r?`n")) {
+  foreach ($ln in ($rf.Out -split "`r?`n")) {
     if ($ln -match '^package:(.+)=([A-Za-z0-9_.]+)\s*$') {
       $apk = $Matches[1]; $pkg = $Matches[2]
       $label = $pkg
@@ -2435,7 +2493,9 @@ function Show-FileBrowser([string]$Shot) {
     $dlg.Multiselect = $true; $dlg.Title = 'اختر الملفات التي تُرفع إلى هذا المجلد في جهازك'
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $ok = 0; $fail = 0; $n = 0; $names = @($dlg.FileNames)
-    $have = @((Get-RemoteDir $script:FbPath).Items | ForEach-Object { $_.Name })
+    $now = Get-RemoteDir $script:FbPath
+    if ($now.Error -eq $LinkError) { Show-Info $LinkError 'Warning'; return }
+    $have = @($now.Items | ForEach-Object { $_.Name })
     if (-not (Confirm-Overwrite @($names | ForEach-Object { [IO.Path]::GetFileName($_) } | Where-Object { $have -contains $_ }))) { return }
     & $fbBusy $true 'رفع'
     try {

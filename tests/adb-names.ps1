@@ -85,21 +85,21 @@ public class FakeAdbServer {
     }
   }
 
-  // Only the listing command of the file browser: ls -la '<folder>' 2>&1
+  // Only the listing command of the file browser: ls -la '<folder>' 2>&1, then a last line XQEND
   string Shell(string cmd) {
     if (cmd == "sleep 30") { Thread.Sleep(30000); return ""; }
     if (cmd == "pm path --user 0 com.demo.app") return "package:/data/app/demo/base.apk\n";
-    Match m = Regex.Match(cmd, "^ls -la '(.*)' 2>&1$");
+    Match m = Regex.Match(cmd, "^ls -la '(.*)' 2>&1; echo; echo XQEND$");
     if (!m.Success) return "";
     string dir = Norm(m.Groups[1].Value.Replace("'\\''", "'"));
-    if (!Dirs.Contains(dir)) return "ls: " + dir + ": No such file or directory\n";
+    if (!Dirs.Contains(dir)) return "ls: " + dir + ": No such file or directory\n\nXQEND\n";
     StringBuilder sb = new StringBuilder();
     sb.Append("total 8\ndrwxrws--- 2 u0_a1 media_rw 4096 2026-12-15 10:00 .\ndrwxrws--- 3 u0_a1 media_rw 4096 2026-12-15 10:00 ..\n");
     foreach (KeyValuePair<string, byte[]> f in Files) {
       int i = f.Key.LastIndexOf('/');
       if (f.Key.Substring(0, i) == dir) sb.Append("-rw-rw---- 1 u0_a1 media_rw " + f.Value.Length + " 2026-12-15 10:00 " + f.Key.Substring(i + 1) + "\n");
     }
-    return sb.ToString();
+    return sb.ToString() + "\nXQEND\n";
   }
 
   void Sync(Stream s) {

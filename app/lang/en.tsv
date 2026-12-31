@@ -494,3 +494,10 @@
 'تعذّرت قراءة صلاحيات التطبيق: '	'Could not read the app permissions: '
 "`r`n... و$($Names.Count - 15) غيرها"	"`r`n... and $($Names.Count - 15) more"
 "هذه الأسماء موجودة في المكان الذي اخترته، وستُستبدل ملفاتها:`r`n`r`n$t`r`n`r`nهل تتابع؟"	"These names already exist in the place you chose, and their files will be replaced:`r`n`r`n$t`r`n`r`nContinue?"
+'انقطع الاتصال بجهازك، فتوقفت العملية.'	'The connection to your device was lost, so the operation stopped.'
+"انقطع الاتصال بجهازك، فتوقفت العملية.`r`n`r`nأولا: صِل جهازك من جديد.`r`nثانيا: اضغط «تحديث الأجهزة»، ثم راجع حالة التطبيقات في القائمة."	"The connection to your device was lost, so the operation stopped.`r`n`r`n1. Connect your device again.`r`n2. Press `"Refresh devices`", then check the state of the apps in the list."
+'التحقق من الجهاز'	'Checking the device'
+'الجهاز المتصل الآن غير الجهاز الذي عُرضت تطبيقاته، فلم يُنفّذ شيء.'	'The device connected now is not the one whose apps are shown, so nothing was done.'
+"الجهاز المتصل الآن غير الجهاز الذي عُرضت تطبيقاته، فلم يُنفّذ شيء.`r`n`r`nاضغط «تحديث الأجهزة» واختر الجهاز الذي تريده."	"The device connected now is not the one whose apps are shown, so nothing was done.`r`n`r`nPress `"Refresh devices`" and choose the device you want."
+"لم تصل نتيجة الأمر، وقد يكون نُفّذ: $($p.Package)"	"No result arrived for this command, and it may have been done: $($p.Package)"
+'تعذّرت القراءة من جهازك. تأكد من الاتصال ثم اضغط «تحديث».'	'Could not read from your device. Check the connection, then press "Refresh".'
