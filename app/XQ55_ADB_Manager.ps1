@@ -1324,11 +1324,99 @@ function Add-PcOnlyRows {
   return $n
 }
 
+# ---------- التطبيقات التي تعمل الآن ----------
+# التطبيق صاحب العملية: اسم العملية قبل النقطتين إن كان من تطبيقاتها، وإلا أطول تطبيق يبدأ به اسمها، وإلا أولها
+function Get-ProcessOwner([string]$Name, [string[]]$Pkgs) {
+  $base = $Name.Split(':')[0]
+  if (-not $Pkgs.Count) { return $base }
+  if ($Pkgs -ccontains $base) { return $base }
+  $near = @($Pkgs | Where-Object { $base.StartsWith("$_.", [StringComparison]::Ordinal) } | Sort-Object Length -Descending)
+  if ($near.Count) { return $near[0] }
+  return $Pkgs[0]
+}
+# تقرأ ناتج الجهاز بأجزائه الثلاثة، وتعيد لكل تطبيق ما يستعمله من الرام بالكيلوبايت وهل هو خامل
+# الخامل كل عملياته محفوظة في الذاكرة ليُفتح بسرعة، ونظام أندرويد يغلقه وحده عند الحاجة
+function ConvertTo-Running([string]$Text) {
+  $part = @($Text -split '(?m)^==XQ==\s*$')
+  $map = @{}
+  if ($part.Count -lt 4) { return $map }
+  $own = @{}; $id = ''; $nm = ''
+  foreach ($ln in ($part[1] -split "`r?`n")) {
+    if ($ln -match '^\s*\*(APP|PERS)\*.*ProcessRecord\{\S+\s+(\d+):(.+)/(\S+)\}') {
+      $id = $Matches[2]; $nm = $Matches[3]
+      # عمليات المستخدم الحالي وحده، لا الملف الشخصي الثاني
+      if ($Matches[4] -match '^u[1-9]\d*' -or $id -eq '0') { $id = '' }
+    } elseif ($id -and $ln -match '^\s*packageList=\{([^}]*)\}') {
+      $own[$id] = Get-ProcessOwner $nm @($Matches[1] -split ',\s*' | Where-Object { $_ })
+      $id = ''
+    }
+  }
+  $mem = @{}; $idle = @{}
+  foreach ($ln in ($part[0] -split "`r?`n")) {
+    if ($ln -match '^proc,([^,]*),.*?,(\d+),(\d+),') { $mem[$Matches[2]] = [int64]$Matches[3]; $idle[$Matches[2]] = ($Matches[1] -eq 'cached') }
+  }
+  # إن لم يعط الجهاز قياسه المفصل فمن قائمة العمليات، وهو أعلى قليلا لأنه يحسب الذاكرة المشتركة
+  if (-not @($mem.Values | Where-Object { $_ -gt 0 }).Count) {
+    foreach ($ln in ($part[2] -split "`r?`n")) { if ($ln -match '^\s*(\d+)\s+(\d+)\s+\S') { $mem[$Matches[1]] = [int64]$Matches[2] } }
+  }
+  foreach ($k in $own.Keys) {
+    if (-not $mem.ContainsKey($k) -or $mem[$k] -le 0) { continue }
+    $o = $own[$k]
+    if (-not $map.ContainsKey($o)) { $map[$o] = @{ Kb = [int64]0; Idle = $true } }
+    $map[$o].Kb += $mem[$k]
+    if (-not $idle[$k]) { $map[$o].Idle = $false }
+  }
+  return $map
+}
+function Read-Running {
+  return (ConvertTo-Running (Invoke-Adb 'shell "dumpsys meminfo -c; echo; echo ==XQ==; dumpsys activity processes; echo; echo ==XQ==; ps -A -o PID,RSS,NAME; echo; echo ==XQ=="').Out)
+}
+function Format-Ram([int64]$Kb, [bool]$Idle) {
+  if ($Kb -le 0) { return '' }
+  # علامة اتجاه تبقي الرقم قبل وحدته داخل النص العربي
+  $t = [char]0x200E + [string][math]::Max(1, [math]::Round($Kb / 1024)) + ' MB'
+  if ($Idle) { $t += '   •   خامل' }
+  return $t
+}
+function Set-Running($Map) {
+  $n = 0; $sum = [int64]0
+  foreach ($r in $Table.Rows) {
+    $x = $Map[[string]$r['Package']]
+    if ($x -and $r['State'] -ne $StRemoved) { $r['Ram'] = $x.Kb; $r['Idle'] = $x.Idle; $n++; $sum += $x.Kb } else { $r['Ram'] = [int64]0; $r['Idle'] = $false }
+  }
+  $script:RunRead = $true
+  Write-Log "التطبيقات التي تعمل الآن: $n، ومجموع ما تستعمله من الرام: $([math]::Round($sum / 1024)) MB. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."
+}
+function Show-Running {
+  if ($script:Closing -or -not (Test-DeviceReady)) { return }
+  $script:RunRead = $false
+  if ($Table.Rows.Count -eq 0) {
+    if (-not $script:HelperReady) { Init-Helper }
+    Load-Apps
+    if ($Table.Rows.Count -eq 0) { return }
+  }
+  if (-not $script:RunRead) {
+    if (-not (Test-SameDevice)) { return }
+    Set-Busy $true 'قراءة التطبيقات التي تعمل الآن'
+    $map = Read-Running
+    $stop = $script:OpAborted -or $script:OpCancel; $hung = $script:OpHung
+    Set-Busy $false
+    if ($stop -or $map.Count -eq 0) {
+      if ($cbFilter.SelectedIndex -eq $RunFilter) { $cbFilter.SelectedIndex = 0 }
+      Write-Log 'لم تكتمل قراءة التطبيقات التي تعمل الآن. اضغط الزر للمحاولة من جديد.'
+      if ($hung) { Show-Hung }
+      return
+    }
+    Set-Running $map
+  }
+  if ($cbFilter.SelectedIndex -eq $RunFilter) { Apply-Filter } else { $cbFilter.SelectedIndex = $RunFilter }
+}
 function Load-Apps {
   if ($script:Closing) { return }
   if (-not (Test-DeviceReady)) { return }
   Set-Busy $true 'قراءة التطبيقات'
   Write-Log 'جارٍ تحميل قائمة التطبيقات...'
+  $script:RunRead = $false
   $Table.BeginLoadData()
   $Table.Rows.Clear()
   $count = 0; $full = $false
@@ -1379,7 +1467,8 @@ function Load-Apps {
   $pcOnly = Add-PcOnlyRows
   $Table.EndLoadData()
   Set-Busy $false
-  Apply-Filter
+  # بعد الحذف أو الإيقاف تُقرأ الذاكرة من جديد إن كانت القائمة تعرض ما يعمل الآن
+  if ($cbFilter -and $cbFilter.SelectedIndex -eq $RunFilter) { Show-Running } else { Apply-Filter }
   Write-Log "تم تحميل $count تطبيق."
   if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly" }
   Load-Icons
@@ -1402,7 +1491,12 @@ function Apply-Filter {
     6 { $parts += "Safety = '$SafeXq' AND State <> '$StRemoved'" }
     7 { $parts += "Safety = '$SafeWarn'" }
     8 { $parts += "Safety = '$SafeNo'" }
+    $RunFilter { $parts += 'Ram > 0' }
   }
+  $run = ($cbFilter.SelectedIndex -eq $RunFilter)
+  $sort = 'Label ASC, Package ASC'; if ($run) { $sort = 'Ram DESC, Label ASC' }
+  if ($Table.DefaultView.Sort -ne $sort) { $Table.DefaultView.Sort = $sort }
+  if ($grid.Columns['Ram'].Visible -ne $run) { $grid.Columns['Ram'].Visible = $run }
   $Table.DefaultView.RowFilter = ($parts -join ' AND ')
   Render-Grid
 }
@@ -1413,7 +1507,7 @@ function Render-Grid {
   $grid.Rows.Clear()
   foreach ($drv in $Table.DefaultView) {
     $pkg = [string]$drv.Row['Package']
-    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
+    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'], (Format-Ram $drv.Row['Ram'] $drv.Row['Idle']))
   }
   $grid.ResumeLayout()
   $script:Rendering = $false
@@ -3202,6 +3296,10 @@ $Table = New-Object System.Data.DataTable
 [void]$Table.Columns.Add('Safety', [string])
 [void]$Table.Columns.Add('State', [string])
 [void]$Table.Columns.Add('Backup', [string])
+# ما يستعمله التطبيق من الرام الآن بالكيلوبايت، وصفر إن لم يكن يعمل أو لم يُقرأ
+[void]$Table.Columns.Add('Ram', [int64]); $Table.Columns['Ram'].DefaultValue = [int64]0
+[void]$Table.Columns.Add('Idle', [bool]); $Table.Columns['Idle'].DefaultValue = $false
+$RunFilter = 9; $script:RunRead = $false
 $Table.PrimaryKey = @($Table.Columns['Package'])
 $Table.DefaultView.Sort = 'Label ASC, Package ASC'
 
@@ -3252,6 +3350,10 @@ try {
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 168)
   $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
+  $ci = $grid.Columns.Add('Ram', 'الرام')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150); $grid.Columns[$ci].SortMode = 'NotSortable'
+  $grid.Columns[$ci].Visible = $false; $grid.Columns[$ci].DisplayIndex = 4
+  $grid.Columns[$ci].ToolTipText = 'ما يستعمله التطبيق من الرام وقت القراءة. خامل يعني أن أندرويد يحفظه في الذاكرة ليفتح بسرعة، ويغلقه وحده عند الحاجة، فلا يبطئ جهازك.'
 } catch { $script:GridError = $_.Exception.Message }
 
 # عرض الأعمدة: الثابتة على أطول كلمة فيها، واسم التطبيق واسم الحزمة فقط قابلان للتغيير
@@ -3273,6 +3375,7 @@ try {
   Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
   Set-FixedColumn 'Safety' @($SafeWarn, $SafeNo, $SafeXq)
   Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
+  Set-FixedColumn 'Ram' @('8888 MB   •   خامل')
   Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
   $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
   $grid.Columns['Package'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
@@ -3327,7 +3430,7 @@ $grid.Add_CellPainting({
   $e.Paint($e.CellBounds, ([System.Windows.Forms.DataGridViewPaintParts]::All -bxor [System.Windows.Forms.DataGridViewPaintParts]::ContentForeground))
   if ($e.RowIndex -lt 0) { $t = [string]$e.Value } else { $t = [string]$e.FormattedValue }
   $f = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
-  if ($Rtl -and $ArabicRx.IsMatch($t)) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
+  if ($Rtl -and ($name -eq 'Ram' -or $ArabicRx.IsMatch($t))) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
   $r = New-Object System.Drawing.Rectangle(($e.CellBounds.X + (S 8)), $e.CellBounds.Y, ($e.CellBounds.Width - (S 16)), $e.CellBounds.Height)
   $font = $e.CellStyle.Font
   if (-not $font) { $font = $grid.Font }
@@ -3385,7 +3488,7 @@ Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
 $cbFilter.AccessibleName = 'التطبيقات المعروضة'; $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.BgSecondary
 Set-ComboRtl $cbFilter
-[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها'))
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها', 'تعمل الآن'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $Theme.BgSecondary
 $btnNone = New-Btn 'إلغاء التحديد' $Theme.BgSecondary
@@ -3426,7 +3529,8 @@ $bUndo  = New-Btn 'التراجع عن آخر عملية' $Theme.BgSecondary
 $bPerms = New-Btn 'صلاحيات التطبيق' $Theme.BgSecondary
 $bScan  = New-Btn 'فحص التطبيقات المشبوهة' $Theme.BgSecondary
 $bFiles = New-Btn 'ملفات الجهاز' $Theme.BgSecondary
-$extraBtns = @($bPerms, $bUndo, $bFiles, $bScan, $bUnlock)
+$bRun   = New-Btn 'التطبيقات التي تعمل الآن' $Theme.BgSecondary
+$extraBtns = @($bPerms, $bUndo, $bRun, $bFiles, $bScan, $bUnlock)
 foreach ($c in $extraBtns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
 
 # ---------- تخطيط متجاوب ----------
@@ -3532,6 +3636,8 @@ function Do-Layout {
       $actH = Place-Grid $btns 0 $WS (S 176) 2
       $actH += (S 8)
       $actH += Place-Grid @($bPerms, $bUndo) $actH $WS (S 176) 2
+      Place $bRun 0 $actH $WS
+      $actH += $RowH
       Place $bFiles 0 $actH $WS
       $actH += $RowH
       Place $bScan 0 $actH $WS
@@ -3744,9 +3850,11 @@ foreach ($pair in @(
   @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'), @($btnView, 'gear'),
   @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
   @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
-  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'), @($bScan, 'magnifier'), @($bFiles, 'folder-open'))) { Set-BtnIcon $pair[0] $pair[1] }
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'), @($bScan, 'magnifier'), @($bFiles, 'folder-open'), @($bRun, 'pulse'))) { Set-BtnIcon $pair[0] $pair[1] }
 $bUndo.Add_Click({ Safe { Undo-LastOperation } })
 $bPerms.Add_Click({ Safe { Show-Permissions } })
+$bRun.Add_Click({ Safe { Show-Running } })
+Set-Tip $bRun 'يقرأ التطبيقات التي تعمل الآن في جهازك، ويعرضها في الجدول من الأكثر استعمالا للرام إلى الأقل مع أمان حذف كل منها. حدد ما تريد ثم اضغط إيقاف إجباري أو تعطيل أو حذف. القراءة قد تأخذ نصف دقيقة.'
 $bScan.Add_Click({ Safe { Start-SuspiciousScan } })
 $bFiles.Add_Click({ Safe { if (Test-DeviceReady) { Show-FileBrowser } } })
 Set-Tip $bFiles 'يعرض ملفات جهازك لتسحب منها ما تريد إلى الكمبيوتر، مثل الخطوط والنغمات وملفات APK للتطبيقات، وترفع ملفات إلى التخزين الداخلي. الملفات المحمية في النظام لا تُقرأ بدون روت.'
@@ -3803,7 +3911,10 @@ Set-Tip $bShell 'ينفذ الأمر المكتوب في الجهاز ويعرض
 Set-Tip @($mainGrip, $shellGrip) 'اسحب لتغيير المقاس.'
 $btnLoad.Add_Click({ Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } })
 $tbSearch.Add_TextChanged({ Safe { Apply-Filter } })
-$cbFilter.Add_SelectedIndexChanged({ Safe { Apply-Filter } })
+$cbFilter.Add_SelectedIndexChanged({ Safe {
+  # اختيار «تعمل الآن» من القائمة يقرؤها إن لم تكن مقروءة
+  if ($cbFilter.SelectedIndex -eq $RunFilter -and -not $script:RunRead) { Show-Running; if (-not $script:RunRead) { $cbFilter.SelectedIndex = 0 } } else { Apply-Filter }
+} })
 $btnAll.Add_Click({ Safe { Set-AllVisible $true } })
 $btnNone.Add_Click({ Safe { Set-AllVisible $false } })
 $script:Restart = $false
@@ -3958,6 +4069,13 @@ function Show-Preview {
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
   Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_clean.png')
+  # التطبيقات التي تعمل الآن ببيانات تجريبية
+  try {
+    Set-Running @{ 'com.google.android.youtube' = @{ Kb = 418000; Idle = $false }; 'com.android.chrome' = @{ Kb = 1240000; Idle = $false }; 'com.android.systemui' = @{ Kb = 365000; Idle = $false }
+      'com.google.android.apps.messaging' = @{ Kb = 96000; Idle = $true }; 'com.google.android.apps.accessibility.voiceaccess' = @{ Kb = 143000; Idle = $false }; 'com.alrajhi.mobile' = @{ Kb = 211000; Idle = $true } }
+    $cbFilter.SelectedIndex = $RunFilter
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_running.png')
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_perms_error.txt') } finally { $cbFilter.SelectedIndex = 0 }
   # عملية جارية: شريط التقدم وزر الإيقاف
   try {
     Set-Busy $true 'حذف'; Set-Progress 12 50 'com.google.android.youtube'

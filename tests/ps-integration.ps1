@@ -17,7 +17,8 @@ $fn = @('Test-PackageName', 'Invoke-Helper', 'Init-Helper', 'Get-BackupDir', 'Te
   'Get-PkgSet', 'Get-ComponentPkgs', 'Get-ScanFindings', 'Compare-Version', 'Test-Installed',
   'ConvertTo-DevicePath', 'Format-Size', 'Get-RemoteDir', 'Get-InstalledApkItems', 'Invoke-PullItems', 'Test-WritablePlace', 'Get-FileIconName', 'Get-OemHint', 'Write-Fail',
   'Invoke-Adb', 'Get-AdbKind', 'New-StoppedResult', 'Stop-Op', 'Set-Progress', 'Update-OpBar', 'Show-Hung', 'Complete-Op', 'Remove-Partial',
-  'Select-Splits', 'Copy-ZipEntry', 'Expand-Bundle', 'Remove-BundleTemp', 'Get-BundleError', 'Install-Files', 'Install-Dropped', 'Test-SameDevice', 'Test-LinkLost', 'Show-Lost')
+  'Select-Splits', 'Copy-ZipEntry', 'Expand-Bundle', 'Remove-BundleTemp', 'Get-BundleError', 'Install-Files', 'Install-Dropped', 'Test-SameDevice', 'Test-LinkLost', 'Show-Lost',
+  'Get-ProcessOwner', 'ConvertTo-Running', 'Read-Running', 'Set-Running', 'Format-Ram')
 $vars = @('TypeSystem', 'TypeUser', 'StEnabled', 'StDisabled', 'StRemoved', 'Protected', 'BkDevice', 'BkPc', 'BkBoth',
   'CommunitySafe', 'SafeWarn', 'SafeNo', 'SafeXq', 'XqApproved', 'SafetyMap', 'SafetyDesc', 'SafetyWhy', 'safetyFile', 'XqStrict', 'SpyPkg', 'SpyCert', 'spyFile',
   'KnownStores', 'PermAr', 'WatchPerms', 'ScanLevelText', 'PermNames', 'FilePlaces', 'AppsPlace', 'FileKindText', 'ActDisable', 'ActEnable', 'ActUninstall', 'ActRestore', 'ActForceStop', 'ActClear',
@@ -57,6 +58,7 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) { return $true }
 function Test-DeviceReady { return $true }
 $Table = New-Object System.Data.DataTable
 foreach ($c in 'Label', 'Package', 'Type', 'Safety', 'State', 'Backup') { [void]$Table.Columns.Add($c, [string]) }
+[void]$Table.Columns.Add('Ram', [int64]); $Table.Columns['Ram'].DefaultValue = [int64]0; [void]$Table.Columns.Add('Idle', [bool]); $Table.Columns['Idle'].DefaultValue = $false
 [void]$Table.Columns.Add('Sel', [bool]); $Table.Columns['Sel'].SetOrdinal(0)
 $Table.PrimaryKey = @($Table.Columns['Package'])
 $BackupRoot = '/tmp/xq55-test/backups'; $HistoryDir = '/tmp/xq55-test/history'
@@ -364,6 +366,21 @@ $script:Serial = $keepSerial; $script:DeviceKey = 'ANOTHERDEVICE'; $script:Log.C
 Invoke-OnSelected 'تعطيل' $ActDisable
 Check 'an app list of another device changes nothing here' ((Enabled $sys) -and @($script:Log | Where-Object { $_ -match 'غير الجهاز الذي' }).Count -eq 1) ($script:Log -join ' / ')
 $script:DeviceKey = $keepKey
+
+# ---------- running apps ----------
+adb shell am start -a android.settings.SETTINGS | Out-Null; Start-Sleep 4
+$clock = [Diagnostics.Stopwatch]::StartNew(); $run = Read-Running; $sec = [int]$clock.Elapsed.TotalSeconds
+$top = @($run.GetEnumerator() | Sort-Object { $_.Value.Kb } -Descending | Select-Object -First 12 | ForEach-Object { "$($_.Key)=$([int]($_.Value.Kb / 1024))MB$(if ($_.Value.Idle) { ' idle' })" })
+Write-Host "      running: $($run.Count) apps in $sec s: $($top -join ', ')"
+Write-Host "      meminfo: $((@(adb shell dumpsys meminfo -c) | Where-Object { $_ -match '^proc,' } | Select-Object -First 3) -join ' / ')"
+Check 'running: the open app and the system interface are listed with their memory' ($run.ContainsKey('com.android.settings') -and $run['com.android.settings'].Kb -gt 5000 -and -not $run['com.android.settings'].Idle -and $run.ContainsKey('com.android.systemui') -and $run['com.android.systemui'].Kb -gt 5000) ($top -join ', ')
+Check 'running: the memory is measured by app, not from the process list' ([bool]((@(adb shell dumpsys meminfo -c) -join "`n") -match '(?m)^proc,[^,]*,.*?,\d+,[1-9]\d*,'))
+Load-Apps; Set-Running $run
+$live = @($Table.Rows | Where-Object { $_['Ram'] -gt 0 })
+Check 'running: the apps are found in the app list' ($live.Count -ge 5 -and $live.Count -ge 0.8 * $run.Count) "$($live.Count) of $($run.Count)"
+adb shell input keyevent KEYCODE_HOME | Out-Null; adb shell am force-stop com.android.settings | Out-Null; Start-Sleep 2
+$again = Read-Running
+Check 'running: a stopped app leaves the list' ($again.Count -gt 3 -and (-not $again.ContainsKey('com.android.settings') -or $again['com.android.settings'].Kb -ne $run['com.android.settings'].Kb))
 
 # ---------- second profile, like Dual Messenger ----------
 $made = (adb shell pm create-user --profileOf 0 --managed xq55test 2>&1) -join ' '

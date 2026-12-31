@@ -524,3 +524,13 @@
 'تقدم العملية'	'Operation progress'
 'فاصل يغير ارتفاع الجزء السفلي'	'Divider that changes the height of the lower part'
 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟'	'The Windows contrast setting has changed. Restart the program now to use its colors?'
+'   •   خامل'	'   •   Idle'
+'8888 MB   •   خامل'	'8888 MB   •   Idle'
+"التطبيقات التي تعمل الآن: $n، ومجموع ما تستعمله من الرام: $([math]::Round($sum / 1024)) MB. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."	"Apps running now: $n, using $([math]::Round($sum / 1024)) MB of RAM in total. Not all of what Android itself uses is in this total."
+'قراءة التطبيقات التي تعمل الآن'	'Reading the running apps'
+'لم تكتمل قراءة التطبيقات التي تعمل الآن. اضغط الزر للمحاولة من جديد.'	'The running apps could not be read completely. Press the button to try again.'
+'الرام'	'RAM'
+'ما يستعمله التطبيق من الرام وقت القراءة. خامل يعني أن أندرويد يحفظه في الذاكرة ليفتح بسرعة، ويغلقه وحده عند الحاجة، فلا يبطئ جهازك.'	'The RAM the app was using when it was read. Idle means Android keeps it in memory so it opens quickly and closes it by itself when needed, so it does not slow your device.'
+'تعمل الآن'	'Running now'
+'التطبيقات التي تعمل الآن'	'Running apps'
+'يقرأ التطبيقات التي تعمل الآن في جهازك، ويعرضها في الجدول من الأكثر استعمالا للرام إلى الأقل مع أمان حذف كل منها. حدد ما تريد ثم اضغط إيقاف إجباري أو تعطيل أو حذف. القراءة قد تأخذ نصف دقيقة.'	'Reads the apps running on your device now and lists them from the most RAM to the least, with the delete safety of each. Select what you want, then press Force stop, Disable or Delete. Reading may take half a minute.'

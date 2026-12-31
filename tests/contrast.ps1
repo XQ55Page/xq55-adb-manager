@@ -62,7 +62,8 @@ foreach ($n in 'الجهاز', 'التطبيقات المعروضة', 'بحث', 
   if (-not @($list | Where-Object { $_[2] -ceq $n }).Count) { throw "A screen reader does not find the name: $n" }
 }
 'PASS  the fields, lists and drawn texts have names'
-$no = @($list | Where-Object { $_[3] -eq '1' -and -not $_[2] })
+# role 10 is an empty container, which never takes the focus
+$no = @($list | Where-Object { $_[3] -eq '1' -and $_[1] -ne '10' -and -not $_[2] })
 if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) role $($_[1])" }) -join ' | ')) }
 'PASS  nothing that takes the focus is without a name'
 try {

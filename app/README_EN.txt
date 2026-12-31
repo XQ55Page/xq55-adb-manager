@@ -41,6 +41,9 @@ Every app is rated XQ55 approved (khaki), caution (yellow) or danger (red). XQ55
 Backups and undo
 Before deleting a user app, the program saves its APK to Documents\XQ55 ADB Manager\backups. A deleted user app keeps its data on the device and comes back with it from the PC copy. Every delete or disable is recorded per device, and "Undo last operation" reverses the last one in a single click.
 
+Running apps
+The "Running apps" button lists the apps running on your device from the most RAM to the least, with the delete safety of each. "Idle" means Android keeps the app in memory so it opens quickly and closes it by itself when needed. Select what you want, then press Force stop, Disable or Delete. Apps rated Danger stay locked.
+
 Suspicious apps check
 The "Check suspicious apps" button looks for known stalkerware by package name and signing certificate, hidden apps with no launcher icon that hold sensitive access, apps that pretend to be system apps, and apps with more access than normal: accessibility service, notification access, third-party keyboard, device admin or owner, default SMS app, always-on VPN, usage access, and monitoring permissions such as SMS, call log, microphone and background location. Each app gets a high, medium or note level with the reason. The check changes nothing on the device. An app in the results is not necessarily harmful, and an empty result is not a guarantee.
 
