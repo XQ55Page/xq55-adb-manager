@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.53
+# الإصدار 1.54
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.53'
+$AppVersion = '1.54'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -202,7 +202,7 @@ $RadiusCard = S 12
 $RadiusControl = S 8
 
 # شعار البرنامج بجانب الأزرار، يُحسب مقاسه بعد معرفة دقة الشاشة
-$LogoPath = Join-Path $PSScriptRoot 'assets\xq55.ico'
+$LogoPath = Join-Path $PSScriptRoot 'assets\xq55-adb.ico'
 $AppIcon = $null
 $LogoImage = $null
 if (Test-Path $LogoPath) {
@@ -598,7 +598,7 @@ function Check-Shortcut {
       # موجود: نجعله يشير إلى هذا الإصدار
       $ws = New-Object -ComObject WScript.Shell
       $old = $ws.CreateShortcut($lnk)
-      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
+      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7 -or -not $old.IconLocation.StartsWith($LogoPath, [StringComparison]::OrdinalIgnoreCase)) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
       return
     }
     $flag = Join-Path $SettingsDir 'no-shortcut.txt'

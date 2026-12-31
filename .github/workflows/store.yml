@@ -57,14 +57,14 @@ jobs:
           $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           $src = (Get-Content app\launcher\Launcher.cs -Raw -Encoding utf8).Replace('@VER@', $ver)
           Set-Content launcher.cs $src -Encoding utf8BOM
-          & $csc /nologo /target:winexe /optimize+ /win32icon:app\assets\xq55.ico "/out:$root\XQ55ADBManager.exe" launcher.cs
+          & $csc /nologo /target:winexe /optimize+ /win32icon:app\assets\xq55-adb.ico "/out:$root\XQ55ADBManager.exe" launcher.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc launcher failed' }
           & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1 $files
           & .\tools\make-en.ps1 -Out "$files\XQ55_ADB_Manager_EN.ps1"
           Set-Content "$files\store.flag" 'Microsoft Store edition' -Encoding ascii
-          Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
+          Copy-Item app\assets\xq55-adb.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
           Copy-Item app\assets\icons "$files\assets\icons" -Recurse
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item LICENSE.txt, app\README_AR.txt, app\README_EN.txt $root

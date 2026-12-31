@@ -230,7 +230,7 @@ jobs:
           Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1 $files
           & .\tools\make-en.ps1 -Out "$files\XQ55_ADB_Manager_EN.ps1"
           Copy-Item app\XQ55_ADB_Manager.bat "$root\XQ55 ADB Manager.bat"
-          Copy-Item app\assets\xq55.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
+          Copy-Item app\assets\xq55-adb.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"
           Copy-Item app\assets\icons "$files\assets\icons" -Recurse
           Copy-Item out\xq55-helper.jar "$files\helper\"
           Copy-Item app\README_AR.txt, app\README_EN.txt $root
