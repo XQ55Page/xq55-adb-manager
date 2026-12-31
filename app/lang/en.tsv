@@ -501,3 +501,10 @@
 "الجهاز المتصل الآن غير الجهاز الذي عُرضت تطبيقاته، فلم يُنفّذ شيء.`r`n`r`nاضغط «تحديث الأجهزة» واختر الجهاز الذي تريده."	"The device connected now is not the one whose apps are shown, so nothing was done.`r`n`r`nPress `"Refresh devices`" and choose the device you want."
 "لم تصل نتيجة الأمر، وقد يكون نُفّذ: $($p.Package)"	"No result arrived for this command, and it may have been done: $($p.Package)"
 'تعذّرت القراءة من جهازك. تأكد من الاتصال ثم اضغط «تحديث».'	'Could not read from your device. Check the connection, then press "Refresh".'
+'حجم الملف أكبر من المتوقع.'	'The file is larger than expected.'
+'أوقف التنزيل قبل اكتماله.'	'The download was stopped before it finished.'
+'لم يرسل موقع Google الملف.'	'Google did not send the file.'
+'لم يكتمل تنزيل الملف.'	'The file was not downloaded completely.'
+"ملف Google لا يحتوي $f"	"The Google file does not contain $f"
+"تعذر التأكد من توقيع Google على الملف $f فلم يستعمله البرنامج."	"The Google signature on $f could not be verified, so the program did not use it."
+'تعذر ضبط اسم البرنامج وأيقونته في شريط المهام: '	'Could not set the program name and icon on the taskbar: '

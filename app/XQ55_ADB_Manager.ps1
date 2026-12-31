@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.54
+# الإصدار 1.55
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,11 +8,15 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.54'
+$AppVersion = '1.55'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
 if ($Rtl) { $UiRtl = 'Yes' } else { $UiRtl = 'No' }
+
+# أدوات ويندوز بمساراتها الكاملة، فلا يعمل بدلا منها ملف آخر بالاسم نفسه
+$ConExe = Join-Path ([Environment]::SystemDirectory) 'conhost.exe'
+$PsExe = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -188,17 +192,67 @@ if (Test-Path $nativeDll) {
 } else { $script:NativeError = 'الملف غير موجود' }
 # ---------- هوية البرنامج في شريط المهام ----------
 # بدونها يعد ويندوز البرنامج جزءا من PowerShell ويعرض أيقونته. لا تعتمد على ملف المساعد، وتُضبط قبل أي نافذة
-function Set-TaskbarId([string]$Id) {
+$TaskbarId = 'XQ55.ADBManager'
+$script:Taskbar = $null; $script:PropStoreType = $null; $script:TaskbarError = ''
+function New-TaskbarTypes {
   try {
     $an = New-Object System.Reflection.AssemblyName('XQ55Taskbar')
     $ab = [AppDomain]::CurrentDomain.DefineDynamicAssembly($an, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
-    $tb = $ab.DefineDynamicModule('XQ55Taskbar').DefineType('XQ55Taskbar', 'Public,Class')
+    $mb = $ab.DefineDynamicModule('XQ55Taskbar')
+    $tb = $mb.DefineType('XQ55Taskbar', 'Public,Class')
     $m = $tb.DefinePInvokeMethod('SetCurrentProcessExplicitAppUserModelID', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([string]), 'Winapi', 'Unicode')
     $m.SetImplementationFlags('PreserveSig')
-    return ($tb.CreateType()::SetCurrentProcessExplicitAppUserModelID($Id) -eq 0)
-  } catch { return $false }
+    $m = $tb.DefinePInvokeMethod('SHGetPropertyStoreForWindow', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([IntPtr], [Guid].MakeByRefType(), [IntPtr].MakeByRefType()), 'Winapi', 'Unicode')
+    $m.SetImplementationFlags('PreserveSig')
+    $script:Taskbar = $tb.CreateType()
+    # واجهة IPropertyStore في ويندوز، بترتيب دوالها نفسه
+    $ib = $mb.DefineType('IXQ55PropertyStore', 'Public, Interface, Abstract, Import')
+    $ib.SetCustomAttribute((New-Object System.Reflection.Emit.CustomAttributeBuilder([Runtime.InteropServices.GuidAttribute].GetConstructor([Type[]]@([string])), [object[]]@('886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99'))))
+    $ib.SetCustomAttribute((New-Object System.Reflection.Emit.CustomAttributeBuilder([Runtime.InteropServices.InterfaceTypeAttribute].GetConstructor([Type[]]@([Runtime.InteropServices.ComInterfaceType])), [object[]]@([Runtime.InteropServices.ComInterfaceType]::InterfaceIsIUnknown))))
+    foreach ($def in @(@('GetCount', @([IntPtr])), @('GetAt', @([int], [IntPtr])), @('GetValue', @([IntPtr], [IntPtr])), @('SetValue', @([IntPtr], [IntPtr])), @('Commit', @()))) {
+      $im = $ib.DefineMethod($def[0], 'Public, Abstract, Virtual, HideBySig, NewSlot', [int], [Type[]]$def[1])
+      $im.SetImplementationFlags('PreserveSig')
+    }
+    $script:PropStoreType = $ib.CreateType()
+  } catch { $script:TaskbarError = $_.Exception.Message }
 }
-[void](Set-TaskbarId 'XQ55.ADBManager')
+function Set-TaskbarId([string]$Id) {
+  if (-not $script:Taskbar) { return $false }
+  return ($script:Taskbar::SetCurrentProcessExplicitAppUserModelID($Id) -eq 0)
+}
+# خصائص النافذة: أمر فتح البرنامج واسمه وأيقونته، حتى يفتح البرنامج نفسه إن ثُبّت على شريط المهام لا PowerShell
+# الهوية تُكتب آخرا لأن شريط المهام يقرأ البقية عند كتابتها. ومع Clear تُزال قبل إغلاق النافذة كما يطلب ويندوز
+function Set-WindowAppProps([IntPtr]$Hwnd, [string]$Command, [string]$Icon, [switch]$Clear) {
+  if (-not $script:PropStoreType) { return $false }
+  $M = [Runtime.InteropServices.Marshal]
+  $ptr = [IntPtr]::Zero; $store = $null; $mem = @(); $ok = $true
+  try {
+    $iid = [Guid]'886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99'
+    if ($script:Taskbar::SHGetPropertyStoreForWindow($Hwnd, [ref]$iid, [ref]$ptr) -ne 0 -or $ptr -eq [IntPtr]::Zero) { return $false }
+    $store = $M::GetTypedObjectForIUnknown($ptr, $script:PropStoreType)
+    $fmt = ([Guid]'9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3').ToByteArray()
+    foreach ($p in @(@(2, $Command), @(3, $Icon), @(4, $AppName), @(5, $TaskbarId))) {
+      $key = $M::AllocHGlobal(20); $mem += $key
+      $M::Copy($fmt, 0, $key, 16); $M::WriteInt32($key, 16, [int]$p[0])
+      # قيمة PROPVARIANT: النوع 31 نص، والصفر قيمة فارغة تزيل الخاصية
+      $pv = $M::AllocHGlobal(24); $mem += $pv
+      $M::Copy((New-Object byte[] 24), 0, $pv, 24)
+      $str = [IntPtr]::Zero
+      if (-not $Clear) { $str = $M::StringToCoTaskMemUni([string]$p[1]); $M::WriteInt16($pv, 0, [int16]31); $M::WriteIntPtr($pv, 8, $str) }
+      try { if ($script:PropStoreType.GetMethod('SetValue').Invoke($store, [object[]]@($key, $pv)) -ne 0) { $ok = $false } }
+      finally { if ($str -ne [IntPtr]::Zero) { $M::FreeCoTaskMem($str) } }
+    }
+    if (-not $Clear) { [void]$script:PropStoreType.GetMethod('Commit').Invoke($store, [object[]]@()) }
+    return $ok
+  } catch { $script:TaskbarError = $_.Exception.Message; return $false }
+  finally {
+    foreach ($x in $mem) { $M::FreeHGlobal($x) }
+    if ($store) { [void]$M::ReleaseComObject($store) }
+    if ($ptr -ne [IntPtr]::Zero) { [void]$M::Release($ptr) }
+  }
+}
+New-TaskbarTypes
+[void](Set-TaskbarId $TaskbarId)
 # ---------- دقة الشاشة ----------
 # البرنامج يرسم نفسه بدقة الشاشة الحقيقية بدل أن يمدّه ويندوز فيصبح ضبابيا عند تكبير 125% و150% وما فوق
 if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
@@ -328,12 +382,92 @@ function Find-Adb {
   return $null
 }
 
+# ملفات ADB التي يحتاجها البرنامج، ولا يُفك من ملف Google غيرها
+$ToolsUrl = 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip'
+$ToolsFiles = @('adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt', 'source.properties')
+$ToolsMaxZip = 60MB; $ToolsMaxFile = 40MB
+
+# تنسخ من مجرى إلى ملف جديد وتتوقف إن تجاوز الحد، وتبقى النافذة متجاوبة
+function Copy-Limited($From, [string]$To, [long]$Max) {
+  $out = New-Object IO.FileStream($To, [IO.FileMode]::CreateNew)
+  try {
+    $buf = New-Object byte[] 131072; $sum = [long]0
+    while (($n = $From.Read($buf, 0, $buf.Length)) -gt 0) {
+      $sum += $n
+      if ($sum -gt $Max) { throw 'حجم الملف أكبر من المتوقع.' }
+      $out.Write($buf, 0, $n)
+      [System.Windows.Forms.Application]::DoEvents()
+      if ($script:Closing -or $script:OpCancel) { throw 'أوقف التنزيل قبل اكتماله.' }
+    }
+  } finally { $out.Dispose() }
+}
+function Get-ToolsZip([string]$Url, [string]$To, [long]$Max) {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $rq = [Net.HttpWebRequest]::Create($Url)
+  $rq.AllowAutoRedirect = $false; $rq.Timeout = 30000; $rq.ReadWriteTimeout = 30000
+  $rs = $rq.GetResponse()
+  try {
+    if ([int]$rs.StatusCode -ne 200) { throw 'لم يرسل موقع Google الملف.' }
+    if ($rs.ContentLength -gt $Max) { throw 'حجم الملف أكبر من المتوقع.' }
+    $in = $rs.GetResponseStream()
+    try { Copy-Limited $in $To $Max } finally { $in.Dispose() }
+    if ($rs.ContentLength -ge 0 -and (Get-Item -LiteralPath $To).Length -ne $rs.ContentLength) { throw 'لم يكتمل تنزيل الملف.' }
+  } finally { $rs.Close() }
+}
+# توقيع سليم من Google وحدها. لا تنشر Google بصمة ثابتة لهذا الملف، فالتوقيع هو الدليل
+function Test-GoogleSigned([string]$Path) {
+  $sig = Get-AuthenticodeSignature -LiteralPath $Path
+  if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) { return $false }
+  return (@($sig.SignerCertificate.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() }) -ccontains 'O=Google LLC')
+}
+# تفك الملفات المطلوبة وحدها في مجلد مؤقت، وتفحص توقيعها، ثم تضعها. وإن فشل شيء عادت الملفات السابقة كما كانت
+function Expand-Tools([string]$Zip, [string]$Work, [string]$Dest) {
+  $new = Join-Path $Work 'new'; $old = Join-Path $Work 'old'
+  [void][IO.Directory]::CreateDirectory($new); [void][IO.Directory]::CreateDirectory($old)
+  $z = [IO.Compression.ZipFile]::OpenRead($Zip)
+  try {
+    foreach ($f in $ToolsFiles) {
+      $e = @($z.Entries | Where-Object { $_.FullName -ceq "platform-tools/$f" })
+      if ($e.Count -ne 1) { throw "ملف Google لا يحتوي $f" }
+      $in = $e[0].Open()
+      try { Copy-Limited $in (Join-Path $new $f) $ToolsMaxFile } finally { $in.Dispose() }
+    }
+  } finally { $z.Dispose() }
+  foreach ($f in @($ToolsFiles | Where-Object { $_ -match '\.(exe|dll)$' })) {
+    if (-not (Test-GoogleSigned (Join-Path $new $f))) { throw "تعذر التأكد من توقيع Google على الملف $f فلم يستعمله البرنامج." }
+  }
+  [void][IO.Directory]::CreateDirectory($Dest)
+  $done = @()
+  try {
+    foreach ($f in $ToolsFiles) {
+      $t = Join-Path $Dest $f
+      if ([IO.File]::Exists($t)) { [IO.File]::Move($t, (Join-Path $old $f)) }
+      $done += $f
+      [IO.File]::Move((Join-Path $new $f), $t)
+    }
+  } catch {
+    $why = $_
+    foreach ($f in $done) {
+      $t = Join-Path $Dest $f; $o = Join-Path $old $f
+      if ([IO.File]::Exists($o)) { if ([IO.File]::Exists($t)) { [IO.File]::Delete($t) }; [IO.File]::Move($o, $t) }
+      elseif ([IO.File]::Exists($t)) { [IO.File]::Delete($t) }
+    }
+    throw $why
+  }
+}
 function Install-PlatformTools {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $zip = Join-Path $env:TEMP 'platform-tools-latest-windows.zip'
-  Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -UseBasicParsing
-  Expand-Archive -Path $zip -DestinationPath $PSScriptRoot -Force
-  Remove-Item $zip -Force -ErrorAction SilentlyContinue
+  # المجلد المؤقت بجانب البرنامج باسم عشوائي، فيكون النقل بعد الفحص على القرص نفسه
+  $work = Join-Path $PSScriptRoot ('tools-' + [guid]::NewGuid().ToString('N'))
+  [void][IO.Directory]::CreateDirectory($work)
+  try {
+    $zip = Join-Path $work 'tools.zip'
+    Get-ToolsZip $ToolsUrl $zip $ToolsMaxZip
+    Expand-Tools $zip $work (Join-Path $PSScriptRoot 'platform-tools')
+  } finally {
+    # إن تعذرت إعادة ملف سابق إلى مكانه يبقى المجلد المؤقت وفيه نسخته، وإلا حُذف
+    $left = @(Get-ChildItem -LiteralPath (Join-Path $work 'old') -File -ErrorAction SilentlyContinue | Where-Object { -not [IO.File]::Exists((Join-Path $PSScriptRoot "platform-tools\$($_.Name)")) })
+    if (-not $left.Count) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+  }
 }
 
 # حالة العملية الجارية: طلب الإيقاف، وتوقف أمر قبل اكتماله، وعدم رد الجهاز
@@ -593,9 +727,9 @@ function Set-Shortcut([string]$Path) {
   $ws = New-Object -ComObject WScript.Shell
   $sc = $ws.CreateShortcut($Path)
   # نافذة الأوامر الكلاسيكية يستطيع البرنامج إغلاقها، أما Windows Terminal في ويندوز 11 فتبقى نافذته ظاهرة
-  $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  $sc.TargetPath = $ConExe
   # PowerShell يخفي نافذة الأوامر بنفسه، فلا يعتمد الاختصار على ملف المساعد
-  $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
+  $sc.Arguments = "$PsExe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
   $sc.WorkingDirectory = $PSScriptRoot
   $sc.IconLocation = "$LogoPath,0"
   # 7 يبدأ نافذة الأوامر مصغرة، فلا تظهر على الشاشة قبل أن يخفيها PowerShell
@@ -611,7 +745,7 @@ function Check-Shortcut {
       # موجود: نجعله يشير إلى هذا الإصدار
       $ws = New-Object -ComObject WScript.Shell
       $old = $ws.CreateShortcut($lnk)
-      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7 -or -not $old.IconLocation.StartsWith($LogoPath, [StringComparison]::OrdinalIgnoreCase)) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
+      if ($old.Arguments -notlike "*$StartScript*" -or -not $old.Arguments.StartsWith($PsExe, [StringComparison]::OrdinalIgnoreCase) -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7 -or -not $old.IconLocation.StartsWith($LogoPath, [StringComparison]::OrdinalIgnoreCase)) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
       return
     }
     $flag = Join-Path $SettingsDir 'no-shortcut.txt'
@@ -646,41 +780,49 @@ function Get-IfGuids([string]$InstanceId) {
   return ,@($g | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 }
 
-# نص الإصلاح الذي يعمل بصلاحية المدير: يضيف معرّف ADB إلى الواجهة مع إبقاء الموجود ثم يعيد تشغيلها
-function New-AdbGuidFixScript([string[]]$Ids, [string]$Root = 'HKLM:\SYSTEM\CurrentControlSet\Enum', [switch]$NoRestart) {
-  $list = ($Ids | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ','
-  $rs = '$true'; if ($NoRestart) { $rs = '$false' }
-  return @"
-`$ErrorActionPreference = 'Stop'
-`$guid = '$AdbIfGuid'
-`$ok = 0
-foreach (`$id in @($list)) {
+# معرّف جهاز USB كما يكتبه ويندوز، بلا أي رمز له معنى في الأوامر. ما لا يطابقه لا يصل إلى الجزء المرفوع
+$UsbIdRx = '^USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}(&[A-Za-z0-9_]+)*\\[A-Za-z0-9&._:+=#-]+\z'
+# نص ثابت يعمل بصلاحية المدير: يضيف معرّف ADB إلى واجهات الأجهزة مع إبقاء الموجود ثم يعيد تشغيلها
+# يستقبل المعرّفات وحدها ويفحصها من جديد، ولا يقرأ أي ملف. لا تُكتب فيه علامة تنصيص مزدوجة لأنه يمر في سطر الأوامر
+$AdbGuidFixCode = @'
+& { param([string]$List)
+$ErrorActionPreference = 'Stop';
+$root = 'HKLM:\SYSTEM\CurrentControlSet\Enum'; $restart = $true;
+$guid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'; $ok = 0;
+foreach ($id in $List.Split('|')) {
+  if ($id -notmatch '^USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}(&[A-Za-z0-9_]+)*\\[A-Za-z0-9&._:+=#-]+\z') { continue };
   try {
-    `$k = Join-Path '$Root' (`$id + '\Device Parameters')
-    if (-not (Test-Path -LiteralPath `$k)) { New-Item -Path `$k -Force | Out-Null }
-    `$old = @()
-    try { `$v = (Get-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -ErrorAction Stop).DeviceInterfaceGUIDs; if (`$v) { `$old = @(`$v) } } catch { }
-    `$new = @(@(`$guid) + @(`$old | Where-Object { `$_ -and `$_.Trim() -ne `$guid }))
-    Set-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -Value ([string[]]`$new) -Type MultiString
-    if ($rs) {
-      `$r = & pnputil.exe /restart-device "`$id" 2>&1
-      if (`$LASTEXITCODE -ne 0) {
-        try { Disable-PnpDevice -InstanceId `$id -Confirm:`$false; Start-Sleep 1; Enable-PnpDevice -InstanceId `$id -Confirm:`$false } catch { }
-      }
+    $dev = Join-Path $root $id;
+    if (-not (Test-Path -LiteralPath $dev)) { continue };
+    $k = Join-Path $dev 'Device Parameters';
+    if (-not (Test-Path -LiteralPath $k)) { [void](New-Item -Path $k) };
+    $old = @((Get-ItemProperty -LiteralPath $k).DeviceInterfaceGUIDs | Where-Object { $_ -and $_.Trim() -ne $guid });
+    Set-ItemProperty -LiteralPath $k -Name DeviceInterfaceGUIDs -Value ([string[]](@($guid) + $old)) -Type MultiString;
+    if (@((Get-ItemProperty -LiteralPath $k).DeviceInterfaceGUIDs) -notcontains $guid) { continue };
+    $ok++;
+    if ($restart) {
+      $ErrorActionPreference = 'Continue';
+      [void](& (Join-Path ([Environment]::SystemDirectory) 'pnputil.exe') /restart-device $id);
+      if ($LASTEXITCODE -ne 0) { Disable-PnpDevice -InstanceId $id -Confirm:$false; Start-Sleep 1; Enable-PnpDevice -InstanceId $id -Confirm:$false };
+      $ErrorActionPreference = 'Stop'
     }
-    `$ok++
-  } catch { }
-}
-exit `$ok
-"@
+  } catch { $ErrorActionPreference = 'Stop' }
+};
+exit $ok }
+'@
+# سطر تشغيل النص الثابت مع المعرّفات السليمة، أو فارغ إن لم يبق منها شيء
+function Get-AdbGuidFixArgs([string[]]$Ids, [string]$Code = $AdbGuidFixCode) {
+  $good = @($Ids | Where-Object { $_ -match $UsbIdRx })
+  if (-not $good.Count) { return '' }
+  return ('-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -Command "' + ($Code -replace '\s*\r?\n\s*', ' ') + " '" + ($good -join '|') + "'`"")
 }
 
 # تشغيل الإصلاح بصلاحية المدير، ويعيد عدد الواجهات التي أصلحت أو -1 إذا رفض المستخدم
 function Invoke-AdbGuidFix([string[]]$Ids) {
-  $code = New-AdbGuidFixScript $Ids
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+  $a = Get-AdbGuidFixArgs $Ids
+  if (-not $a) { return 0 }
   try {
-    $pr = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $enc" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+    $pr = Start-Process -FilePath $PsExe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
     return [int]$pr.ExitCode
   } catch { return -1 }
 }
@@ -2498,7 +2640,7 @@ function Show-FileBrowser([string]$Shot) {
     & $updateStatus
     [void](Complete-Op "السحب إلى $($script:PullDir)" $res[0] $res[1] $sel.Count)
     if ($res[0] -eq 0 -and $script:OpAborted) { return }
-    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process explorer.exe "`"$($script:PullDir)`"" }
+    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process (Join-Path $env:SystemRoot 'explorer.exe') "`"$($script:PullDir)`"" }
   } })
   $bPush.Add_Click({ Safe {
     if (-not (Test-WritablePlace $script:FbPath)) { return }
@@ -2970,6 +3112,13 @@ $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Widt
 if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
+# نسخة متجر مايكروسوفت لها هويتها واختصارها، فلا تُكتب لها هذه الخصائص
+$LaunchBat = Join-Path (Split-Path $PSScriptRoot -Parent) 'XQ55 ADB Manager.bat'
+if (-not $script:StoreEdition -and (Test-Path -LiteralPath $LaunchBat)) {
+  $form.Add_HandleCreated({ [void](Set-WindowAppProps $form.Handle "`"$LaunchBat`"" "$LogoPath,0") })
+  $form.Add_HandleDestroyed({ if ($form.IsHandleCreated) { [void](Set-WindowAppProps $form.Handle -Clear) } })
+  if ($form.IsHandleCreated) { [void](Set-WindowAppProps $form.Handle "`"$LaunchBat`"" "$LogoPath,0") }
+}
 
 # الجدول
 $Table = New-Object System.Data.DataTable
@@ -3867,6 +4016,7 @@ $form.Add_Shown({
       Write-Log $script:NativeError
     }
   }
+  if ($script:TaskbarError) { Write-Log ('تعذر ضبط اسم البرنامج وأيقونته في شريط المهام: ' + $script:TaskbarError) }
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
   $script:Adb = Find-Adb
   if (-not $script:Adb) {
@@ -3877,6 +4027,7 @@ $form.Add_Shown({
       Set-Busy $false
     }
   }
+  if ($script:Closing) { return }
   if (-not $script:Adb) {
     Show-Info 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.' 'Error'
     $form.Close(); return
@@ -3945,5 +4096,5 @@ try {
 }
 # بعد تغيير اللغة يعمل البرنامج من جديد، بعد أن يتوقف خادم ADB للنسخة المغلقة
 if ($script:Restart) {
-  Start-Process (Join-Path $env:SystemRoot 'System32\conhost.exe') -ArgumentList "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`"" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
+  Start-Process $ConExe -ArgumentList "$PsExe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`"" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
 }

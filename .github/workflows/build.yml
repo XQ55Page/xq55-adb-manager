@@ -310,20 +310,7 @@ jobs:
           $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
           $AdbIfGuid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'
           $script:EnumRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum'
-          foreach ($fn in ($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -in 'Get-UsbDiagnosis','Get-IfGuids','New-AdbGuidFixScript' })) { . ([scriptblock]::Create($fn.Extent.Text)) }
-          # إصلاح المعرّف على مفتاح تجريبي: يضيف معرّف ADB ويبقي الموجود ولا يكرره
-          $tr = 'HKCU:\Software\XQ55Test\Enum'; $tid = 'USB\VID_339B&PID_107D&MI_01\6&DEMO&0&0001'
-          Remove-Item $tr -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -Path (Join-Path $tr ($tid + '\Device Parameters')) -Force | Out-Null
-          Set-ItemProperty -LiteralPath (Join-Path $tr ($tid + '\Device Parameters')) -Name DeviceInterfaceGUIDs -Value ([string[]]@('{11111111-2222-3333-4444-555555555555}')) -Type MultiString
-          $script:EnumRoot = $tr
-          $before = Get-IfGuids $tid
-          foreach ($i in 1..2) { $pr = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((New-AdbGuidFixScript @($tid) -Root $tr -NoRestart))))" -Wait -PassThru -WindowStyle Hidden; "fix run $i exit=$($pr.ExitCode)" }
-          $after = Get-IfGuids $tid
-          "GUID before: $($before -join ',')"; "GUID after: $($after -join ',')"
-          if (($after -contains $AdbIfGuid) -and ($after -contains '{11111111-2222-3333-4444-555555555555}') -and $after.Count -eq 2 -and -not ($before -contains $AdbIfGuid)) { 'GUIDFIX PASS' } else { 'GUIDFIX FAIL'; exit 1 }
-          Remove-Item 'HKCU:\Software\XQ55Test' -Recurse -Force -ErrorAction SilentlyContinue
-          $script:EnumRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum'
+          foreach ($fn in ($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -in 'Get-UsbDiagnosis','Get-IfGuids' })) { . ([scriptblock]::Create($fn.Extent.Text)) }
           $script:Adb = (Resolve-Path "pkg\*\files\platform-tools\adb.exe" | Select-Object -First 1).Path
           $out = cmd /c "`"$script:Adb`" devices -l 2>&1" | Out-String
           $res = Get-UsbDiagnosis $out
@@ -335,6 +322,12 @@ jobs:
           cmd /c "`"$script:Adb`" kill-server 2>&1" | Out-Null
           exit 0
 
+      - name: Download, administrator fix, taskbar and icon checks
+        shell: powershell
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\windows-safety.ps1 -Root (Get-Location).Path -Package "pkg\XQ55_ADB_Manager_$ver" -Out "dist\windows-safety.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Check that no console window stays on screen
         shell: powershell
         run: |
@@ -348,7 +341,7 @@ jobs:
           $lnkPath = Join-Path $env:TEMP 'XQ55 test.lnk'
           $ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut($lnkPath)
           $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
-          $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$start`""
+          $sc.Arguments = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$start`""
           $sc.WorkingDirectory = Split-Path $start; $sc.WindowStyle = 7; $sc.Save()
           Get-Process WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
