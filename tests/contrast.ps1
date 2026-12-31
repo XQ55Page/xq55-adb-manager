@@ -71,10 +71,15 @@ if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) 
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
   [void](Find-Name 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟' 30); 'PASS  the program asks to restart'
-  $b = (Find-Name 'Yes' 10).Current.BoundingRectangle
-  [void][XQ.Sys]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 300
-  [XQ.Sys]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Sys]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-  for ($i = 0; $i -lt 60 -and (Get-Process -Id $first -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+  # The colors change while the question opens, so a click can miss: click again as long as the question is there
+  for ($n = 1; $n -le 5; $n++) {
+    try { $b = (Find-Name 'Yes' 5).Current.BoundingRectangle } catch { break }
+    "click $n at $([int]$b.X),$([int]$b.Y) size $([int]$b.Width)x$([int]$b.Height)"
+    [void][XQ.Sys]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 500
+    [XQ.Sys]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [XQ.Sys]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    for ($i = 0; $i -lt 16 -and (Get-Process -Id $first -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+    if (-not (Get-Process -Id $first -ErrorAction SilentlyContinue)) { break }
+  }
   $win = Get-Window; Start-Sleep 8
   if ($win.Current.ProcessId -eq $first) { throw 'the program did not restart' }; 'PASS  the program restarts'
   $r = $win.Current.BoundingRectangle
