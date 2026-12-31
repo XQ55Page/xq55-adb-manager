@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [store-shots]
-    paths: ['.github/workflows/store-shots.yml']
+    paths: ['.github/workflows/store-shots.yml', 'tools/store_shot.ps1']
 
 permissions:
   contents: write
