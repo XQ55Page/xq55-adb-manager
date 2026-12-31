@@ -13,7 +13,7 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $src = [IO.File]::ReadAllText("$Root/app/XQ55_ADB_Manager.ps1", (New-Object Text.UTF8Encoding($true)))
 $tk = $null; $er = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$er)
-$fn = 'Copy-Limited', 'Get-ToolsZip', 'Test-GoogleSigned', 'Expand-Tools', 'Get-AdbGuidFixArgs', 'New-TaskbarTypes', 'Set-TaskbarId', 'Set-WindowAppProps'
+$fn = 'Copy-Limited', 'Get-ToolsZip', 'Test-GoogleSigned', 'Expand-Tools', 'Remove-ToolsLeft', 'Get-AdbGuidFixArgs', 'New-TaskbarTypes', 'Set-TaskbarId', 'Set-WindowAppProps'
 $vars = 'ToolsUrl', 'ToolsFiles', 'ToolsMaxZip', 'ToolsMaxFile', 'UsbIdRx', 'AdbGuidFixCode', 'TaskbarId', 'PsExe', 'ConExe', 'AppName'
 $code = foreach ($st in $ast.EndBlock.Statements) {
   if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $fn -contains $st.Name) { $st.Extent.Text }
@@ -85,6 +85,14 @@ $d = New-Case 'half'; [void][IO.Directory]::CreateDirectory("$d/pt/source.proper
 $e = Get-ExpandError $dl $d
 [IO.Directory]::Delete("$d/pt/source.properties", $true)
 Check 'a failure half way brings the old files back' ([bool]$e -and (Test-Kept $d)) $e
+
+# folders left by a download that was cut off
+$d = Join-Path $tmp 'left'; $n = '0123456789abcdef0123456789abcde'
+foreach ($x in "tools-${n}1/new", "tools-${n}1/old", "tools-${n}2/old", 'tools-mine/old') { [void][IO.Directory]::CreateDirectory("$d/$x") }
+[IO.File]::WriteAllText("$d/tools-${n}2/old/adb.exe", 'old')
+Remove-ToolsLeft $d
+Check 'a cut off download is cleaned, but not a folder that holds old files or has another name' (((Get-ChildItem $d | Sort-Object Name | ForEach-Object Name) -join ',') -eq "tools-${n}2,tools-mine")
+Check 'the reason of a failed download is shown in the message' ($src -match '\$why = \$_\.Exception\.Message' -and $src -match 'if \(\$why\) \{ \$need =')
 
 # ---------- USB fix as administrator ----------
 $id = 'USB\VID_339B&PID_107D&MI_01\6&DEMO&0&0001'

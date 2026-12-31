@@ -455,7 +455,15 @@ function Expand-Tools([string]$Zip, [string]$Work, [string]$Dest) {
     throw $why
   }
 }
+# مجلدات تنزيل سابق قُطع قبل اكتماله. ما بقيت فيه نسخة من ملف سابق لا يُحذف
+function Remove-ToolsLeft([string]$Base) {
+  foreach ($d in @(Get-ChildItem -LiteralPath $Base -Directory | Where-Object { $_.Name -cmatch '^tools-[0-9a-f]{32}$' })) {
+    if (@(Get-ChildItem -LiteralPath (Join-Path $d.FullName 'old') -Force -ErrorAction SilentlyContinue).Count) { continue }
+    Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
 function Install-PlatformTools {
+  Remove-ToolsLeft $PSScriptRoot
   # المجلد المؤقت بجانب البرنامج باسم عشوائي، فيكون النقل بعد الفحص على القرص نفسه
   $work = Join-Path $PSScriptRoot ('tools-' + [guid]::NewGuid().ToString('N'))
   [void][IO.Directory]::CreateDirectory($work)
@@ -4019,18 +4027,20 @@ $form.Add_Shown({
   }
   if ($script:TaskbarError) { Write-Log ('تعذر ضبط اسم البرنامج وأيقونته في شريط المهام: ' + $script:TaskbarError) }
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
-  $script:Adb = Find-Adb
+  $script:Adb = Find-Adb; $why = ''
   if (-not $script:Adb) {
     if (Ask-YesNo 'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟') {
       Set-Busy $true
       Write-Log 'جارٍ تنزيل Platform Tools من Google...'
-      try { Install-PlatformTools; $script:Adb = Find-Adb } catch { Write-Log ('فشل التنزيل: ' + $_.Exception.Message) }
+      try { Install-PlatformTools; $script:Adb = Find-Adb } catch { $why = $_.Exception.Message; Write-Log ('فشل التنزيل: ' + $why) }
       Set-Busy $false
     }
   }
   if ($script:Closing) { return }
   if (-not $script:Adb) {
-    Show-Info 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.' 'Error'
+    $need = 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.'
+    if ($why) { $need = "فشل تنزيل أداة ADB: $why`r`n`r`n$need" }
+    Show-Info $need 'Error'
     $form.Close(); return
   }
   $ver = Invoke-Adb 'version' -NoSerial
