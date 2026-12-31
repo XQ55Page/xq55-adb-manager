@@ -2,6 +2,31 @@
 param([Parameter(Mandatory = $true)][string]$Package)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+# the names as MSAA gives them, where the .NET windows publish their names for screen readers
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class XQAcc {
+  delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EP e, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible a);
+  public static List<string[]> Read(IntPtr top) {
+    var r = new List<string[]>();
+    EnumChildWindows(top, (h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var c = new StringBuilder(200); GetClassNameW(h, c, 200);
+      Guid g = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); Accessibility.IAccessible a;
+      if (AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out a) != 0 || a == null) { r.Add(new[] { c.ToString(), "?", "", "0" }); return true; }
+      string n = ""; try { n = a.get_accName(0) ?? ""; } catch (Exception e) { n = "ERR " + e.Message; }
+      int st = 0; try { st = Convert.ToInt32(a.get_accState(0)); } catch (Exception) { st = -1; }
+      r.Add(new[] { c.ToString(), Convert.ToString(a.get_accRole(0)), n, ((st & 0x100000) != 0) ? "1" : "0" });
+      return true;
+    }, IntPtr.Zero);
+    return r;
+  }
+}
+'@
 Add-Type -Namespace XQ -Name Sys -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct HC { public int cbSize; public int dwFlags; public string scheme; }
 [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfoW(uint a, uint b, ref HC c, uint d);
@@ -31,12 +56,14 @@ try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 [void](Find-Name 'الخيارات'); Start-Sleep 8
 $win = Get-Window; $first = $win.Current.ProcessId
-foreach ($n in 'الجهاز', 'التطبيقات المعروضة', 'بحث', 'أمر للجهاز بعد adb shell', 'السجل', 'قائمة التطبيقات', 'بحث:') {
-  if (-not $win.FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $n)))) { throw "A screen reader does not find the name: $n" }
+$list = [XQAcc]::Read([IntPtr]$win.Current.NativeWindowHandle)
+foreach ($x in $list) { "ACC $($x[0] -replace '\.app\..*$', '') role=$($x[1]) focus=$($x[3]) name=$(($x[2] -replace '\s+', ' '))" }
+foreach ($n in 'الجهاز', 'التطبيقات المعروضة', 'بحث', 'أمر للجهاز بعد adb shell', 'السجل', 'قائمة التطبيقات', 'بحث:', 'XQ55 ADB Manager') {
+  if (-not @($list | Where-Object { $_[2] -ceq $n }).Count) { throw "A screen reader does not find the name: $n" }
 }
-'PASS  the fields and lists have names'
-$no = @($win.FindAll($Tree::Subtree, $True_) | Where-Object { $_.Current.IsKeyboardFocusable -and -not $_.Current.Name })
-if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.ClassName) $($_.Current.BoundingRectangle)" }) -join ' | ')) }
+'PASS  the fields, lists and drawn texts have names'
+$no = @($list | Where-Object { $_[3] -eq '1' -and -not $_[2] })
+if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) role $($_[1])" }) -join ' | ')) }
 'PASS  nothing that takes the focus is without a name'
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
