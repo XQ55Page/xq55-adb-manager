@@ -3,7 +3,7 @@ param([string]$Root = (Split-Path $PSScriptRoot -Parent))
 $script:Pass = 0; $script:Fail = 0
 function Check([string]$Name, [bool]$Ok, [string]$Info = '') { if ($Ok) { $script:Pass++; Write-Host "PASS  $Name" } else { $script:Fail++; Write-Host "FAIL  $Name  $Info" } }
 $ast = [System.Management.Automation.Language.Parser]::ParseInput((Get-Content "$Root/app/XQ55_ADB_Manager.ps1" -Raw), [ref]$null, [ref]$null)
-foreach ($st in $ast.EndBlock.Statements) { if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $st.Name -in 'Get-ProcessOwner', 'ConvertTo-Running', 'Format-Ram') { . ([scriptblock]::Create($st.Extent.Text)) } }
+foreach ($st in $ast.EndBlock.Statements) { if ($st -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $st.Name -in 'Get-ProcessOwner', 'ConvertTo-Running', 'Read-Running', 'Format-Ram', 'Reset-Running', 'Show-Running') { . ([scriptblock]::Create($st.Extent.Text)) } }
 $mem = @'
 time,1000,2000
 proc,native,surfaceflinger,300,50000,0,e
@@ -40,5 +40,27 @@ Check 'the process list is used when the device gives no measure' ($r['com.shop'
 Check 'cut off text gives nothing' ((ConvertTo-Running "$mem`n==XQ==`n$act").Count -eq 0)
 Check 'carriage returns change nothing' ((ConvertTo-Running ("$mem`n==XQ==`n$act`n==XQ==`n$ps`n==XQ==`n" -replace "`r?`n", "`r`n")).Count -eq 3)
 Check 'the memory text' ((Format-Ram 230000 $false) -eq ([char]0x200E + '225 MB') -and (Format-Ram 0 $false) -eq '' -and (Format-Ram 40000 $true) -match '39 MB')
+$full = "$mem`n==XQ==`n$act`n==XQ==`n$ps`n==XQ==`n"
+[void](ConvertTo-Running $full)
+Check 'a full measure is not marked as rough' (-not $script:RunRough)
+$r = ConvertTo-Running "$mem`n*** SERVICE 'meminfo' DUMP TIMEOUT (60000ms) EXPIRED ***`n==XQ==`n$act`n==XQ==`n$ps`n==XQ==`n"
+Check 'a measure cut by the time limit is replaced and marked as rough' ($r['com.shop'].Kb -eq 340000 -and $script:RunRough)
+Check 'a process list cut by the time limit gives nothing' ((ConvertTo-Running "$mem`n==XQ==`n$act`n*** SERVICE 'activity' DUMP TIMEOUT (60000ms) EXPIRED ***`n==XQ==`n$ps`n==XQ==`n").Count -eq 0)
+# The window parts are replaced by small stand-ins
+$script:Asked = @(); $script:Reply = { param($c) $full }
+function Invoke-Adb([string]$c) { $script:Asked += $c; return @{ Out = (& $script:Reply $c) } }
+Check 'the time limit of the device is raised' ((Read-Running).Count -eq 3 -and $script:Asked.Count -eq 1 -and $script:Asked[0] -match 'dumpsys -t 60 meminfo')
+$script:Asked = @(); $script:Reply = { param($c) if ($c -match '-t 60') { "Can't find service: -t`n==XQ==`n`n==XQ==`n`n==XQ==`n" } else { $full } }
+Check 'an old Android without that option is read without it' ((Read-Running).Count -eq 3 -and $script:Asked.Count -eq 2)
+$RunFilter = 9; $Table = New-Object System.Data.DataTable; [void]$Table.Rows.Add()
+$cbFilter = [pscustomobject]@{ SelectedIndex = 9 }
+function Test-DeviceReady { $true }; function Test-SameDevice { $script:Same }; function Set-Busy { }; function Write-Log { }; function Show-Hung { }
+function Apply-Filter { $script:Drawn++ }; function Set-Running($m) { $script:RunRead = $true }
+$script:Same = $false; Show-Running
+Check 'a device lost before the reading leaves no old list on the screen' ($cbFilter.SelectedIndex -eq 0 -and -not $script:RunRead)
+$script:Same = $true; $cbFilter.SelectedIndex = 9; $script:Reply = { param($c) '' }; Show-Running
+Check 'a reading that failed leaves no old list on the screen' ($cbFilter.SelectedIndex -eq 0 -and -not $script:RunRead)
+$script:Reply = { param($c) $full }; $script:Drawn = 0; $cbFilter.SelectedIndex = 9; Show-Running
+Check 'a complete reading is drawn' ($script:RunRead -and $script:Drawn -eq 1 -and $cbFilter.SelectedIndex -eq 9)
 Write-Host "RESULT pass=$($script:Pass) fail=$($script:Fail)"
 if ($script:Fail) { exit 1 }

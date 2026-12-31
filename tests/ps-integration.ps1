@@ -374,7 +374,7 @@ $top = @($run.GetEnumerator() | Sort-Object { $_.Value.Kb } -Descending | Select
 Write-Host "      running: $($run.Count) apps in $sec s: $($top -join ', ')"
 Write-Host "      meminfo: $((@(adb shell dumpsys meminfo -c) | Where-Object { $_ -match '^proc,' } | Select-Object -First 3) -join ' / ')"
 Check 'running: the open app and the system interface are listed with their memory' ($run.ContainsKey('com.android.settings') -and $run['com.android.settings'].Kb -gt 5000 -and -not $run['com.android.settings'].Idle -and $run.ContainsKey('com.android.systemui') -and $run['com.android.systemui'].Kb -gt 5000) ($top -join ', ')
-Check 'running: the memory is measured by app, not from the process list' ([bool]((@(adb shell dumpsys meminfo -c) -join "`n") -match '(?m)^proc,[^,]*,.*?,\d+,[1-9]\d*,'))
+Check 'running: the memory is measured by app, not from the process list' (-not $script:RunRough -and [bool]((@(adb shell dumpsys meminfo -c) -join "`n") -match '(?m)^proc,[^,]*,.*?,\d+,[1-9]\d*,'))
 Load-Apps; Set-Running $run
 $live = @($Table.Rows | Where-Object { $_['Ram'] -gt 0 })
 Check 'running: the apps are found in the app list' ($live.Count -ge 5 -and $live.Count -ge 0.8 * $run.Count) "$($live.Count) of $($run.Count)"

@@ -534,3 +534,4 @@
 'تعمل الآن'	'Running now'
 'التطبيقات التي تعمل الآن'	'Running apps'
 'يقرأ التطبيقات التي تعمل الآن في جهازك، ويعرضها في الجدول من الأكثر استعمالا للرام إلى الأقل مع أمان حذف كل منها. حدد ما تريد ثم اضغط إيقاف إجباري أو تعطيل أو حذف. القراءة قد تأخذ نصف دقيقة.'	'Reads the apps running on your device now and lists them from the most RAM to the least, with the delete safety of each. Select what you want, then press Force stop, Disable or Delete. Reading may take half a minute.'
+'لم يعط جهازك القياس المفصل، فالأرقام تقريبية وأعلى من الحقيقة، ولا يُعرف الخامل من التطبيقات.'	'Your device did not give the detailed measure, so the numbers are approximate and higher than the real ones, and idle apps are not marked.'

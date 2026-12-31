@@ -1338,8 +1338,9 @@ function Get-ProcessOwner([string]$Name, [string[]]$Pkgs) {
 # الخامل كل عملياته محفوظة في الذاكرة ليُفتح بسرعة، ونظام أندرويد يغلقه وحده عند الحاجة
 function ConvertTo-Running([string]$Text) {
   $part = @($Text -split '(?m)^==XQ==\s*$')
-  $map = @{}
-  if ($part.Count -lt 4) { return $map }
+  $map = @{}; $script:RunRough = $false
+  # قائمة العمليات المقطوعة لا تُعرض، حتى لا تنقص التطبيقات دون علم المستخدم
+  if ($part.Count -lt 4 -or $part[1] -match 'DUMP TIMEOUT') { return $map }
   $own = @{}; $id = ''; $nm = ''
   foreach ($ln in ($part[1] -split "`r?`n")) {
     if ($ln -match '^\s*\*(APP|PERS)\*.*ProcessRecord\{\S+\s+(\d+):(.+)/(\S+)\}') {
@@ -1356,7 +1357,8 @@ function ConvertTo-Running([string]$Text) {
     if ($ln -match '^proc,([^,]*),.*?,(\d+),(\d+),') { $mem[$Matches[2]] = [int64]$Matches[3]; $idle[$Matches[2]] = ($Matches[1] -eq 'cached') }
   }
   # إن لم يعط الجهاز قياسه المفصل فمن قائمة العمليات، وهو أعلى قليلا لأنه يحسب الذاكرة المشتركة
-  if (-not @($mem.Values | Where-Object { $_ -gt 0 }).Count) {
+  if ($part[0] -match 'DUMP TIMEOUT' -or -not @($mem.Values | Where-Object { $_ -gt 0 }).Count) {
+    $mem = @{}; $idle = @{}; $script:RunRough = $true
     foreach ($ln in ($part[2] -split "`r?`n")) { if ($ln -match '^\s*(\d+)\s+(\d+)\s+\S') { $mem[$Matches[1]] = [int64]$Matches[2] } }
   }
   foreach ($k in $own.Keys) {
@@ -1369,7 +1371,13 @@ function ConvertTo-Running([string]$Text) {
   return $map
 }
 function Read-Running {
-  return (ConvertTo-Running (Invoke-Adb 'shell "dumpsys meminfo -c; echo; echo ==XQ==; dumpsys activity processes; echo; echo ==XQ==; ps -A -o PID,RSS,NAME; echo; echo ==XQ=="').Out)
+  # المهلة المعتادة 10 ثوان لا تكفي بعض الهواتف، وأندرويد القديم لا يعرف الخيار -t فتعاد القراءة بدونه
+  $map = @{}
+  foreach ($t in '-t 60 ', '') {
+    $map = ConvertTo-Running (Invoke-Adb "shell `"dumpsys ${t}meminfo -c; echo; echo ==XQ==; dumpsys ${t}activity processes; echo; echo ==XQ==; ps -A -o PID,RSS,NAME; echo; echo ==XQ==`"").Out
+    if ($map.Count -or $script:OpAborted -or $script:OpCancel) { break }
+  }
+  return $map
 }
 function Format-Ram([int64]$Kb, [bool]$Idle) {
   if ($Kb -le 0) { return '' }
@@ -1385,24 +1393,32 @@ function Set-Running($Map) {
     if ($x -and $r['State'] -ne $StRemoved) { $r['Ram'] = $x.Kb; $r['Idle'] = $x.Idle; $n++; $sum += $x.Kb } else { $r['Ram'] = [int64]0; $r['Idle'] = $false }
   }
   $script:RunRead = $true
+  if ($script:RunRough) { Write-Log 'لم يعط جهازك القياس المفصل، فالأرقام تقريبية وأعلى من الحقيقة، ولا يُعرف الخامل من التطبيقات.' }
   Write-Log "التطبيقات التي تعمل الآن: $n، وتستعمل من الرام $([math]::Round($sum / 1024)) ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."
+}
+# قراءة لم تكتمل: تعود القائمة إلى كل التطبيقات، فلا يبقى في الجدول ما عُرض من قبل
+function Reset-Running {
+  if ($cbFilter.SelectedIndex -eq $RunFilter) { $cbFilter.SelectedIndex = 0 }
 }
 function Show-Running {
   if ($script:Closing -or -not (Test-DeviceReady)) { return }
   $script:RunRead = $false
   if ($Table.Rows.Count -eq 0) {
     if (-not $script:HelperReady) { Init-Helper }
+    # والقائمة تعرض «تعمل الآن» تتولى Load-Apps القراءة، فلا تتكرر إن أوقفها المستخدم
+    $done = ($cbFilter.SelectedIndex -eq $RunFilter)
     Load-Apps
-    if ($Table.Rows.Count -eq 0) { return }
+    if ($done -or $Table.Rows.Count -eq 0) { return }
   }
   if (-not $script:RunRead) {
-    if (-not (Test-SameDevice)) { return }
+    if (-not (Test-SameDevice)) { Reset-Running; return }
     Set-Busy $true 'قراءة التطبيقات التي تعمل الآن'
     $map = Read-Running
+    if ($script:Closing) { return }
     $stop = $script:OpAborted -or $script:OpCancel; $hung = $script:OpHung
     Set-Busy $false
     if ($stop -or $map.Count -eq 0) {
-      if ($cbFilter.SelectedIndex -eq $RunFilter) { $cbFilter.SelectedIndex = 0 }
+      Reset-Running
       Write-Log 'لم تكتمل قراءة التطبيقات التي تعمل الآن. اضغط الزر للمحاولة من جديد.'
       if ($hung) { Show-Hung }
       return
@@ -3301,7 +3317,7 @@ $Table = New-Object System.Data.DataTable
 # ما يستعمله التطبيق من الرام الآن بالكيلوبايت، وصفر إن لم يكن يعمل أو لم يُقرأ
 [void]$Table.Columns.Add('Ram', [int64]); $Table.Columns['Ram'].DefaultValue = [int64]0
 [void]$Table.Columns.Add('Idle', [bool]); $Table.Columns['Idle'].DefaultValue = $false
-$RunFilter = 9; $script:RunRead = $false
+$RunFilter = 9; $script:RunRead = $false; $script:RunRough = $false
 $Table.PrimaryKey = @($Table.Columns['Package'])
 $Table.DefaultView.Sort = 'Label ASC, Package ASC'
 
