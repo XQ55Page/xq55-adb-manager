@@ -1,0 +1,33 @@
+name: qs-test
+on:
+  push:
+    branches: [qs-test]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['33', '34', '36', '37.0']
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); P=$(ls -d $ANDROID_HOME/platforms/android-3[56]* | sort -V | tail -1)
+          mkdir c && javac -source 8 -target 8 -Xlint:-options -cp $P/android.jar -d c tests/qs/Qs.java && $BT/d8 --min-api 30 --output qs.jar c/*.class
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api == '37.0' && '36' || matrix.api }}
+          system-image-api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/qs/run.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "qs-${{ matrix.api }}", path: "qs-*.*"}
