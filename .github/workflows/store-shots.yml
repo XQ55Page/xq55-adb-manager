@@ -1,0 +1,46 @@
+name: store-shots
+
+# يلتقط صورتي متجر ويندوز بدقة 200% من الحزمة الجاهزة في dist، ويحفظهما في store-shots
+on:
+  workflow_dispatch:
+  push:
+    branches: [store-shots]
+    paths: ['.github/workflows/store-shots.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the screenshots
+        shell: powershell
+        run: |
+          foreach ($r in @(3840,2160), @(2560,1600), @(2560,1440)) { try { Set-DisplayResolution -Width $r[0] -Height $r[1] -Force -ErrorAction Stop; break } catch { Write-Host "$($r[0]): $_" } }
+          Start-Sleep 3
+          try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
+          $name = "XQ55_ADB_Manager_$((Get-Content VERSION -Raw).Trim())"
+          & 7z x -y "dist\$name.7z" -oui | Out-Null
+          New-Item -ItemType Directory -Force store-shots | Out-Null
+          $out = (Resolve-Path store-shots).Path
+          $env:XQ55_SCALE = '2'; $env:XQ55_WA = '2760x1700'
+          foreach ($l in 'ar', 'en') {
+            $env:XQ55_LANG = $l; $env:XQ55_PREVIEW = Join-Path $out "$l.png"
+            Start-Process -FilePath "ui\$name\XQ55 ADB Manager.bat"
+            $t = 0
+            while (-not (Test-Path (Join-Path $out "${l}_wifi.png")) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+            Start-Sleep 3
+          }
+          Get-ChildItem store-shots -Exclude '*_clean.png' | Remove-Item -Force
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem store-shots | ForEach-Object { $i = [System.Drawing.Image]::FromFile($_.FullName); "$($_.Name) $($i.Width)x$($i.Height) $($_.Length)"; $i.Dispose() }
+      - name: Save
+        shell: bash
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add store-shots; git commit -m "Store screenshots [skip ci]"; git push
