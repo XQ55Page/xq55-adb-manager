@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.54
+# الإصدار 1.55
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,11 +8,15 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.54'
+$AppVersion = '1.55'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
 if ($Rtl) { $UiRtl = 'Yes' } else { $UiRtl = 'No' }
+
+# أدوات ويندوز بمساراتها الكاملة، فلا يعمل بدلا منها ملف آخر بالاسم نفسه
+$ConExe = Join-Path ([Environment]::SystemDirectory) 'conhost.exe'
+$PsExe = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -141,9 +145,39 @@ $Theme.TextOnPrimary = Get-ContrastText $Theme.BgPrimary
 $Theme.TextOnPrimarySelected = Get-ContrastText $Theme.BgPrimarySelected
 # خط التركيز بلون ويندوز، ويُعدَّل إن كان تباينه أقل من 3 إلى 1
 $Theme.Focus = Get-ContrastSafe $Accent $Theme.TextOnSurface @($Theme.BgSurface, $Theme.BgElevated, $Theme.BgSecondary)
+# التباين العالي في ويندوز: ألوان النظام التي اختارها المستخدم تحل محل كل الألوان، ومعها نصها المقابل فقط
+# كل تصنيف وحالة لها نص مكتوب، فلا يضيع معناها بغياب لونها
+function Get-SystemPalette {
+  # للاختبار فقط: ألوان ثيم Aquatic دون تغيير إعدادات ويندوز
+  if ($env:XQ55_CONTRAST) { return @{ Window = (Hex '#202020'); WindowText = (Hex '#FFFFFF'); Highlight = (Hex '#8EE3F0'); HighlightText = (Hex '#263B50'); GrayText = (Hex '#A6A6A6') } }
+  if (-not [System.Windows.Forms.SystemInformation]::HighContrast) { return $null }
+  $r = @{}
+  foreach ($k in @('Window', 'WindowText', 'Highlight', 'HighlightText', 'GrayText')) { $r[$k] = [System.Drawing.Color]::FromArgb([System.Drawing.SystemColors]::$k.ToArgb()) }
+  return $r
+}
+# وصف الوضع الحالي، فارغ إن كان التباين العالي متوقفا، ويتغير إن اختار المستخدم ثيما آخر منه
+function Get-ContrastKey {
+  $p = Get-SystemPalette
+  if (-not $p) { return '' }
+  return (@('Window', 'WindowText', 'Highlight', 'HighlightText', 'GrayText' | ForEach-Object { $p[$_].ToArgb() }) -join ',')
+}
+function Set-ContrastTheme($T, $P) {
+  foreach ($k in @($T.Keys)) {
+    if ($k -eq 'Dark') { continue }
+    if ($k -like 'Bg*') { $T[$k] = $P.Window } else { $T[$k] = $P.WindowText }
+  }
+  $T.TextOnDisabled = $P.GrayText; $T.Focus = $P.Highlight
+  $T.BgPrimarySelected = $P.Highlight; $T.TextOnPrimarySelected = $P.HighlightText
+  $T.Dark = $false
+}
+$script:ContrastKey = Get-ContrastKey
+$HighContrast = [bool]$script:ContrastKey
+if ($HighContrast) { Set-ContrastTheme $Theme (Get-SystemPalette) }
 # كل خلفية مع نصها، ليُرسم النص دائما بلون خلفيته
 $script:OnColor = @{}
 foreach ($p in @('Surface', 'Elevated', 'Secondary', 'Muted', 'Disabled', 'Danger', 'DangerStrong', 'Warning', 'Success', 'Xq', 'Primary', 'PrimarySelected')) {
+  # في التباين العالي تتساوى الخلفيات، ولون النص الباهت لا يصير لونا لكل نص
+  if ($HighContrast -and $p -eq 'Disabled') { continue }
   $script:OnColor[$Theme["Bg$p"].ToArgb()] = $Theme["TextOn$p"]
 }
 function Get-OnColor($bg) {
@@ -158,6 +192,8 @@ function Set-CellFill($style, $bg, [bool]$Selection = $true) {
 }
 # لون الضغط والمرور على الأزرار: يقترب من لون النص، فيغمق في الفاتح ويفتح في الداكن
 function Get-PressFill($fill, [double]$t) {
+  # في التباين العالي لا تُمزج ألوان النظام، والمرور يظهر بالإطار
+  if ($HighContrast) { return $fill }
   $fg = Get-OnColor $fill
   $r = Mix $fill $fg $t
   while ((Get-Contrast $fg $r) -lt 4.5 -and $t -gt 0) { $t -= 0.01; $r = Mix $fill $fg ([math]::Max(0, $t)) }
@@ -188,17 +224,67 @@ if (Test-Path $nativeDll) {
 } else { $script:NativeError = 'الملف غير موجود' }
 # ---------- هوية البرنامج في شريط المهام ----------
 # بدونها يعد ويندوز البرنامج جزءا من PowerShell ويعرض أيقونته. لا تعتمد على ملف المساعد، وتُضبط قبل أي نافذة
-function Set-TaskbarId([string]$Id) {
+$TaskbarId = 'XQ55.ADBManager'
+$script:Taskbar = $null; $script:PropStoreType = $null; $script:TaskbarError = ''
+function New-TaskbarTypes {
   try {
     $an = New-Object System.Reflection.AssemblyName('XQ55Taskbar')
     $ab = [AppDomain]::CurrentDomain.DefineDynamicAssembly($an, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
-    $tb = $ab.DefineDynamicModule('XQ55Taskbar').DefineType('XQ55Taskbar', 'Public,Class')
+    $mb = $ab.DefineDynamicModule('XQ55Taskbar')
+    $tb = $mb.DefineType('XQ55Taskbar', 'Public,Class')
     $m = $tb.DefinePInvokeMethod('SetCurrentProcessExplicitAppUserModelID', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([string]), 'Winapi', 'Unicode')
     $m.SetImplementationFlags('PreserveSig')
-    return ($tb.CreateType()::SetCurrentProcessExplicitAppUserModelID($Id) -eq 0)
-  } catch { return $false }
+    $m = $tb.DefinePInvokeMethod('SHGetPropertyStoreForWindow', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([IntPtr], [Guid].MakeByRefType(), [IntPtr].MakeByRefType()), 'Winapi', 'Unicode')
+    $m.SetImplementationFlags('PreserveSig')
+    $script:Taskbar = $tb.CreateType()
+    # واجهة IPropertyStore في ويندوز، بترتيب دوالها نفسه
+    $ib = $mb.DefineType('IXQ55PropertyStore', 'Public, Interface, Abstract, Import')
+    $ib.SetCustomAttribute((New-Object System.Reflection.Emit.CustomAttributeBuilder([Runtime.InteropServices.GuidAttribute].GetConstructor([Type[]]@([string])), [object[]]@('886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99'))))
+    $ib.SetCustomAttribute((New-Object System.Reflection.Emit.CustomAttributeBuilder([Runtime.InteropServices.InterfaceTypeAttribute].GetConstructor([Type[]]@([Runtime.InteropServices.ComInterfaceType])), [object[]]@([Runtime.InteropServices.ComInterfaceType]::InterfaceIsIUnknown))))
+    foreach ($def in @(@('GetCount', @([IntPtr])), @('GetAt', @([int], [IntPtr])), @('GetValue', @([IntPtr], [IntPtr])), @('SetValue', @([IntPtr], [IntPtr])), @('Commit', @()))) {
+      $im = $ib.DefineMethod($def[0], 'Public, Abstract, Virtual, HideBySig, NewSlot', [int], [Type[]]$def[1])
+      $im.SetImplementationFlags('PreserveSig')
+    }
+    $script:PropStoreType = $ib.CreateType()
+  } catch { $script:TaskbarError = $_.Exception.Message }
 }
-[void](Set-TaskbarId 'XQ55.ADBManager')
+function Set-TaskbarId([string]$Id) {
+  if (-not $script:Taskbar) { return $false }
+  return ($script:Taskbar::SetCurrentProcessExplicitAppUserModelID($Id) -eq 0)
+}
+# خصائص النافذة: أمر فتح البرنامج واسمه وأيقونته، حتى يفتح البرنامج نفسه إن ثُبّت على شريط المهام لا PowerShell
+# الهوية تُكتب آخرا لأن شريط المهام يقرأ البقية عند كتابتها. ومع Clear تُزال قبل إغلاق النافذة كما يطلب ويندوز
+function Set-WindowAppProps([IntPtr]$Hwnd, [string]$Command, [string]$Icon, [switch]$Clear) {
+  if (-not $script:PropStoreType) { return $false }
+  $M = [Runtime.InteropServices.Marshal]
+  $ptr = [IntPtr]::Zero; $store = $null; $mem = @(); $ok = $true
+  try {
+    $iid = [Guid]'886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99'
+    if ($script:Taskbar::SHGetPropertyStoreForWindow($Hwnd, [ref]$iid, [ref]$ptr) -ne 0 -or $ptr -eq [IntPtr]::Zero) { return $false }
+    $store = $M::GetTypedObjectForIUnknown($ptr, $script:PropStoreType)
+    $fmt = ([Guid]'9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3').ToByteArray()
+    foreach ($p in @(@(2, $Command), @(3, $Icon), @(4, $AppName), @(5, $TaskbarId))) {
+      $key = $M::AllocHGlobal(20); $mem += $key
+      $M::Copy($fmt, 0, $key, 16); $M::WriteInt32($key, 16, [int]$p[0])
+      # قيمة PROPVARIANT: النوع 31 نص، والصفر قيمة فارغة تزيل الخاصية
+      $pv = $M::AllocHGlobal(24); $mem += $pv
+      $M::Copy((New-Object byte[] 24), 0, $pv, 24)
+      $str = [IntPtr]::Zero
+      if (-not $Clear) { $str = $M::StringToCoTaskMemUni([string]$p[1]); $M::WriteInt16($pv, 0, [int16]31); $M::WriteIntPtr($pv, 8, $str) }
+      try { if ($script:PropStoreType.GetMethod('SetValue').Invoke($store, [object[]]@($key, $pv)) -ne 0) { $ok = $false } }
+      finally { if ($str -ne [IntPtr]::Zero) { $M::FreeCoTaskMem($str) } }
+    }
+    if (-not $Clear) { [void]$script:PropStoreType.GetMethod('Commit').Invoke($store, [object[]]@()) }
+    return $ok
+  } catch { $script:TaskbarError = $_.Exception.Message; return $false }
+  finally {
+    foreach ($x in $mem) { $M::FreeHGlobal($x) }
+    if ($store) { [void]$M::ReleaseComObject($store) }
+    if ($ptr -ne [IntPtr]::Zero) { [void]$M::Release($ptr) }
+  }
+}
+New-TaskbarTypes
+[void](Set-TaskbarId $TaskbarId)
 # ---------- دقة الشاشة ----------
 # البرنامج يرسم نفسه بدقة الشاشة الحقيقية بدل أن يمدّه ويندوز فيصبح ضبابيا عند تكبير 125% و150% وما فوق
 if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
@@ -245,7 +331,8 @@ $StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale)
 $MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
 
 function Set-TitleBar($frm) {
-  if (-not $script:Native) { return }
+  # في التباين العالي يلون ويندوز شريط العنوان بنفسه
+  if (-not $script:Native -or $HighContrast) { return }
   $rgb = { param($c) ([int]$c.R * 65536) + ([int]$c.G * 256) + [int]$c.B }
   [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $Theme.BgSurface), (& $rgb $Theme.TextOnSurface), (& $rgb $Theme.Divider))
 }
@@ -328,12 +415,100 @@ function Find-Adb {
   return $null
 }
 
+# ملفات ADB التي يحتاجها البرنامج، ولا يُفك من ملف Google غيرها
+$ToolsUrl = 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip'
+$ToolsFiles = @('adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt', 'source.properties')
+$ToolsMaxZip = 60MB; $ToolsMaxFile = 40MB
+
+# تنسخ من مجرى إلى ملف جديد وتتوقف إن تجاوز الحد، وتبقى النافذة متجاوبة
+function Copy-Limited($From, [string]$To, [long]$Max) {
+  $out = New-Object IO.FileStream($To, [IO.FileMode]::CreateNew)
+  try {
+    $buf = New-Object byte[] 131072; $sum = [long]0
+    while (($n = $From.Read($buf, 0, $buf.Length)) -gt 0) {
+      $sum += $n
+      if ($sum -gt $Max) { throw 'حجم الملف أكبر من المتوقع.' }
+      $out.Write($buf, 0, $n)
+      [System.Windows.Forms.Application]::DoEvents()
+      if ($script:Closing -or $script:OpCancel) { throw 'أوقف التنزيل قبل اكتماله.' }
+    }
+  } finally { $out.Dispose() }
+}
+function Get-ToolsZip([string]$Url, [string]$To, [long]$Max) {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $rq = [Net.HttpWebRequest]::Create($Url)
+  $rq.AllowAutoRedirect = $false; $rq.Timeout = 30000; $rq.ReadWriteTimeout = 30000
+  $rs = $rq.GetResponse()
+  try {
+    if ([int]$rs.StatusCode -ne 200) { throw 'لم يرسل موقع Google الملف.' }
+    if ($rs.ContentLength -gt $Max) { throw 'حجم الملف أكبر من المتوقع.' }
+    $in = $rs.GetResponseStream()
+    try { Copy-Limited $in $To $Max } finally { $in.Dispose() }
+    if ($rs.ContentLength -ge 0 -and (Get-Item -LiteralPath $To).Length -ne $rs.ContentLength) { throw 'لم يكتمل تنزيل الملف.' }
+  } finally { $rs.Close() }
+}
+# توقيع سليم من Google وحدها. لا تنشر Google بصمة ثابتة لهذا الملف، فالتوقيع هو الدليل
+function Test-GoogleSigned([string]$Path) {
+  $sig = Get-AuthenticodeSignature -LiteralPath $Path
+  if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate) { return $false }
+  return (@($sig.SignerCertificate.SubjectName.Format($true) -split "`r?`n" | ForEach-Object { $_.Trim() }) -ccontains 'O=Google LLC')
+}
+# تفك الملفات المطلوبة وحدها في مجلد مؤقت، وتفحص توقيعها، ثم تضعها. وإن فشل شيء عادت الملفات السابقة كما كانت
+function Expand-Tools([string]$Zip, [string]$Work, [string]$Dest) {
+  $new = Join-Path $Work 'new'; $old = Join-Path $Work 'old'
+  [void][IO.Directory]::CreateDirectory($new); [void][IO.Directory]::CreateDirectory($old)
+  $z = [IO.Compression.ZipFile]::OpenRead($Zip)
+  try {
+    foreach ($f in $ToolsFiles) {
+      $e = @($z.Entries | Where-Object { $_.FullName -ceq "platform-tools/$f" })
+      if ($e.Count -ne 1) { throw "ملف Google لا يحتوي $f" }
+      $in = $e[0].Open()
+      try { Copy-Limited $in (Join-Path $new $f) $ToolsMaxFile } finally { $in.Dispose() }
+    }
+  } finally { $z.Dispose() }
+  foreach ($f in @($ToolsFiles | Where-Object { $_ -match '\.(exe|dll)$' })) {
+    if (-not (Test-GoogleSigned (Join-Path $new $f))) { throw "تعذر التأكد من توقيع Google على الملف $f فلم يستعمله البرنامج." }
+  }
+  [void][IO.Directory]::CreateDirectory($Dest)
+  $done = @()
+  try {
+    foreach ($f in $ToolsFiles) {
+      $t = Join-Path $Dest $f
+      if ([IO.File]::Exists($t)) { [IO.File]::Move($t, (Join-Path $old $f)) }
+      $done += $f
+      [IO.File]::Move((Join-Path $new $f), $t)
+    }
+  } catch {
+    $why = $_
+    foreach ($f in $done) {
+      $t = Join-Path $Dest $f; $o = Join-Path $old $f
+      if ([IO.File]::Exists($o)) { if ([IO.File]::Exists($t)) { [IO.File]::Delete($t) }; [IO.File]::Move($o, $t) }
+      elseif ([IO.File]::Exists($t)) { [IO.File]::Delete($t) }
+    }
+    throw $why
+  }
+}
+# مجلدات تنزيل سابق قُطع قبل اكتماله. ما بقيت فيه نسخة من ملف سابق لا يُحذف
+function Remove-ToolsLeft([string]$Base) {
+  foreach ($d in @(Get-ChildItem -LiteralPath $Base -Directory | Where-Object { $_.Name -cmatch '^tools-[0-9a-f]{32}$' })) {
+    if (@(Get-ChildItem -LiteralPath (Join-Path $d.FullName 'old') -Force -ErrorAction SilentlyContinue).Count) { continue }
+    Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
 function Install-PlatformTools {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $zip = Join-Path $env:TEMP 'platform-tools-latest-windows.zip'
-  Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -UseBasicParsing
-  Expand-Archive -Path $zip -DestinationPath $PSScriptRoot -Force
-  Remove-Item $zip -Force -ErrorAction SilentlyContinue
+  Remove-ToolsLeft $PSScriptRoot
+  # المجلد المؤقت بجانب البرنامج باسم عشوائي، فيكون النقل بعد الفحص على القرص نفسه
+  $work = Join-Path $PSScriptRoot ('tools-' + [guid]::NewGuid().ToString('N'))
+  [void][IO.Directory]::CreateDirectory($work)
+  try {
+    $zip = Join-Path $work 'tools.zip'
+    Get-ToolsZip $ToolsUrl $zip $ToolsMaxZip
+    Expand-Tools $zip $work (Join-Path $PSScriptRoot 'platform-tools')
+  } finally {
+    # إن تعذرت إعادة ملف سابق إلى مكانه يبقى المجلد المؤقت وفيه نسخته، وإلا حُذف
+    $left = @(Get-ChildItem -LiteralPath (Join-Path $work 'old') -File -ErrorAction SilentlyContinue | Where-Object { -not [IO.File]::Exists((Join-Path $PSScriptRoot "platform-tools\$($_.Name)")) })
+    if (-not $left.Count) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+  }
 }
 
 # حالة العملية الجارية: طلب الإيقاف، وتوقف أمر قبل اكتماله، وعدم رد الجهاز
@@ -497,7 +672,7 @@ function Update-OpBar([switch]$Force) {
   if ($script:OpTotal -gt 1) { $t += " $($script:OpNow) من $($script:OpTotal)" }
   else { $t += '   •   ' + $script:OpClock.Elapsed.ToString('m\:ss') }
   if ($script:OpName) { $t += "   •   $($script:OpName)" }
-  if ($bar.Tag.Label.Text -ne $t) { $bar.Tag.Label.Text = $t }
+  if ($bar.Tag.Label.Text -ne $t) { $bar.Tag.Label.Text = $t; $bar.Tag.Track.AccessibleDescription = $t }
   if (-not $bar.Visible) {
     if ($bar.Tag.Follow) { $bar.Bounds = $bar.Tag.Follow.Bounds }
     $bar.Visible = $true; $bar.BringToFront()
@@ -593,9 +768,9 @@ function Set-Shortcut([string]$Path) {
   $ws = New-Object -ComObject WScript.Shell
   $sc = $ws.CreateShortcut($Path)
   # نافذة الأوامر الكلاسيكية يستطيع البرنامج إغلاقها، أما Windows Terminal في ويندوز 11 فتبقى نافذته ظاهرة
-  $sc.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+  $sc.TargetPath = $ConExe
   # PowerShell يخفي نافذة الأوامر بنفسه، فلا يعتمد الاختصار على ملف المساعد
-  $sc.Arguments = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
+  $sc.Arguments = "$PsExe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`""
   $sc.WorkingDirectory = $PSScriptRoot
   $sc.IconLocation = "$LogoPath,0"
   # 7 يبدأ نافذة الأوامر مصغرة، فلا تظهر على الشاشة قبل أن يخفيها PowerShell
@@ -611,7 +786,7 @@ function Check-Shortcut {
       # موجود: نجعله يشير إلى هذا الإصدار
       $ws = New-Object -ComObject WScript.Shell
       $old = $ws.CreateShortcut($lnk)
-      if ($old.Arguments -notlike "*$StartScript*" -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7 -or -not $old.IconLocation.StartsWith($LogoPath, [StringComparison]::OrdinalIgnoreCase)) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
+      if ($old.Arguments -notlike "*$StartScript*" -or -not $old.Arguments.StartsWith($PsExe, [StringComparison]::OrdinalIgnoreCase) -or $old.Arguments -notlike '*-WindowStyle Hidden*' -or $old.TargetPath -notmatch 'conhost\.exe$' -or $old.WindowStyle -ne 7 -or -not $old.IconLocation.StartsWith($LogoPath, [StringComparison]::OrdinalIgnoreCase)) { Set-Shortcut $lnk; Write-Log 'حُدّث اختصار سطح المكتب ليفتح هذا الإصدار بلا نافذة أوامر.' }
       return
     }
     $flag = Join-Path $SettingsDir 'no-shortcut.txt'
@@ -646,41 +821,50 @@ function Get-IfGuids([string]$InstanceId) {
   return ,@($g | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 }
 
-# نص الإصلاح الذي يعمل بصلاحية المدير: يضيف معرّف ADB إلى الواجهة مع إبقاء الموجود ثم يعيد تشغيلها
-function New-AdbGuidFixScript([string[]]$Ids, [string]$Root = 'HKLM:\SYSTEM\CurrentControlSet\Enum', [switch]$NoRestart) {
-  $list = ($Ids | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ','
-  $rs = '$true'; if ($NoRestart) { $rs = '$false' }
-  return @"
-`$ErrorActionPreference = 'Stop'
-`$guid = '$AdbIfGuid'
-`$ok = 0
-foreach (`$id in @($list)) {
+# معرّف جهاز USB كما يكتبه ويندوز، بلا أي رمز له معنى في الأوامر. ما لا يطابقه لا يصل إلى الجزء المرفوع
+$UsbIdRx = '^USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}(&[A-Za-z0-9_]+)*\\[A-Za-z0-9&._:+=#-]+\z'
+# نص ثابت يعمل بصلاحية المدير: يضيف معرّف ADB إلى واجهات الأجهزة مع إبقاء الموجود ثم يعيد تشغيلها
+# يستقبل المعرّفات وحدها ويفحصها من جديد، ولا يقرأ أي ملف، ولا يحمّل وحدات PowerShell إلا من مجلد ويندوز. لا تُكتب فيه علامة تنصيص مزدوجة لأنه يمر في سطر الأوامر
+$AdbGuidFixCode = @'
+& { param([string]$List)
+$env:PSModulePath = [Environment]::SystemDirectory + '\WindowsPowerShell\v1.0\Modules';
+$ErrorActionPreference = 'Stop';
+$root = 'HKLM:\SYSTEM\CurrentControlSet\Enum'; $restart = $true;
+$guid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'; $ok = 0;
+foreach ($id in $List.Split('|')) {
+  if ($id -notmatch '^USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}(&[A-Za-z0-9_]+)*\\[A-Za-z0-9&._:+=#-]+\z') { continue };
   try {
-    `$k = Join-Path '$Root' (`$id + '\Device Parameters')
-    if (-not (Test-Path -LiteralPath `$k)) { New-Item -Path `$k -Force | Out-Null }
-    `$old = @()
-    try { `$v = (Get-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -ErrorAction Stop).DeviceInterfaceGUIDs; if (`$v) { `$old = @(`$v) } } catch { }
-    `$new = @(@(`$guid) + @(`$old | Where-Object { `$_ -and `$_.Trim() -ne `$guid }))
-    Set-ItemProperty -LiteralPath `$k -Name DeviceInterfaceGUIDs -Value ([string[]]`$new) -Type MultiString
-    if ($rs) {
-      `$r = & pnputil.exe /restart-device "`$id" 2>&1
-      if (`$LASTEXITCODE -ne 0) {
-        try { Disable-PnpDevice -InstanceId `$id -Confirm:`$false; Start-Sleep 1; Enable-PnpDevice -InstanceId `$id -Confirm:`$false } catch { }
-      }
+    $dev = Join-Path $root $id;
+    if (-not (Test-Path -LiteralPath $dev)) { continue };
+    $k = Join-Path $dev 'Device Parameters';
+    if (-not (Test-Path -LiteralPath $k)) { [void](New-Item -Path $k) };
+    $old = @((Get-ItemProperty -LiteralPath $k).DeviceInterfaceGUIDs | Where-Object { $_ -and $_.Trim() -ne $guid });
+    Set-ItemProperty -LiteralPath $k -Name DeviceInterfaceGUIDs -Value ([string[]](@($guid) + $old)) -Type MultiString;
+    if (@((Get-ItemProperty -LiteralPath $k).DeviceInterfaceGUIDs) -notcontains $guid) { continue };
+    $ok++;
+    if ($restart) {
+      $ErrorActionPreference = 'Continue';
+      [void](& (Join-Path ([Environment]::SystemDirectory) 'pnputil.exe') /restart-device $id);
+      if ($LASTEXITCODE -ne 0) { Disable-PnpDevice -InstanceId $id -Confirm:$false; Start-Sleep 1; Enable-PnpDevice -InstanceId $id -Confirm:$false };
+      $ErrorActionPreference = 'Stop'
     }
-    `$ok++
-  } catch { }
-}
-exit `$ok
-"@
+  } catch { $ErrorActionPreference = 'Stop' }
+};
+exit $ok }
+'@
+# سطر تشغيل النص الثابت مع المعرّفات السليمة، أو فارغ إن لم يبق منها شيء
+function Get-AdbGuidFixArgs([string[]]$Ids, [string]$Code = $AdbGuidFixCode) {
+  $good = @($Ids | Where-Object { $_ -match $UsbIdRx })
+  if (-not $good.Count) { return '' }
+  return ('-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -Command "' + ($Code -replace '\s*\r?\n\s*', ' ') + " '" + ($good -join '|') + "'`"")
 }
 
 # تشغيل الإصلاح بصلاحية المدير، ويعيد عدد الواجهات التي أصلحت أو -1 إذا رفض المستخدم
 function Invoke-AdbGuidFix([string[]]$Ids) {
-  $code = New-AdbGuidFixScript $Ids
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+  $a = Get-AdbGuidFixArgs $Ids
+  if (-not $a) { return 0 }
   try {
-    $pr = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $enc" -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+    $pr = Start-Process -FilePath $PsExe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
     return [int]$pr.ExitCode
   } catch { return -1 }
 }
@@ -1140,11 +1324,115 @@ function Add-PcOnlyRows {
   return $n
 }
 
+# ---------- التطبيقات التي تعمل الآن ----------
+# التطبيق صاحب العملية: اسم العملية قبل النقطتين إن كان من تطبيقاتها، وإلا أطول تطبيق يبدأ به اسمها، وإلا أولها
+function Get-ProcessOwner([string]$Name, [string[]]$Pkgs) {
+  $base = $Name.Split(':')[0]
+  if (-not $Pkgs.Count) { return $base }
+  if ($Pkgs -ccontains $base) { return $base }
+  $near = @($Pkgs | Where-Object { $base.StartsWith("$_.", [StringComparison]::Ordinal) } | Sort-Object Length -Descending)
+  if ($near.Count) { return $near[0] }
+  return $Pkgs[0]
+}
+# تقرأ ناتج الجهاز بأجزائه الثلاثة، وتعيد لكل تطبيق ما يستعمله من الرام بالكيلوبايت وهل هو خامل
+# الخامل كل عملياته محفوظة في الذاكرة ليُفتح بسرعة، ونظام أندرويد يغلقه وحده عند الحاجة
+function ConvertTo-Running([string]$Text) {
+  $part = @($Text -split '(?m)^==XQ==\s*$')
+  $map = @{}; $script:RunRough = $false
+  # قائمة العمليات المقطوعة لا تُعرض، حتى لا تنقص التطبيقات دون علم المستخدم
+  if ($part.Count -lt 4 -or $part[1] -match 'DUMP TIMEOUT') { return $map }
+  $own = @{}; $id = ''; $nm = ''
+  foreach ($ln in ($part[1] -split "`r?`n")) {
+    if ($ln -match '^\s*\*(APP|PERS)\*.*ProcessRecord\{\S+\s+(\d+):(.+)/(\S+)\}') {
+      $id = $Matches[2]; $nm = $Matches[3]
+      # عمليات المستخدم الحالي وحده، لا الملف الشخصي الثاني
+      if ($Matches[4] -match '^u[1-9]\d*' -or $id -eq '0') { $id = '' }
+    } elseif ($id -and $ln -match '^\s*packageList=\{([^}]*)\}') {
+      $own[$id] = Get-ProcessOwner $nm @($Matches[1] -split ',\s*' | Where-Object { $_ })
+      $id = ''
+    }
+  }
+  $mem = @{}; $idle = @{}
+  foreach ($ln in ($part[0] -split "`r?`n")) {
+    if ($ln -match '^proc,([^,]*),.*?,(\d+),(\d+),') { $mem[$Matches[2]] = [int64]$Matches[3]; $idle[$Matches[2]] = ($Matches[1] -eq 'cached') }
+  }
+  # إن لم يعط الجهاز قياسه المفصل فمن قائمة العمليات، وهو أعلى قليلا لأنه يحسب الذاكرة المشتركة
+  if ($part[0] -match 'DUMP TIMEOUT' -or -not @($mem.Values | Where-Object { $_ -gt 0 }).Count) {
+    $mem = @{}; $idle = @{}; $script:RunRough = $true
+    foreach ($ln in ($part[2] -split "`r?`n")) { if ($ln -match '^\s*(\d+)\s+(\d+)\s+\S') { $mem[$Matches[1]] = [int64]$Matches[2] } }
+  }
+  foreach ($k in $own.Keys) {
+    if (-not $mem.ContainsKey($k) -or $mem[$k] -le 0) { continue }
+    $o = $own[$k]
+    if (-not $map.ContainsKey($o)) { $map[$o] = @{ Kb = [int64]0; Idle = $true } }
+    $map[$o].Kb += $mem[$k]
+    if (-not $idle[$k]) { $map[$o].Idle = $false }
+  }
+  return $map
+}
+function Read-Running {
+  # المهلة المعتادة 10 ثوان لا تكفي بعض الهواتف، وأندرويد القديم لا يعرف الخيار -t فتعاد القراءة بدونه
+  $map = @{}
+  foreach ($t in '-t 60 ', '') {
+    $map = ConvertTo-Running (Invoke-Adb "shell `"dumpsys ${t}meminfo -c; echo; echo ==XQ==; dumpsys ${t}activity processes; echo; echo ==XQ==; ps -A -o PID,RSS,NAME; echo; echo ==XQ==`"").Out
+    if ($map.Count -or $script:OpAborted -or $script:OpCancel) { break }
+  }
+  return $map
+}
+function Format-Ram([int64]$Kb, [bool]$Idle) {
+  if ($Kb -le 0) { return '' }
+  # علامة اتجاه تبقي الرقم قبل وحدته داخل النص العربي
+  $t = [char]0x200E + [string][math]::Max(1, [math]::Round($Kb / 1024)) + ' MB'
+  if ($Idle) { $t += '   •   خامل' }
+  return $t
+}
+function Set-Running($Map) {
+  $n = 0; $sum = [int64]0
+  foreach ($r in $Table.Rows) {
+    $x = $Map[[string]$r['Package']]
+    if ($x -and $r['State'] -ne $StRemoved) { $r['Ram'] = $x.Kb; $r['Idle'] = $x.Idle; $n++; $sum += $x.Kb } else { $r['Ram'] = [int64]0; $r['Idle'] = $false }
+  }
+  $script:RunRead = $true
+  if ($script:RunRough) { Write-Log 'لم يعط جهازك القياس المفصل، فالأرقام تقريبية وأعلى من الحقيقة، ولا يُعرف الخامل من التطبيقات.' }
+  Write-Log "التطبيقات التي تعمل الآن: $n، وتستعمل من الرام $([math]::Round($sum / 1024)) ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."
+}
+# قراءة لم تكتمل: تعود القائمة إلى كل التطبيقات، فلا يبقى في الجدول ما عُرض من قبل
+function Reset-Running {
+  if ($cbFilter.SelectedIndex -eq $RunFilter) { $cbFilter.SelectedIndex = 0 }
+}
+function Show-Running {
+  if ($script:Closing -or -not (Test-DeviceReady)) { return }
+  $script:RunRead = $false
+  if ($Table.Rows.Count -eq 0) {
+    if (-not $script:HelperReady) { Init-Helper }
+    # والقائمة تعرض «تعمل الآن» تتولى Load-Apps القراءة، فلا تتكرر إن أوقفها المستخدم
+    $done = ($cbFilter.SelectedIndex -eq $RunFilter)
+    Load-Apps
+    if ($done -or $Table.Rows.Count -eq 0) { return }
+  }
+  if (-not $script:RunRead) {
+    if (-not (Test-SameDevice)) { Reset-Running; return }
+    Set-Busy $true 'قراءة التطبيقات التي تعمل الآن'
+    $map = Read-Running
+    if ($script:Closing) { return }
+    $stop = $script:OpAborted -or $script:OpCancel; $hung = $script:OpHung
+    Set-Busy $false
+    if ($stop -or $map.Count -eq 0) {
+      Reset-Running
+      Write-Log 'لم تكتمل قراءة التطبيقات التي تعمل الآن. اضغط الزر للمحاولة من جديد.'
+      if ($hung) { Show-Hung }
+      return
+    }
+    Set-Running $map
+  }
+  if ($cbFilter.SelectedIndex -eq $RunFilter) { Apply-Filter } else { $cbFilter.SelectedIndex = $RunFilter }
+}
 function Load-Apps {
   if ($script:Closing) { return }
   if (-not (Test-DeviceReady)) { return }
   Set-Busy $true 'قراءة التطبيقات'
   Write-Log 'جارٍ تحميل قائمة التطبيقات...'
+  $script:RunRead = $false
   $Table.BeginLoadData()
   $Table.Rows.Clear()
   $count = 0; $full = $false
@@ -1195,7 +1483,8 @@ function Load-Apps {
   $pcOnly = Add-PcOnlyRows
   $Table.EndLoadData()
   Set-Busy $false
-  Apply-Filter
+  # بعد الحذف أو الإيقاف تُقرأ الذاكرة من جديد إن كانت القائمة تعرض ما يعمل الآن
+  if ($cbFilter -and $cbFilter.SelectedIndex -eq $RunFilter) { Show-Running } else { Apply-Filter }
   Write-Log "تم تحميل $count تطبيق."
   if ($pcOnly -gt 0) { Write-Log "تطبيقات محذوفة لها نسخة احتياطية على الكمبيوتر: $pcOnly" }
   Load-Icons
@@ -1218,7 +1507,12 @@ function Apply-Filter {
     6 { $parts += "Safety = '$SafeXq' AND State <> '$StRemoved'" }
     7 { $parts += "Safety = '$SafeWarn'" }
     8 { $parts += "Safety = '$SafeNo'" }
+    $RunFilter { $parts += 'Ram > 0' }
   }
+  $run = ($cbFilter.SelectedIndex -eq $RunFilter)
+  $sort = 'Label ASC, Package ASC'; if ($run) { $sort = 'Ram DESC, Label ASC' }
+  if ($Table.DefaultView.Sort -ne $sort) { $Table.DefaultView.Sort = $sort }
+  if ($grid.Columns['Ram'].Visible -ne $run) { $grid.Columns['Ram'].Visible = $run }
   $Table.DefaultView.RowFilter = ($parts -join ' AND ')
   Render-Grid
 }
@@ -1229,7 +1523,7 @@ function Render-Grid {
   $grid.Rows.Clear()
   foreach ($drv in $Table.DefaultView) {
     $pkg = [string]$drv.Row['Package']
-    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'])
+    [void]$grid.Rows.Add(($drv.Row['Sel'] -eq $true), $script:Icons[$pkg], [string]$drv.Row['Label'], $pkg, [string]$drv.Row['Type'], [string]$drv.Row['Safety'], [string]$drv.Row['State'], [string]$drv.Row['Backup'], (Format-Ram $drv.Row['Ram'] $drv.Row['Idle']))
   }
   $grid.ResumeLayout()
   $script:Rendering = $false
@@ -1349,10 +1643,11 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
   $list.RowHeadersVisible = $false; $list.ColumnHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
   $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'
   $list.RowTemplate.Height = (S 34); $list.ShowCellToolTips = $false; $list.RightToLeft = $UiRtl
-  Set-GridColors $list $false
-  $i0 = $list.Columns.Add('Cls', ''); $list.Columns[$i0].Width = (S 64)
-  $i1 = $list.Columns.Add('Name', ''); $list.Columns[$i1].Width = (S 200)
-  $i2 = $list.Columns.Add('Pkg', ''); $list.Columns[$i2].AutoSizeMode = 'Fill'
+  Set-GridColors $list $false; $list.AccessibleName = 'التطبيقات التي تحتاج انتباهك'
+  # الرأس مخفي، وقارئ الشاشة يقرأ أسماء الأعمدة مع خلاياها
+  $i0 = $list.Columns.Add('Cls', 'أمان الحذف'); $list.Columns[$i0].Width = (S 64)
+  $i1 = $list.Columns.Add('Name', 'اسم التطبيق'); $list.Columns[$i1].Width = (S 200)
+  $i2 = $list.Columns.Add('Pkg', 'اسم الحزمة'); $list.Columns[$i2].AutoSizeMode = 'Fill'
   foreach ($p in $danger) { $ri = $list.Rows.Add('خطر', $p.Label, $p.Package); Set-CellFill $list.Rows[$ri].Cells[0].Style $Theme.BgDanger }
   foreach ($p in $warn) { $ri = $list.Rows.Add('بحذر', $p.Label, $p.Package); Set-CellFill $list.Rows[$ri].Cells[0].Style $Theme.BgWarning }
   $list.Columns[0].DefaultCellStyle.Alignment = 'MiddleCenter'
@@ -1816,6 +2111,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     $ib = New-InputBox $true
     $ib[0].Dock = 'None'
     $ib[0].Location = New-Object System.Drawing.Point((S 16), $y); $ib[0].Size = New-Object System.Drawing.Size((S 332), (S 32))
+    $ib[1].AccessibleName = $label
     $f.Controls.Add($l); $f.Controls.Add($ib[0])
     return $ib[1]
   }
@@ -1936,7 +2232,7 @@ function Show-Permissions([string]$Shot) {
   $pg.BorderStyle = 'FixedSingle'; $pg.CellBorderStyle = 'SingleHorizontal'
   $pg.EnableHeadersVisualStyles = $false; $pg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $pg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $pg.ColumnHeadersHeight = (S 40)
-  $pg.RowTemplate.Height = (S 36); Set-GridColors $pg
+  $pg.RowTemplate.Height = (S 36); Set-GridColors $pg; $pg.AccessibleName = 'صلاحيات التطبيق'
   $pg.ShowCellToolTips = $false
   $c0 = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $c0.HeaderText = 'مسموح'; $c0.Width = (S 72); $c0.ReadOnly = $true
   [void]$pg.Columns.Add($c0)
@@ -2142,7 +2438,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'
   $list.EnableHeadersVisualStyles = $false; $list.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $list.ColumnHeadersHeightSizeMode = 'DisableResizing'; $list.ColumnHeadersHeight = (S 40); $list.RightToLeft = $UiRtl; $list.ShowCellToolTips = $false
-  Set-GridColors $list $false
+  Set-GridColors $list $false; $list.AccessibleName = 'نتيجة الفحص'
   $list.DefaultCellStyle.WrapMode = 'True'; $list.AutoSizeRowsMode = 'AllCells'
   $list.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 6), (S 6), (S 6), (S 6))
   $i0 = $list.Columns.Add('Lvl', 'الخطورة'); $list.Columns[$i0].Width = (S 84)
@@ -2349,6 +2645,7 @@ function Show-FileBrowser([string]$Shot) {
   $bRef = New-Btn 'تحديث' $Theme.BgSecondary; Set-BtnIcon $bRef 'counterclockwise-arrows-button'
   $pathBox = New-InputBox $true $MonoFont
   $pathPanel = $pathBox[0]; $tbPath = $pathBox[1]; $pathPanel.Dock = 'None'
+  $tbPath.AccessibleName = 'مسار المجلد في الجهاز'; $cbPlace.AccessibleName = 'المكان'
 
   $fg = New-Object System.Windows.Forms.DataGridView
   $fg.AllowUserToAddRows = $false; $fg.AllowUserToDeleteRows = $false; $fg.AllowUserToResizeRows = $false; $fg.ReadOnly = $true
@@ -2356,14 +2653,16 @@ function Show-FileBrowser([string]$Shot) {
   $fg.BorderStyle = 'FixedSingle'; $fg.CellBorderStyle = 'SingleHorizontal'
   $fg.EnableHeadersVisualStyles = $false; $fg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $fg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $fg.ColumnHeadersHeight = (S 40); $fg.RightToLeft = $UiRtl
-  Set-GridColors $fg
+  Set-GridColors $fg; $fg.AccessibleName = 'ملفات الجهاز'
   $fg.RowTemplate.Height = (S 36); $fg.ShowCellToolTips = $false
   $cSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
   $cSel.Name = 'Sel'; $cSel.HeaderText = 'تحديد'; $cSel.Width = (S 64); $cSel.ReadOnly = $true
   [void]$fg.Columns.Add($cSel)
   $cIco = New-Object System.Windows.Forms.DataGridViewImageColumn
   $cIco.Name = 'Icon'; $cIco.HeaderText = ''; $cIco.Width = (S 40); $cIco.ImageLayout = 'Normal'
-  $cIco.DefaultCellStyle.Alignment = 'MiddleCenter'; $cIco.DefaultCellStyle.NullValue = $null
+  $cIco.DefaultCellStyle.Alignment = 'MiddleCenter'; $cIco.DefaultCellStyle.NullValue = $null; $cIco.Description = 'أيقونة النوع'
+  # الأيقونة بلون نص ويندوز، فتبقى خلفيتها كما هي في الصف المحدد
+  if ($HighContrast) { $cIco.DefaultCellStyle.SelectionBackColor = $Theme.BgElevated }
   [void]$fg.Columns.Add($cIco)
   $i = $fg.Columns.Add('Name', 'الاسم'); $fg.Columns[$i].AutoSizeMode = 'Fill'; $fg.Columns[$i].MinimumWidth = (S 200)
   $i = $fg.Columns.Add('Kind', 'النوع'); $fg.Columns[$i].Width = (S 110)
@@ -2498,7 +2797,7 @@ function Show-FileBrowser([string]$Shot) {
     & $updateStatus
     [void](Complete-Op "السحب إلى $($script:PullDir)" $res[0] $res[1] $sel.Count)
     if ($res[0] -eq 0 -and $script:OpAborted) { return }
-    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process explorer.exe "`"$($script:PullDir)`"" }
+    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process (Join-Path $env:SystemRoot 'explorer.exe') "`"$($script:PullDir)`"" }
   } })
   $bPush.Add_Click({ Safe {
     if (-not (Test-WritablePlace $script:FbPath)) { return }
@@ -2653,8 +2952,10 @@ function Flip-Controls($Ctrls, [int]$W) {
 function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
   $p = New-Object System.Windows.Forms.Panel
   $p.Text = $Text; $p.Dock = 'Fill'; $p.Tag = $Align
+  # النص مرسوم، فيأخذه قارئ الشاشة من الاسم
+  $p.AccessibleRole = 'StaticText'; $p.AccessibleName = $Text
   $p.Margin = New-Object System.Windows.Forms.Padding(4)
-  $p.Add_TextChanged({ $this.Invalidate() })
+  $p.Add_TextChanged({ $this.AccessibleName = $this.Text; $this.Invalidate() })
   $p.Add_Resize({ $this.Invalidate() })
   $p.Add_Paint({
     param($s, $e)
@@ -2807,7 +3108,22 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   return ,@($p, $t)
 }
 
+# للاختبار فقط: عناصر النافذة التي يصل إليها التركيز وليس لها اسم
+function Get-Unnamed($Parent) {
+  foreach ($c in $Parent.Controls) {
+    $fld = $c -is [System.Windows.Forms.TextBoxBase] -or $c -is [System.Windows.Forms.ComboBox] -or $c -is [System.Windows.Forms.DataGridView] -or $c -is [System.Windows.Forms.PictureBox]
+    $own = $c -is [System.Windows.Forms.ButtonBase]
+    if (($fld -and -not $c.AccessibleName) -or ($own -and $c.Visible -and -not $c.AccessibleName -and -not $c.Text)) { "$($c.GetType().Name) $($c.Bounds)" }
+    if ($c -isnot [System.Windows.Forms.DataGridView]) { Get-Unnamed $c }
+  }
+}
 function Save-Shot($frm, [string]$Path) {
+  if ($env:XQ55_PREVIEW) {
+    $un = @(Get-Unnamed $frm)
+    # زر خرج جزء منه عن حدود لوحته
+    if ($frm -eq $form) { $un += @(($btns + $extraBtns) | Where-Object { $_.Bottom -gt $actionsTable.ClientSize.Height -or $_.Left -lt 0 -or $_.Right -gt $actionsTable.ClientSize.Width } | ForEach-Object { "cut off $($_.Bounds) in $($actionsTable.ClientSize)" }) }
+    Add-Content ($env:XQ55_PREVIEW -replace '\.png$', '_access.txt') "$([IO.Path]::GetFileName($Path)): unnamed $($un.Count) $($un -join '; ')"
+  }
   if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
   $frm.Refresh()
   for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
@@ -2847,7 +3163,8 @@ $Tip.Add_Draw({
   $r = New-Object System.Drawing.Rectangle((S 12), (S 8), ($e.Bounds.Width - (S 24)), ($e.Bounds.Height - (S 16)))
   Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $Theme.TextOnElevated 'Auto'
 })
-function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
+# الشرح نفسه وصف يقرؤه قارئ الشاشة
+function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text); $c.AccessibleDescription = $Text } }
 
 # أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
 $script:IconCache = @{}
@@ -2864,7 +3181,16 @@ function Get-UiIcon([string]$Name) {
       $g = [System.Drawing.Graphics]::FromImage($img)
       $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
       $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-      if ($Theme.Dark) {
+      if ($HighContrast) {
+        # في التباين العالي تُرسم الأيقونة كلها بلون نص ويندوز
+        $tc = $Theme.TextOnSurface
+        $lm = New-Object System.Drawing.Imaging.ColorMatrix
+        $lm.Matrix00 = 0; $lm.Matrix11 = 0; $lm.Matrix22 = 0
+        $lm.Matrix40 = $tc.R / 255; $lm.Matrix41 = $tc.G / 255; $lm.Matrix42 = $tc.B / 255
+        $la = New-Object System.Drawing.Imaging.ImageAttributes; $la.SetColorMatrix($lm)
+        $g.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $n, $n)), 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $la)
+        $la.Dispose()
+      } elseif ($Theme.Dark) {
         # في الثيم الداكن تُفتَّح ألوان الأيقونة حتى يبقى تباينها 3 إلى 1 على الخلفيات الداكنة
         $lm = New-Object System.Drawing.Imaging.ColorMatrix
         $lm.Matrix00 = 0.55; $lm.Matrix11 = 0.55; $lm.Matrix22 = 0.55
@@ -2908,7 +3234,8 @@ function New-Btn([string]$Text, $Back) {
     if (-not $s.Enabled) { $fill = $Theme.BgDisabled; $txt = $Theme.TextOnDisabled }
     elseif ($s.Tag.Down) { $fill = Get-PressFill $fill 0.08 }
     elseif ($s.Tag.Hover) { $fill = Get-PressFill $fill 0.04 }
-    if ($s.Focused -and $script:KbNav) { $line = $Theme.Focus; $lw = 2 }
+    if (($s.Focused -and $script:KbNav) -or ($HighContrast -and $s.Enabled -and ($s.Tag.Hover -or $s.Tag.Down))) { $line = $Theme.Focus; $lw = 2 }
+    if ($HighContrast -and -not $s.Enabled) { $line = $Theme.TextOnDisabled }
     Draw-Round $g $s.Width $s.Height $RadiusControl $fill $line ($lw * [math]::Max(1, [int]$Scale))
     $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
     if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
@@ -2970,6 +3297,13 @@ $form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Widt
 if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
+# نسخة متجر مايكروسوفت لها هويتها واختصارها، فلا تُكتب لها هذه الخصائص
+$LaunchBat = Join-Path (Split-Path $PSScriptRoot -Parent) 'XQ55 ADB Manager.bat'
+if (-not $script:StoreEdition -and (Test-Path -LiteralPath $LaunchBat)) {
+  $form.Add_HandleCreated({ [void](Set-WindowAppProps $form.Handle "`"$LaunchBat`"" "$LogoPath,0") })
+  $form.Add_HandleDestroyed({ if ($form.IsHandleCreated) { [void](Set-WindowAppProps $form.Handle -Clear) } })
+  if ($form.IsHandleCreated) { [void](Set-WindowAppProps $form.Handle "`"$LaunchBat`"" "$LogoPath,0") }
+}
 
 # الجدول
 $Table = New-Object System.Data.DataTable
@@ -2980,6 +3314,10 @@ $Table = New-Object System.Data.DataTable
 [void]$Table.Columns.Add('Safety', [string])
 [void]$Table.Columns.Add('State', [string])
 [void]$Table.Columns.Add('Backup', [string])
+# ما يستعمله التطبيق من الرام الآن بالكيلوبايت، وصفر إن لم يكن يعمل أو لم يُقرأ
+[void]$Table.Columns.Add('Ram', [int64]); $Table.Columns['Ram'].DefaultValue = [int64]0
+[void]$Table.Columns.Add('Idle', [bool]); $Table.Columns['Idle'].DefaultValue = $false
+$RunFilter = 9; $script:RunRead = $false; $script:RunRough = $false
 $Table.PrimaryKey = @($Table.Columns['Package'])
 $Table.DefaultView.Sort = 'Label ASC, Package ASC'
 
@@ -2990,7 +3328,7 @@ $grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false
 $grid.AllowUserToResizeRows = $false
 $grid.RowHeadersVisible = $false
 $grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $true
-Set-GridColors $grid
+Set-GridColors $grid; $grid.AccessibleName = 'قائمة التطبيقات'
 $grid.EnableHeadersVisualStyles = $false
 $grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
 $grid.ColumnHeadersBorderStyle = 'Single'
@@ -3010,7 +3348,7 @@ try {
   $colIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
   $colIcon.Name = 'Icon'; $colIcon.HeaderText = ''; $colIcon.Width = (S 52); $colIcon.ReadOnly = $true
   $colIcon.ImageLayout = [System.Windows.Forms.DataGridViewImageCellLayout]::Zoom
-  $colIcon.DefaultCellStyle.NullValue = $null
+  $colIcon.DefaultCellStyle.NullValue = $null; $colIcon.Description = 'أيقونة التطبيق'
   $colIcon.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 4))
   [void]$grid.Columns.Add($colIcon)
   $ci = $grid.Columns.Add('Label', 'اسم التطبيق')
@@ -3030,6 +3368,10 @@ try {
   $ci = $grid.Columns.Add('Backup', 'نسخة احتياطية')
   $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 168)
   $grid.Columns[$ci].ToolTipText = 'مكان النسخة التي يمكن استرجاع التطبيق المحذوف منها: نسخة النظام على الجهاز، أو نسخة حفظها البرنامج على الكمبيوتر قبل الحذف.'
+  $ci = $grid.Columns.Add('Ram', 'الرام')
+  $grid.Columns[$ci].ReadOnly = $true; $grid.Columns[$ci].Width = (S 150); $grid.Columns[$ci].SortMode = 'NotSortable'
+  $grid.Columns[$ci].Visible = $false; $grid.Columns[$ci].DisplayIndex = 4
+  $grid.Columns[$ci].ToolTipText = 'ما يستعمله التطبيق من الرام وقت القراءة. خامل يعني أن أندرويد يحفظه في الذاكرة ليفتح بسرعة، ويغلقه وحده عند الحاجة، فلا يبطئ جهازك.'
 } catch { $script:GridError = $_.Exception.Message }
 
 # عرض الأعمدة: الثابتة على أطول كلمة فيها، واسم التطبيق واسم الحزمة فقط قابلان للتغيير
@@ -3051,6 +3393,7 @@ try {
   Set-FixedColumn 'Type' @($TypeSystem, $TypeUser)
   Set-FixedColumn 'Safety' @($SafeWarn, $SafeNo, $SafeXq)
   Set-FixedColumn 'State' @($StEnabled, $StDisabled, $StRemoved)
+  Set-FixedColumn 'Ram' @('8888 MB   •   خامل')
   Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
   $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
   $grid.Columns['Package'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
@@ -3105,7 +3448,7 @@ $grid.Add_CellPainting({
   $e.Paint($e.CellBounds, ([System.Windows.Forms.DataGridViewPaintParts]::All -bxor [System.Windows.Forms.DataGridViewPaintParts]::ContentForeground))
   if ($e.RowIndex -lt 0) { $t = [string]$e.Value } else { $t = [string]$e.FormattedValue }
   $f = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
-  if ($Rtl -and $ArabicRx.IsMatch($t)) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
+  if ($Rtl -and ($name -eq 'Ram' -or $ArabicRx.IsMatch($t))) { $f = $f -bor $TF::Right -bor $TF::RightToLeft } else { $f = $f -bor $TF::Left }
   $r = New-Object System.Drawing.Rectangle(($e.CellBounds.X + (S 8)), $e.CellBounds.Y, ($e.CellBounds.Width - (S 16)), $e.CellBounds.Height)
   $font = $e.CellStyle.Font
   if (-not $font) { $font = $grid.Font }
@@ -3139,7 +3482,7 @@ $actionsTable.Dock = 'Fill'; $actionsTable.BackColor = $Theme.BgElevated
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.BgSecondary
+$cbDevices.AccessibleName = 'الجهاز'; $cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.BgSecondary
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $Theme.BgSecondary
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $Theme.BgSecondary
@@ -3151,18 +3494,19 @@ $topButtons = @($btnDevices, $btnWifi, $btnDevMode, $btnDrivers, $btnLoad)
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $lblInfo.Font = $CaptionFont
 $logoBox = New-Object System.Windows.Forms.PictureBox
-$logoBox.SizeMode = 'CenterImage'
+$logoBox.SizeMode = 'CenterImage'; $logoBox.AccessibleName = $AppName; $logoBox.AccessibleRole = 'Graphic'
 if ($LogoImage) { $logoBox.Image = $LogoImage }
 foreach ($c in (@($lblDev, $cbDevices, $logoBox, $lblInfo) + $topButtons)) { $c.Dock = 'None'; $devicePanel.Controls.Add($c) }
 
 $lblSearch = New-RtlLabel 'بحث:'
 $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
+$tbSearch.AccessibleName = 'بحث'
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.BgSecondary
+$cbFilter.AccessibleName = 'التطبيقات المعروضة'; $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.BgSecondary
 Set-ComboRtl $cbFilter
-[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها'))
+[void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها', 'تعمل الآن'))
 $cbFilter.SelectedIndex = 0
 $btnAll  = New-Btn 'تحديد المعروض' $Theme.BgSecondary
 $btnNone = New-Btn 'إلغاء التحديد' $Theme.BgSecondary
@@ -3203,7 +3547,8 @@ $bUndo  = New-Btn 'التراجع عن آخر عملية' $Theme.BgSecondary
 $bPerms = New-Btn 'صلاحيات التطبيق' $Theme.BgSecondary
 $bScan  = New-Btn 'فحص التطبيقات المشبوهة' $Theme.BgSecondary
 $bFiles = New-Btn 'ملفات الجهاز' $Theme.BgSecondary
-$extraBtns = @($bPerms, $bUndo, $bFiles, $bScan, $bUnlock)
+$bRun   = New-Btn 'التطبيقات التي تعمل الآن' $Theme.BgSecondary
+$extraBtns = @($bPerms, $bUndo, $bRun, $bFiles, $bScan, $bUnlock)
 foreach ($c in $extraBtns) { $c.Dock = 'None'; $actionsTable.Controls.Add($c) }
 
 # ---------- تخطيط متجاوب ----------
@@ -3306,15 +3651,14 @@ function Do-Layout {
       $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
       $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
       if (-not $Rtl) { $aw.Dock = 'Right'; $pd = $aw.Padding; $aw.Padding = $gw.Padding; $gw.Padding = $pd }
+      # في الشاشات القصيرة تقل ارتفاعات الأزرار كلها بالتساوي، فلا يختفي أي زر أسفل العمود
+      $rowWas = $script:RowH
+      $room = $form.ClientSize.Height - $topCard[0].Height - $mainGrip.Height - (S 124) - (S 32) - (S 8)
+      $script:RowH = [int][math]::Max((S 30), [math]::Min($rowWas, [math]::Floor($room / 8)))
       $actH = Place-Grid $btns 0 $WS (S 176) 2
       $actH += (S 8)
-      $actH += Place-Grid @($bPerms, $bUndo) $actH $WS (S 176) 2
-      Place $bFiles 0 $actH $WS
-      $actH += $RowH
-      Place $bScan 0 $actH $WS
-      $actH += $RowH + (S 8)
-      Place $bUnlock 0 $actH $WS
-      $actH += $RowH
+      $actH += Place-Grid $extraBtns $actH $WS (S 176) 2
+      $script:RowH = $rowWas
       Flip-Controls $actionsTable.Controls $WS
       $usedH = 0
       # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
@@ -3355,6 +3699,7 @@ $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
 $lblShell = New-RtlLabel 'أمر للجهاز:'
 $shellBox = New-InputBox $true $MonoFont $true
 $shellInput = $shellBox[0]; $tbShell = $shellBox[1]
+$tbShell.AccessibleName = 'أمر للجهاز بعد adb shell'
 # بداية الأمر ثابتة بلون رمادي داخل الخانة، فيظهر الأمر كاملا كما يُنفذ
 $shellPrefix = New-Object System.Windows.Forms.Label
 $shellPrefix.Text = 'adb shell'; $shellPrefix.Font = $MonoFont; $shellPrefix.RightToLeft = 'No'
@@ -3378,6 +3723,7 @@ function New-OpBar($Parent, $Follow) {
   $bar.Cursor = [System.Windows.Forms.Cursors]::Default
   $lb = New-RtlLabel ''; $lb.Dock = 'None'
   $tr = New-Object System.Windows.Forms.Panel
+  $tr.AccessibleRole = 'ProgressBar'; $tr.AccessibleName = 'تقدم العملية'
   foreach ($c in @($lb, $tr)) { [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance').SetValue($c, $true, $null) }
   $tr.Add_Paint({
     param($s, $e)
@@ -3418,7 +3764,7 @@ $logPanel = New-Object System.Windows.Forms.Panel
 $logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), (S 4))
 $logPanel.BackColor = $Theme.BgElevated
 $logBox = New-Object System.Windows.Forms.RichTextBox
-$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
+$logBox.AccessibleName = 'السجل'; $logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
 $logBox.DetectUrls = $false; $logBox.HideSelection = $true
 $logBox.Add_Resize({ if ($this.IsHandleCreated) { Show-LogEnd } })
 $logBox.Add_HandleCreated({
@@ -3437,7 +3783,7 @@ $gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5))
 $gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
-  $sp.Dock = $Dock; $sp.Height = (S 8)
+  $sp.Dock = $Dock; $sp.Height = (S 8); $sp.AccessibleName = 'فاصل يغير ارتفاع الجزء السفلي'
   $sp.BackColor = $Theme.BgSurface
   $sp.Add_Paint({
     param($s, $e)
@@ -3519,9 +3865,11 @@ foreach ($pair in @(
   @($btnDrivers, 'electric-plug'), @($btnLoad, 'mobile-phone'), @($btnAll, 'check-box-with-check'), @($btnNone, 'multiply'), @($btnView, 'gear'),
   @($bDisable, 'pause-button'), @($bEnable, 'play-button'), @($bRemove, 'wastebasket'), @($bRestore, 'recycling-symbol'),
   @($bStop, 'stop-button'), @($bClear, 'broom'), @($bExport, 'outbox-tray'), @($bInstall, 'inbox-tray'),
-  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'), @($bScan, 'magnifier'), @($bFiles, 'folder-open'))) { Set-BtnIcon $pair[0] $pair[1] }
+  @($bSave, 'floppy-disk'), @($bOpen, 'open-file-folder'), @($bShell, 'high-voltage'), @($bUnlock, 'locked'), @($bUndo, 'right-arrow-curving-left'), @($bPerms, 'key'), @($bScan, 'magnifier'), @($bFiles, 'folder-open'), @($bRun, 'pulse'))) { Set-BtnIcon $pair[0] $pair[1] }
 $bUndo.Add_Click({ Safe { Undo-LastOperation } })
 $bPerms.Add_Click({ Safe { Show-Permissions } })
+$bRun.Add_Click({ Safe { Show-Running } })
+Set-Tip $bRun 'يقرأ التطبيقات التي تعمل الآن في جهازك، ويعرضها في الجدول من الأكثر استعمالا للرام إلى الأقل مع أمان حذف كل منها. حدد ما تريد ثم اضغط إيقاف إجباري أو تعطيل أو حذف. القراءة قد تأخذ نصف دقيقة.'
 $bScan.Add_Click({ Safe { Start-SuspiciousScan } })
 $bFiles.Add_Click({ Safe { if (Test-DeviceReady) { Show-FileBrowser } } })
 Set-Tip $bFiles 'يعرض ملفات جهازك لتسحب منها ما تريد إلى الكمبيوتر، مثل الخطوط والنغمات وملفات APK للتطبيقات، وترفع ملفات إلى التخزين الداخلي. الملفات المحمية في النظام لا تُقرأ بدون روت.'
@@ -3578,7 +3926,10 @@ Set-Tip $bShell 'ينفذ الأمر المكتوب في الجهاز ويعرض
 Set-Tip @($mainGrip, $shellGrip) 'اسحب لتغيير المقاس.'
 $btnLoad.Add_Click({ Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } })
 $tbSearch.Add_TextChanged({ Safe { Apply-Filter } })
-$cbFilter.Add_SelectedIndexChanged({ Safe { Apply-Filter } })
+$cbFilter.Add_SelectedIndexChanged({ Safe {
+  # اختيار «تعمل الآن» من القائمة يقرؤها إن لم تكن مقروءة
+  if ($cbFilter.SelectedIndex -eq $RunFilter -and -not $script:RunRead) { Show-Running; if (-not $script:RunRead) { $cbFilter.SelectedIndex = 0 } } else { Apply-Filter }
+} })
 $btnAll.Add_Click({ Safe { Set-AllVisible $true } })
 $btnNone.Add_Click({ Safe { Set-AllVisible $false } })
 $script:Restart = $false
@@ -3589,6 +3940,21 @@ $miLang.Add_Click({ Safe {
   $script:Restart = $true
   $form.Close()
 } })
+# تغيير التباين العالي والبرنامج مفتوح: يُسأل المستخدم بعد انتهاء العملية الجارية وإغلاق النوافذ الفرعية
+$contrastTimer = New-Object System.Windows.Forms.Timer; $contrastTimer.Interval = 1000
+$contrastTimer.Add_Tick({ Safe {
+  if ($script:Closing) { $contrastTimer.Stop(); return }
+  if ($script:Busy -or -not $form.CanFocus) { return }
+  $contrastTimer.Stop()
+  $now = Get-ContrastKey
+  if ($now -eq $script:ContrastKey) { return }
+  $script:ContrastKey = $now
+  if (Ask-YesNo 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟') {
+    $script:Restart = $true
+    $form.Close()
+  }
+} })
+if (-not $env:XQ55_PREVIEW) { $form.Add_SystemColorsChanged({ $contrastTimer.Stop(); $contrastTimer.Start() }) }
 $btnView.Add_Click({ $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height))) })
 $miIcons.Add_CheckedChanged({ Safe {
   $script:ViewOpts.Icons = $miIcons.Checked; Save-ViewOpts
@@ -3718,6 +4084,13 @@ function Show-Preview {
   $tbSearch.Text = ''
   $tbShell.Text = 'pm list packages -d'
   Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_clean.png')
+  # التطبيقات التي تعمل الآن ببيانات تجريبية
+  try {
+    Set-Running @{ 'com.google.android.youtube' = @{ Kb = 418000; Idle = $false }; 'com.android.chrome' = @{ Kb = 1240000; Idle = $false }; 'com.android.systemui' = @{ Kb = 365000; Idle = $false }
+      'com.google.android.apps.messaging' = @{ Kb = 96000; Idle = $true }; 'com.google.android.apps.accessibility.voiceaccess' = @{ Kb = 143000; Idle = $false }; 'com.alrajhi.mobile' = @{ Kb = 211000; Idle = $true } }
+    $cbFilter.SelectedIndex = $RunFilter
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_running.png')
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_perms_error.txt') } finally { $cbFilter.SelectedIndex = 0 }
   # عملية جارية: شريط التقدم وزر الإيقاف
   try {
     Set-Busy $true 'حذف'; Set-Progress 12 50 'com.google.android.youtube'
@@ -3867,18 +4240,22 @@ $form.Add_Shown({
       Write-Log $script:NativeError
     }
   }
+  if ($script:TaskbarError) { Write-Log ('تعذر ضبط اسم البرنامج وأيقونته في شريط المهام: ' + $script:TaskbarError) }
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
-  $script:Adb = Find-Adb
+  $script:Adb = Find-Adb; $why = ''
   if (-not $script:Adb) {
     if (Ask-YesNo 'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟') {
       Set-Busy $true
       Write-Log 'جارٍ تنزيل Platform Tools من Google...'
-      try { Install-PlatformTools; $script:Adb = Find-Adb } catch { Write-Log ('فشل التنزيل: ' + $_.Exception.Message) }
+      try { Install-PlatformTools; $script:Adb = Find-Adb } catch { $why = $_.Exception.Message; Write-Log ('فشل التنزيل: ' + $why) }
       Set-Busy $false
     }
   }
+  if ($script:Closing) { return }
   if (-not $script:Adb) {
-    Show-Info 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.' 'Error'
+    $need = 'البرنامج يحتاج أداة ADB. ضع مجلد platform-tools بجانب البرنامج ثم أعد تشغيله.'
+    if ($why) { $need = "فشل تنزيل أداة ADB: $why`r`n`r`n$need" }
+    Show-Info $need 'Error'
     $form.Close(); return
   }
   $ver = Invoke-Adb 'version' -NoSerial
@@ -3945,5 +4322,5 @@ try {
 }
 # بعد تغيير اللغة يعمل البرنامج من جديد، بعد أن يتوقف خادم ADB للنسخة المغلقة
 if ($script:Restart) {
-  Start-Process (Join-Path $env:SystemRoot 'System32\conhost.exe') -ArgumentList "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`"" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
+  Start-Process $ConExe -ArgumentList "$PsExe -NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -STA -File `"$StartScript`"" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
 }
