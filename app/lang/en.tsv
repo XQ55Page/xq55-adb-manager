@@ -526,7 +526,7 @@
 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟'	'The Windows contrast setting has changed. Restart the program now to use its colors?'
 '   •   خامل'	'   •   Idle'
 '8888 MB   •   خامل'	'8888 MB   •   Idle'
-"التطبيقات التي تعمل الآن: $n، ومجموع ما تستعمله من الرام: $([math]::Round($sum / 1024)) MB. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."	"Apps running now: $n, using $([math]::Round($sum / 1024)) MB of RAM in total. Not all of what Android itself uses is in this total."
+"التطبيقات التي تعمل الآن: $n، وتستعمل من الرام $([math]::Round($sum / 1024)) ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."	"Apps running now: $n, using $([math]::Round($sum / 1024)) MB of RAM in total. Not all of what Android itself uses is in this total."
 'قراءة التطبيقات التي تعمل الآن'	'Reading the running apps'
 'لم تكتمل قراءة التطبيقات التي تعمل الآن. اضغط الزر للمحاولة من جديد.'	'The running apps could not be read completely. Press the button to try again.'
 'الرام'	'RAM'

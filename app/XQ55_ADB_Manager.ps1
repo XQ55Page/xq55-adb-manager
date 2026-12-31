@@ -1385,7 +1385,7 @@ function Set-Running($Map) {
     if ($x -and $r['State'] -ne $StRemoved) { $r['Ram'] = $x.Kb; $r['Idle'] = $x.Idle; $n++; $sum += $x.Kb } else { $r['Ram'] = [int64]0; $r['Idle'] = $false }
   }
   $script:RunRead = $true
-  Write-Log "التطبيقات التي تعمل الآن: $n، ومجموع ما تستعمله من الرام: $([math]::Round($sum / 1024)) MB. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."
+  Write-Log "التطبيقات التي تعمل الآن: $n، وتستعمل من الرام $([math]::Round($sum / 1024)) ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع."
 }
 function Show-Running {
   if ($script:Closing -or -not (Test-DeviceReady)) { return }
@@ -3104,6 +3104,8 @@ function Get-Unnamed($Parent) {
 function Save-Shot($frm, [string]$Path) {
   if ($env:XQ55_PREVIEW) {
     $un = @(Get-Unnamed $frm)
+    # زر خرج جزء منه عن حدود لوحته
+    if ($frm -eq $form) { $un += @(($btns + $extraBtns) | Where-Object { $_.Bottom -gt $actionsTable.ClientSize.Height -or $_.Left -lt 0 -or $_.Right -gt $actionsTable.ClientSize.Width } | ForEach-Object { "cut off $($_.Bounds) in $($actionsTable.ClientSize)" }) }
     Add-Content ($env:XQ55_PREVIEW -replace '\.png$', '_access.txt') "$([IO.Path]::GetFileName($Path)): unnamed $($un.Count) $($un -join '; ')"
   }
   if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
@@ -3633,17 +3635,14 @@ function Do-Layout {
       $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
       $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
       if (-not $Rtl) { $aw.Dock = 'Right'; $pd = $aw.Padding; $aw.Padding = $gw.Padding; $gw.Padding = $pd }
+      # في الشاشات القصيرة تقل ارتفاعات الأزرار كلها بالتساوي، فلا يختفي أي زر أسفل العمود
+      $rowWas = $script:RowH
+      $room = $form.ClientSize.Height - $topCard[0].Height - $mainGrip.Height - (S 124) - (S 32) - (S 8)
+      $script:RowH = [int][math]::Max((S 30), [math]::Min($rowWas, [math]::Floor($room / 8)))
       $actH = Place-Grid $btns 0 $WS (S 176) 2
       $actH += (S 8)
-      $actH += Place-Grid @($bPerms, $bUndo) $actH $WS (S 176) 2
-      Place $bRun 0 $actH $WS
-      $actH += $RowH
-      Place $bFiles 0 $actH $WS
-      $actH += $RowH
-      Place $bScan 0 $actH $WS
-      $actH += $RowH + (S 8)
-      Place $bUnlock 0 $actH $WS
-      $actH += $RowH
+      $actH += Place-Grid $extraBtns $actH $WS (S 176) 2
+      $script:RowH = $rowWas
       Flip-Controls $actionsTable.Controls $WS
       $usedH = 0
       # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
