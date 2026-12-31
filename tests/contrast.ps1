@@ -32,6 +32,8 @@ Add-Type -Namespace XQ -Name Sys -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfoW(uint a, uint b, ref HC c, uint d);
 [DllImport("user32.dll")] public static extern int GetSysColor(int i);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 public static bool Set(bool on) { HC h = new HC(); h.cbSize = Marshal.SizeOf(typeof(HC)); h.dwFlags = on ? 3 : 2; h.scheme = "High Contrast Black"; return SystemParametersInfoW(0x43, (uint)h.cbSize, ref h, 2); }
 '@
 [void][XQ.Sys]::SetProcessDPIAware()
@@ -69,7 +71,9 @@ if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) 
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
   [void](Find-Name 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟' 30); 'PASS  the program asks to restart'
-  (Find-Name 'Yes' 10).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $b = (Find-Name 'Yes' 10).Current.BoundingRectangle
+  [void][XQ.Sys]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 300
+  [XQ.Sys]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Sys]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   for ($i = 0; $i -lt 60 -and (Get-Process -Id $first -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
   $win = Get-Window; Start-Sleep 8
   if ($win.Current.ProcessId -eq $first) { throw 'the program did not restart' }; 'PASS  the program restarts'
