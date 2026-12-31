@@ -1,8 +1,8 @@
-# للصور فقط: يعدل نسخة الاختبار حتى تتسع النافذة لأكثر من الشاشة، وتُلتقط أجزاء ثم تُجمع. لا يمس البرنامج المنشور
+﻿# للصور فقط: يعدل نسخة الاختبار حتى تتسع النافذة لأكثر من الشاشة، وتُلتقط أجزاء ثم تُجمع. لا يمس البرنامج المنشور
 param([string]$File)
 $enc = New-Object System.Text.UTF8Encoding($true)
 $s = [IO.File]::ReadAllText($File)
-$i = $s.IndexOf('function Save-Shot('); $j = $s.IndexOf("`nfunction ", $i + 10)
+$i = $s.IndexOf('function Save-Shot(', [StringComparison]::Ordinal); $j = $s.IndexOf("`nfunction ", $i + 10, [StringComparison]::Ordinal)
 $fn = @'
 function Save-Shot($frm, [string]$Path) {
   if ($Path -notmatch '_(clean|wifi)\.png$') { return }
@@ -23,6 +23,8 @@ function Save-Shot($frm, [string]$Path) {
 }
 '@
 $s = $s.Substring(0, $i) + $fn + $s.Substring($j)
-$k = $s.IndexOf('$form.Size = New-Object')
+$k = $s.IndexOf('$form.Size = New-Object', [StringComparison]::Ordinal)
 $s = $s.Insert($k, "`$form.MaximumSize = New-Object System.Drawing.Size(4000, 3000)`n")
 [IO.File]::WriteAllText($File, $s, $enc)
+$t = $null; $e = $null; [void][Management.Automation.Language.Parser]::ParseFile($File, [ref]$t, [ref]$e)
+"$([IO.Path]::GetFileName($File)) at $i $j $k, syntax errors: $($e.Count) $($e | Select-Object -First 3)"

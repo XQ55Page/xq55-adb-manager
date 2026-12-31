@@ -33,10 +33,15 @@ jobs:
           $env:XQ55_SCALE = '2'; $env:XQ55_WA = '2783x1740'
           foreach ($l in 'ar', 'en') {
             $env:XQ55_LANG = $l; $env:XQ55_PREVIEW = Join-Path $out "$l.png"
-            Start-Process -FilePath "ui\$name\XQ55 ADB Manager.bat"
+            Start-Process powershell.exe -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"ui\$name\files\XQ55_Start.ps1`"" -RedirectStandardError "$l.err" -RedirectStandardOutput "$l.log"
             $t = 0
-            while (-not (Test-Path (Join-Path $out "${l}_wifi.png")) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+            while (-not (Test-Path (Join-Path $out "${l}_wifi.png")) -and $t -lt 60) { Start-Sleep 2; $t += 2 }
             Start-Sleep 3
+            Get-Content "$l.log", "$l.err" -ErrorAction SilentlyContinue | Select-Object -First 20
+            if (-not (Test-Path (Join-Path $out "${l}_wifi.png"))) {
+              Add-Type -AssemblyName System.Drawing
+              $b = New-Object System.Drawing.Bitmap(1920, 1080); $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save((Join-Path $out "${l}_debug_clean.png"))
+            }
           }
           Get-ChildItem store-shots -Exclude '*_clean.png' | Remove-Item -Force
           Add-Type -AssemblyName System.Drawing
