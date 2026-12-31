@@ -186,6 +186,19 @@ if (Test-Path $nativeDll) {
     $script:NativeError = $ex.Message
   }
 } else { $script:NativeError = 'الملف غير موجود' }
+# ---------- هوية البرنامج في شريط المهام ----------
+# بدونها يعد ويندوز البرنامج جزءا من PowerShell ويعرض أيقونته. لا تعتمد على ملف المساعد، وتُضبط قبل أي نافذة
+function Set-TaskbarId([string]$Id) {
+  try {
+    $an = New-Object System.Reflection.AssemblyName('XQ55Taskbar')
+    $ab = [AppDomain]::CurrentDomain.DefineDynamicAssembly($an, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $tb = $ab.DefineDynamicModule('XQ55Taskbar').DefineType('XQ55Taskbar', 'Public,Class')
+    $m = $tb.DefinePInvokeMethod('SetCurrentProcessExplicitAppUserModelID', 'shell32.dll', 'Public,Static,PinvokeImpl', 'Standard', [int], [Type[]]@([string]), 'Winapi', 'Unicode')
+    $m.SetImplementationFlags('PreserveSig')
+    return ($tb.CreateType()::SetCurrentProcessExplicitAppUserModelID($Id) -eq 0)
+  } catch { return $false }
+}
+[void](Set-TaskbarId 'XQ55.ADBManager')
 # ---------- دقة الشاشة ----------
 # البرنامج يرسم نفسه بدقة الشاشة الحقيقية بدل أن يمدّه ويندوز فيصبح ضبابيا عند تكبير 125% و150% وما فوق
 if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
