@@ -19,16 +19,18 @@ jobs:
       - name: Take the screenshots
         shell: powershell
         run: |
-          foreach ($r in @(3840,2160), @(2560,1600), @(2560,1440)) { try { Set-DisplayResolution -Width $r[0] -Height $r[1] -Force -ErrorAction Stop; break } catch { Write-Host "$($r[0]): $_" } }
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "resolution: $_" }
           Start-Sleep 3
           try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
           Add-Type -AssemblyName System.Windows.Forms
           Write-Host ("screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
           $name = "XQ55_ADB_Manager_$((Get-Content VERSION -Raw).Trim())"
           & 7z x -y "dist\$name.7z" -oui | Out-Null
+          foreach ($f in 'XQ55_ADB_Manager.ps1', 'XQ55_ADB_Manager_EN.ps1') { & .\tools\store_shot.ps1 -File (Resolve-Path "ui\$name\files\$f").Path }
+          Remove-Item store-shots -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force store-shots | Out-Null
           $out = (Resolve-Path store-shots).Path
-          $env:XQ55_SCALE = '2'; $env:XQ55_WA = '2760x1700'
+          $env:XQ55_SCALE = '2'; $env:XQ55_WA = '2783x1740'
           foreach ($l in 'ar', 'en') {
             $env:XQ55_LANG = $l; $env:XQ55_PREVIEW = Join-Path $out "$l.png"
             Start-Process -FilePath "ui\$name\XQ55 ADB Manager.bat"
