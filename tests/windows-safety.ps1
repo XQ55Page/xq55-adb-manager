@@ -95,6 +95,7 @@ Check 'wrong identifiers are dropped and the good one stays' ($a.EndsWith(" '$id
 Check 'the command has no Bypass, no encoded text and no inner quotes' ($a -notmatch 'Bypass|Encoded' -and ($a.Split('"').Count -eq 3))
 Check 'the command fits the Windows limit' ($a.Length -lt 8000) $a.Length
 Check 'both copies of the identifier rule are the same' ($AdbGuidFixCode.Contains("'" + $UsbIdRx + "'"))
+Check 'the elevated part loads modules from the Windows folder only' ($AdbGuidFixCode -match '^& \{ param\(\[string\]\$List\)\s+\$env:PSModulePath = \[Environment\]::SystemDirectory')
 if ($Win) {
   $tr = 'HKCU:\Software\XQ55Test\Enum'; $k = "$tr\$id\Device Parameters"; $guid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'; $own = '{11111111-2222-3333-4444-555555555555}'
   Remove-Item 'HKCU:\Software\XQ55Test' -Recurse -Force -ErrorAction SilentlyContinue

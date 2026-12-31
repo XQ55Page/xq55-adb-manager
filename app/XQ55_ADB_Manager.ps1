@@ -783,9 +783,10 @@ function Get-IfGuids([string]$InstanceId) {
 # معرّف جهاز USB كما يكتبه ويندوز، بلا أي رمز له معنى في الأوامر. ما لا يطابقه لا يصل إلى الجزء المرفوع
 $UsbIdRx = '^USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}(&[A-Za-z0-9_]+)*\\[A-Za-z0-9&._:+=#-]+\z'
 # نص ثابت يعمل بصلاحية المدير: يضيف معرّف ADB إلى واجهات الأجهزة مع إبقاء الموجود ثم يعيد تشغيلها
-# يستقبل المعرّفات وحدها ويفحصها من جديد، ولا يقرأ أي ملف. لا تُكتب فيه علامة تنصيص مزدوجة لأنه يمر في سطر الأوامر
+# يستقبل المعرّفات وحدها ويفحصها من جديد، ولا يقرأ أي ملف، ولا يحمّل وحدات PowerShell إلا من مجلد ويندوز. لا تُكتب فيه علامة تنصيص مزدوجة لأنه يمر في سطر الأوامر
 $AdbGuidFixCode = @'
 & { param([string]$List)
+$env:PSModulePath = [Environment]::SystemDirectory + '\WindowsPowerShell\v1.0\Modules';
 $ErrorActionPreference = 'Stop';
 $root = 'HKLM:\SYSTEM\CurrentControlSet\Enum'; $restart = $true;
 $guid = '{F72FE0D4-CBCB-407d-8814-9ED673D0DD6B}'; $ok = 0;
