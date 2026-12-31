@@ -1,0 +1,35 @@
+PASS  the file downloads from Google
+PASS  a download over the size limit stops
+PASS  files signed by Google are installed
+PASS  the installed adb runs
+PASS  a changed adb.exe is refused and the old files stay
+PASS  an unsigned library is refused and the old files stay
+PASS  a valid signature of another company is refused
+PASS  a file with a missing part is refused and the old files stay
+PASS  nothing else is taken out of the file
+PASS  a part over the size limit is refused and the old files stay
+PASS  a failure half way brings the old files back
+PASS  a cut off download is cleaned, but not a folder that holds old files or has another name
+PASS  the reason of a failed download is shown in the message
+PASS  only USB device identifiers are accepted
+PASS  wrong identifiers are dropped and the good one stays
+PASS  the command has no Bypass, no encoded text and no inner quotes
+PASS  the command fits the Windows limit
+PASS  both copies of the identifier rule are the same
+PASS  the elevated part loads modules from the Windows folder only
+PASS  run 1 of the fix reports one repaired device
+PASS  run 2 of the fix reports one repaired device
+PASS  the ADB identifier is added once and the old one stays
+PASS  the elevated part refuses a wrong identifier by itself
+PASS  the taskbar functions are ready
+PASS  the window carries the command, icon, name and identity
+PASS  the properties are removed before the window closes
+PASS  the window sets the properties when created and removes them when destroyed
+PASS  the icon has every size, PNG only at 256
+PASS  the start file calls Windows tools by full path
+PASS  the program calls Windows tools by full path
+PASS  nothing runs with Bypass or an encoded command
+PASS  the packaged adb.exe is signed by Google
+PASS  the packaged AdbWinApi.dll is signed by Google
+PASS  the packaged AdbWinUsbApi.dll is signed by Google
+RESULT: 34 passed, 0 failed
