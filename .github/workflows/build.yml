@@ -275,6 +275,7 @@ jobs:
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
+          Remove-Item dist\preview_*_access.txt -ErrorAction SilentlyContinue
           Remove-Item $shot, ($shot -replace '\.png$', '_clean.png'), ($shot -replace '\.png$', '_explain.png'), ($shot -replace '\.png$', '_perms.png'), ($shot -replace '\.png$', '_risk.png'), ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
           $env:XQ55_PREVIEW = $shot
           $env:XQ55_WA = '1920x1032'
@@ -300,6 +301,19 @@ jobs:
           while (-not (Test-Path ($shot3 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Remove-Item Env:XQ55_LANG
+          # التباين العالي بألوان ثيم Aquatic
+          $shot4 = Join-Path (Resolve-Path dist) "preview_${ver}_contrast.png"
+          Remove-Item ($shot4 -replace '\.png$', '*.png') -ErrorAction SilentlyContinue
+          $env:XQ55_PREVIEW = $shot4; $env:XQ55_CONTRAST = '1'
+          Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
+          $t = 0
+          while (-not (Test-Path ($shot4 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          Start-Sleep 3
+          Remove-Item Env:XQ55_CONTRAST
+          # كل عنصر يصل إليه التركيز في كل نافذة له اسم يقرؤه قارئ الشاشة
+          $names = @(Get-ChildItem dist\preview_*_access.txt | ForEach-Object { Get-Content $_.FullName; Remove-Item $_.FullName })
+          $names | Set-Content dist\access-names.txt -Encoding ascii
+          if ($names.Count -lt 40 -or @($names | Where-Object { $_ -notmatch 'unnamed 0 ' }).Count) { $names; throw 'Controls without a name' }
           Get-ChildItem dist
       - name: Connection diagnosis runs on Windows
         shell: powershell

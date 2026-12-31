@@ -145,9 +145,39 @@ $Theme.TextOnPrimary = Get-ContrastText $Theme.BgPrimary
 $Theme.TextOnPrimarySelected = Get-ContrastText $Theme.BgPrimarySelected
 # خط التركيز بلون ويندوز، ويُعدَّل إن كان تباينه أقل من 3 إلى 1
 $Theme.Focus = Get-ContrastSafe $Accent $Theme.TextOnSurface @($Theme.BgSurface, $Theme.BgElevated, $Theme.BgSecondary)
+# التباين العالي في ويندوز: ألوان النظام التي اختارها المستخدم تحل محل كل الألوان، ومعها نصها المقابل فقط
+# كل تصنيف وحالة لها نص مكتوب، فلا يضيع معناها بغياب لونها
+function Get-SystemPalette {
+  # للاختبار فقط: ألوان ثيم Aquatic دون تغيير إعدادات ويندوز
+  if ($env:XQ55_CONTRAST) { return @{ Window = (Hex '#202020'); WindowText = (Hex '#FFFFFF'); Highlight = (Hex '#8EE3F0'); HighlightText = (Hex '#263B50'); GrayText = (Hex '#A6A6A6') } }
+  if (-not [System.Windows.Forms.SystemInformation]::HighContrast) { return $null }
+  $r = @{}
+  foreach ($k in @('Window', 'WindowText', 'Highlight', 'HighlightText', 'GrayText')) { $r[$k] = [System.Drawing.Color]::FromArgb([System.Drawing.SystemColors]::$k.ToArgb()) }
+  return $r
+}
+# وصف الوضع الحالي، فارغ إن كان التباين العالي متوقفا، ويتغير إن اختار المستخدم ثيما آخر منه
+function Get-ContrastKey {
+  $p = Get-SystemPalette
+  if (-not $p) { return '' }
+  return (@('Window', 'WindowText', 'Highlight', 'HighlightText', 'GrayText' | ForEach-Object { $p[$_].ToArgb() }) -join ',')
+}
+function Set-ContrastTheme($T, $P) {
+  foreach ($k in @($T.Keys)) {
+    if ($k -eq 'Dark') { continue }
+    if ($k -like 'Bg*') { $T[$k] = $P.Window } else { $T[$k] = $P.WindowText }
+  }
+  $T.TextOnDisabled = $P.GrayText; $T.Focus = $P.Highlight
+  $T.BgPrimarySelected = $P.Highlight; $T.TextOnPrimarySelected = $P.HighlightText
+  $T.Dark = $false
+}
+$script:ContrastKey = Get-ContrastKey
+$HighContrast = [bool]$script:ContrastKey
+if ($HighContrast) { Set-ContrastTheme $Theme (Get-SystemPalette) }
 # كل خلفية مع نصها، ليُرسم النص دائما بلون خلفيته
 $script:OnColor = @{}
 foreach ($p in @('Surface', 'Elevated', 'Secondary', 'Muted', 'Disabled', 'Danger', 'DangerStrong', 'Warning', 'Success', 'Xq', 'Primary', 'PrimarySelected')) {
+  # في التباين العالي تتساوى الخلفيات، ولون النص الباهت لا يصير لونا لكل نص
+  if ($HighContrast -and $p -eq 'Disabled') { continue }
   $script:OnColor[$Theme["Bg$p"].ToArgb()] = $Theme["TextOn$p"]
 }
 function Get-OnColor($bg) {
@@ -162,6 +192,8 @@ function Set-CellFill($style, $bg, [bool]$Selection = $true) {
 }
 # لون الضغط والمرور على الأزرار: يقترب من لون النص، فيغمق في الفاتح ويفتح في الداكن
 function Get-PressFill($fill, [double]$t) {
+  # في التباين العالي لا تُمزج ألوان النظام، والمرور يظهر بالإطار
+  if ($HighContrast) { return $fill }
   $fg = Get-OnColor $fill
   $r = Mix $fill $fg $t
   while ((Get-Contrast $fg $r) -lt 4.5 -and $t -gt 0) { $t -= 0.01; $r = Mix $fill $fg ([math]::Max(0, $t)) }
@@ -299,7 +331,8 @@ $StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale)
 $MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
 
 function Set-TitleBar($frm) {
-  if (-not $script:Native) { return }
+  # في التباين العالي يلون ويندوز شريط العنوان بنفسه
+  if (-not $script:Native -or $HighContrast) { return }
   $rgb = { param($c) ([int]$c.R * 65536) + ([int]$c.G * 256) + [int]$c.B }
   [void][XQ55Native]::StyleTitleBar($frm.Handle, (& $rgb $Theme.BgSurface), (& $rgb $Theme.TextOnSurface), (& $rgb $Theme.Divider))
 }
@@ -639,7 +672,7 @@ function Update-OpBar([switch]$Force) {
   if ($script:OpTotal -gt 1) { $t += " $($script:OpNow) من $($script:OpTotal)" }
   else { $t += '   •   ' + $script:OpClock.Elapsed.ToString('m\:ss') }
   if ($script:OpName) { $t += "   •   $($script:OpName)" }
-  if ($bar.Tag.Label.Text -ne $t) { $bar.Tag.Label.Text = $t }
+  if ($bar.Tag.Label.Text -ne $t) { $bar.Tag.Label.Text = $t; $bar.Tag.Track.AccessibleDescription = $t }
   if (-not $bar.Visible) {
     if ($bar.Tag.Follow) { $bar.Bounds = $bar.Tag.Follow.Bounds }
     $bar.Visible = $true; $bar.BringToFront()
@@ -1500,10 +1533,11 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
   $list.RowHeadersVisible = $false; $list.ColumnHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
   $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'
   $list.RowTemplate.Height = (S 34); $list.ShowCellToolTips = $false; $list.RightToLeft = $UiRtl
-  Set-GridColors $list $false
-  $i0 = $list.Columns.Add('Cls', ''); $list.Columns[$i0].Width = (S 64)
-  $i1 = $list.Columns.Add('Name', ''); $list.Columns[$i1].Width = (S 200)
-  $i2 = $list.Columns.Add('Pkg', ''); $list.Columns[$i2].AutoSizeMode = 'Fill'
+  Set-GridColors $list $false; $list.AccessibleName = 'التطبيقات التي تحتاج انتباهك'
+  # الرأس مخفي، وقارئ الشاشة يقرأ أسماء الأعمدة مع خلاياها
+  $i0 = $list.Columns.Add('Cls', 'أمان الحذف'); $list.Columns[$i0].Width = (S 64)
+  $i1 = $list.Columns.Add('Name', 'اسم التطبيق'); $list.Columns[$i1].Width = (S 200)
+  $i2 = $list.Columns.Add('Pkg', 'اسم الحزمة'); $list.Columns[$i2].AutoSizeMode = 'Fill'
   foreach ($p in $danger) { $ri = $list.Rows.Add('خطر', $p.Label, $p.Package); Set-CellFill $list.Rows[$ri].Cells[0].Style $Theme.BgDanger }
   foreach ($p in $warn) { $ri = $list.Rows.Add('بحذر', $p.Label, $p.Package); Set-CellFill $list.Rows[$ri].Cells[0].Style $Theme.BgWarning }
   $list.Columns[0].DefaultCellStyle.Alignment = 'MiddleCenter'
@@ -1967,6 +2001,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     $ib = New-InputBox $true
     $ib[0].Dock = 'None'
     $ib[0].Location = New-Object System.Drawing.Point((S 16), $y); $ib[0].Size = New-Object System.Drawing.Size((S 332), (S 32))
+    $ib[1].AccessibleName = $label
     $f.Controls.Add($l); $f.Controls.Add($ib[0])
     return $ib[1]
   }
@@ -2087,7 +2122,7 @@ function Show-Permissions([string]$Shot) {
   $pg.BorderStyle = 'FixedSingle'; $pg.CellBorderStyle = 'SingleHorizontal'
   $pg.EnableHeadersVisualStyles = $false; $pg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $pg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $pg.ColumnHeadersHeight = (S 40)
-  $pg.RowTemplate.Height = (S 36); Set-GridColors $pg
+  $pg.RowTemplate.Height = (S 36); Set-GridColors $pg; $pg.AccessibleName = 'صلاحيات التطبيق'
   $pg.ShowCellToolTips = $false
   $c0 = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $c0.HeaderText = 'مسموح'; $c0.Width = (S 72); $c0.ReadOnly = $true
   [void]$pg.Columns.Add($c0)
@@ -2293,7 +2328,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'
   $list.EnableHeadersVisualStyles = $false; $list.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $list.ColumnHeadersHeightSizeMode = 'DisableResizing'; $list.ColumnHeadersHeight = (S 40); $list.RightToLeft = $UiRtl; $list.ShowCellToolTips = $false
-  Set-GridColors $list $false
+  Set-GridColors $list $false; $list.AccessibleName = 'نتيجة الفحص'
   $list.DefaultCellStyle.WrapMode = 'True'; $list.AutoSizeRowsMode = 'AllCells'
   $list.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 6), (S 6), (S 6), (S 6))
   $i0 = $list.Columns.Add('Lvl', 'الخطورة'); $list.Columns[$i0].Width = (S 84)
@@ -2500,6 +2535,7 @@ function Show-FileBrowser([string]$Shot) {
   $bRef = New-Btn 'تحديث' $Theme.BgSecondary; Set-BtnIcon $bRef 'counterclockwise-arrows-button'
   $pathBox = New-InputBox $true $MonoFont
   $pathPanel = $pathBox[0]; $tbPath = $pathBox[1]; $pathPanel.Dock = 'None'
+  $tbPath.AccessibleName = 'مسار المجلد في الجهاز'; $cbPlace.AccessibleName = 'المكان'
 
   $fg = New-Object System.Windows.Forms.DataGridView
   $fg.AllowUserToAddRows = $false; $fg.AllowUserToDeleteRows = $false; $fg.AllowUserToResizeRows = $false; $fg.ReadOnly = $true
@@ -2507,14 +2543,16 @@ function Show-FileBrowser([string]$Shot) {
   $fg.BorderStyle = 'FixedSingle'; $fg.CellBorderStyle = 'SingleHorizontal'
   $fg.EnableHeadersVisualStyles = $false; $fg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $fg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $fg.ColumnHeadersHeight = (S 40); $fg.RightToLeft = $UiRtl
-  Set-GridColors $fg
+  Set-GridColors $fg; $fg.AccessibleName = 'ملفات الجهاز'
   $fg.RowTemplate.Height = (S 36); $fg.ShowCellToolTips = $false
   $cSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
   $cSel.Name = 'Sel'; $cSel.HeaderText = 'تحديد'; $cSel.Width = (S 64); $cSel.ReadOnly = $true
   [void]$fg.Columns.Add($cSel)
   $cIco = New-Object System.Windows.Forms.DataGridViewImageColumn
   $cIco.Name = 'Icon'; $cIco.HeaderText = ''; $cIco.Width = (S 40); $cIco.ImageLayout = 'Normal'
-  $cIco.DefaultCellStyle.Alignment = 'MiddleCenter'; $cIco.DefaultCellStyle.NullValue = $null
+  $cIco.DefaultCellStyle.Alignment = 'MiddleCenter'; $cIco.DefaultCellStyle.NullValue = $null; $cIco.Description = 'أيقونة النوع'
+  # الأيقونة بلون نص ويندوز، فتبقى خلفيتها كما هي في الصف المحدد
+  if ($HighContrast) { $cIco.DefaultCellStyle.SelectionBackColor = $Theme.BgElevated }
   [void]$fg.Columns.Add($cIco)
   $i = $fg.Columns.Add('Name', 'الاسم'); $fg.Columns[$i].AutoSizeMode = 'Fill'; $fg.Columns[$i].MinimumWidth = (S 200)
   $i = $fg.Columns.Add('Kind', 'النوع'); $fg.Columns[$i].Width = (S 110)
@@ -2804,8 +2842,10 @@ function Flip-Controls($Ctrls, [int]$W) {
 function New-RtlLabel([string]$Text = '', [string]$Align = 'Right') {
   $p = New-Object System.Windows.Forms.Panel
   $p.Text = $Text; $p.Dock = 'Fill'; $p.Tag = $Align
+  # النص مرسوم، فيأخذه قارئ الشاشة من الاسم
+  $p.AccessibleRole = 'StaticText'; $p.AccessibleName = $Text
   $p.Margin = New-Object System.Windows.Forms.Padding(4)
-  $p.Add_TextChanged({ $this.Invalidate() })
+  $p.Add_TextChanged({ $this.AccessibleName = $this.Text; $this.Invalidate() })
   $p.Add_Resize({ $this.Invalidate() })
   $p.Add_Paint({
     param($s, $e)
@@ -2958,7 +2998,20 @@ function New-InputBox([bool]$Ltr = $true, $Font = $null, [bool]$Multi = $false) 
   return ,@($p, $t)
 }
 
+# للاختبار فقط: عناصر النافذة التي يصل إليها التركيز وليس لها اسم
+function Get-Unnamed($Parent) {
+  foreach ($c in $Parent.Controls) {
+    $fld = $c -is [System.Windows.Forms.TextBoxBase] -or $c -is [System.Windows.Forms.ComboBox] -or $c -is [System.Windows.Forms.DataGridView] -or $c -is [System.Windows.Forms.PictureBox]
+    $own = $c -is [System.Windows.Forms.ButtonBase]
+    if (($fld -and -not $c.AccessibleName) -or ($own -and $c.Visible -and -not $c.AccessibleName -and -not $c.Text)) { "$($c.GetType().Name) $($c.Bounds)" }
+    if ($c -isnot [System.Windows.Forms.DataGridView]) { Get-Unnamed $c }
+  }
+}
 function Save-Shot($frm, [string]$Path) {
+  if ($env:XQ55_PREVIEW) {
+    $un = @(Get-Unnamed $frm)
+    Add-Content ($env:XQ55_PREVIEW -replace '\.png$', '_access.txt') "$([IO.Path]::GetFileName($Path)): unnamed $($un.Count) $($un -join '; ')"
+  }
   if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
   $frm.Refresh()
   for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
@@ -2998,7 +3051,8 @@ $Tip.Add_Draw({
   $r = New-Object System.Drawing.Rectangle((S 12), (S 8), ($e.Bounds.Width - (S 24)), ($e.Bounds.Height - (S 16)))
   Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $Theme.TextOnElevated 'Auto'
 })
-function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text) } }
+# الشرح نفسه وصف يقرؤه قارئ الشاشة
+function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text); $c.AccessibleDescription = $Text } }
 
 # أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
 $script:IconCache = @{}
@@ -3015,7 +3069,16 @@ function Get-UiIcon([string]$Name) {
       $g = [System.Drawing.Graphics]::FromImage($img)
       $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
       $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-      if ($Theme.Dark) {
+      if ($HighContrast) {
+        # في التباين العالي تُرسم الأيقونة كلها بلون نص ويندوز
+        $tc = $Theme.TextOnSurface
+        $lm = New-Object System.Drawing.Imaging.ColorMatrix
+        $lm.Matrix00 = 0; $lm.Matrix11 = 0; $lm.Matrix22 = 0
+        $lm.Matrix40 = $tc.R / 255; $lm.Matrix41 = $tc.G / 255; $lm.Matrix42 = $tc.B / 255
+        $la = New-Object System.Drawing.Imaging.ImageAttributes; $la.SetColorMatrix($lm)
+        $g.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $n, $n)), 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $la)
+        $la.Dispose()
+      } elseif ($Theme.Dark) {
         # في الثيم الداكن تُفتَّح ألوان الأيقونة حتى يبقى تباينها 3 إلى 1 على الخلفيات الداكنة
         $lm = New-Object System.Drawing.Imaging.ColorMatrix
         $lm.Matrix00 = 0.55; $lm.Matrix11 = 0.55; $lm.Matrix22 = 0.55
@@ -3059,7 +3122,8 @@ function New-Btn([string]$Text, $Back) {
     if (-not $s.Enabled) { $fill = $Theme.BgDisabled; $txt = $Theme.TextOnDisabled }
     elseif ($s.Tag.Down) { $fill = Get-PressFill $fill 0.08 }
     elseif ($s.Tag.Hover) { $fill = Get-PressFill $fill 0.04 }
-    if ($s.Focused -and $script:KbNav) { $line = $Theme.Focus; $lw = 2 }
+    if (($s.Focused -and $script:KbNav) -or ($HighContrast -and $s.Enabled -and ($s.Tag.Hover -or $s.Tag.Down))) { $line = $Theme.Focus; $lw = 2 }
+    if ($HighContrast -and -not $s.Enabled) { $line = $Theme.TextOnDisabled }
     Draw-Round $g $s.Width $s.Height $RadiusControl $fill $line ($lw * [math]::Max(1, [int]$Scale))
     $f = $TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis -bor $TF::NoPrefix
     if ($ArabicRx.IsMatch($s.Text)) { $f = $f -bor $TF::RightToLeft }
@@ -3148,7 +3212,7 @@ $grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false
 $grid.AllowUserToResizeRows = $false
 $grid.RowHeadersVisible = $false
 $grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $true
-Set-GridColors $grid
+Set-GridColors $grid; $grid.AccessibleName = 'قائمة التطبيقات'
 $grid.EnableHeadersVisualStyles = $false
 $grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
 $grid.ColumnHeadersBorderStyle = 'Single'
@@ -3168,7 +3232,7 @@ try {
   $colIcon = New-Object System.Windows.Forms.DataGridViewImageColumn
   $colIcon.Name = 'Icon'; $colIcon.HeaderText = ''; $colIcon.Width = (S 52); $colIcon.ReadOnly = $true
   $colIcon.ImageLayout = [System.Windows.Forms.DataGridViewImageCellLayout]::Zoom
-  $colIcon.DefaultCellStyle.NullValue = $null
+  $colIcon.DefaultCellStyle.NullValue = $null; $colIcon.Description = 'أيقونة التطبيق'
   $colIcon.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 4))
   [void]$grid.Columns.Add($colIcon)
   $ci = $grid.Columns.Add('Label', 'اسم التطبيق')
@@ -3297,7 +3361,7 @@ $actionsTable.Dock = 'Fill'; $actionsTable.BackColor = $Theme.BgElevated
 
 $lblDev = New-RtlLabel 'الجهاز:'
 $cbDevices = New-Object System.Windows.Forms.ComboBox
-$cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.BgSecondary
+$cbDevices.AccessibleName = 'الجهاز'; $cbDevices.DropDownStyle = 'DropDownList'; $cbDevices.BackColor = $Theme.BgSecondary
 Set-ComboRtl $cbDevices
 $btnDevices = New-Btn 'تحديث الأجهزة' $Theme.BgSecondary
 $btnWifi    = New-Btn 'الاتصال عبر Wi-Fi' $Theme.BgSecondary
@@ -3309,16 +3373,17 @@ $topButtons = @($btnDevices, $btnWifi, $btnDevMode, $btnDrivers, $btnLoad)
 $lblInfo = New-RtlLabel 'صِل جهازك ثم اضغط تحديث الأجهزة.'
 $lblInfo.Font = $CaptionFont
 $logoBox = New-Object System.Windows.Forms.PictureBox
-$logoBox.SizeMode = 'CenterImage'
+$logoBox.SizeMode = 'CenterImage'; $logoBox.AccessibleName = $AppName; $logoBox.AccessibleRole = 'Graphic'
 if ($LogoImage) { $logoBox.Image = $LogoImage }
 foreach ($c in (@($lblDev, $cbDevices, $logoBox, $lblInfo) + $topButtons)) { $c.Dock = 'None'; $devicePanel.Controls.Add($c) }
 
 $lblSearch = New-RtlLabel 'بحث:'
 $searchBox = New-InputBox $true
 $searchPanel = $searchBox[0]; $tbSearch = $searchBox[1]
+$tbSearch.AccessibleName = 'بحث'
 Set-AutoDirection $tbSearch
 $cbFilter = New-Object System.Windows.Forms.ComboBox
-$cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.BgSecondary
+$cbFilter.AccessibleName = 'التطبيقات المعروضة'; $cbFilter.DropDownStyle = 'DropDownList'; $cbFilter.BackColor = $Theme.BgSecondary
 Set-ComboRtl $cbFilter
 [void]$cbFilter.Items.AddRange(@('كل التطبيقات', 'تطبيقات المستخدم', 'تطبيقات النظام', 'المفعّلة', 'المعطّلة', 'المحذوفة وقابلة للاستعادة', $SafeXq, 'بحذر', 'خطر حذفها'))
 $cbFilter.SelectedIndex = 0
@@ -3513,6 +3578,7 @@ $shellPanel.ColumnCount = 3; $shellPanel.RowCount = 1
 $lblShell = New-RtlLabel 'أمر للجهاز:'
 $shellBox = New-InputBox $true $MonoFont $true
 $shellInput = $shellBox[0]; $tbShell = $shellBox[1]
+$tbShell.AccessibleName = 'أمر للجهاز بعد adb shell'
 # بداية الأمر ثابتة بلون رمادي داخل الخانة، فيظهر الأمر كاملا كما يُنفذ
 $shellPrefix = New-Object System.Windows.Forms.Label
 $shellPrefix.Text = 'adb shell'; $shellPrefix.Font = $MonoFont; $shellPrefix.RightToLeft = 'No'
@@ -3536,6 +3602,7 @@ function New-OpBar($Parent, $Follow) {
   $bar.Cursor = [System.Windows.Forms.Cursors]::Default
   $lb = New-RtlLabel ''; $lb.Dock = 'None'
   $tr = New-Object System.Windows.Forms.Panel
+  $tr.AccessibleRole = 'ProgressBar'; $tr.AccessibleName = 'تقدم العملية'
   foreach ($c in @($lb, $tr)) { [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance').SetValue($c, $true, $null) }
   $tr.Add_Paint({
     param($s, $e)
@@ -3576,7 +3643,7 @@ $logPanel = New-Object System.Windows.Forms.Panel
 $logPanel.Dock = 'Fill'; $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 4), (S 4))
 $logPanel.BackColor = $Theme.BgElevated
 $logBox = New-Object System.Windows.Forms.RichTextBox
-$logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
+$logBox.AccessibleName = 'السجل'; $logBox.Dock = 'Fill'; $logBox.RightToLeft = 'No'; $logBox.BorderStyle = 'None'; $logBox.Font = $CaptionFont
 $logBox.DetectUrls = $false; $logBox.HideSelection = $true
 $logBox.Add_Resize({ if ($this.IsHandleCreated) { Show-LogEnd } })
 $logBox.Add_HandleCreated({
@@ -3595,7 +3662,7 @@ $gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5))
 $gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
-  $sp.Dock = $Dock; $sp.Height = (S 8)
+  $sp.Dock = $Dock; $sp.Height = (S 8); $sp.AccessibleName = 'فاصل يغير ارتفاع الجزء السفلي'
   $sp.BackColor = $Theme.BgSurface
   $sp.Add_Paint({
     param($s, $e)
@@ -3747,6 +3814,21 @@ $miLang.Add_Click({ Safe {
   $script:Restart = $true
   $form.Close()
 } })
+# تغيير التباين العالي والبرنامج مفتوح: يُسأل المستخدم بعد انتهاء العملية الجارية وإغلاق النوافذ الفرعية
+$contrastTimer = New-Object System.Windows.Forms.Timer; $contrastTimer.Interval = 1000
+$contrastTimer.Add_Tick({ Safe {
+  if ($script:Closing) { $contrastTimer.Stop(); return }
+  if ($script:Busy -or -not $form.CanFocus) { return }
+  $contrastTimer.Stop()
+  $now = Get-ContrastKey
+  if ($now -eq $script:ContrastKey) { return }
+  $script:ContrastKey = $now
+  if (Ask-YesNo 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟') {
+    $script:Restart = $true
+    $form.Close()
+  }
+} })
+if (-not $env:XQ55_PREVIEW) { $form.Add_SystemColorsChanged({ $contrastTimer.Stop(); $contrastTimer.Start() }) }
 $btnView.Add_Click({ $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height))) })
 $miIcons.Add_CheckedChanged({ Safe {
   $script:ViewOpts.Icons = $miIcons.Checked; Save-ViewOpts

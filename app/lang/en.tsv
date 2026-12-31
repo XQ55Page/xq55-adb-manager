@@ -509,3 +509,18 @@
 "تعذر التأكد من توقيع Google على الملف $f فلم يستعمله البرنامج."	"The Google signature on $f could not be verified, so the program did not use it."
 'تعذر ضبط اسم البرنامج وأيقونته في شريط المهام: '	'Could not set the program name and icon on the taskbar: '
 "فشل تنزيل أداة ADB: $why`r`n`r`n$need"	"The ADB tool could not be downloaded: $why`r`n`r`n$need"
+'أيقونة النوع'	'Type icon'
+'أيقونة التطبيق'	'App icon'
+'مسار المجلد في الجهاز'	'Folder path on the device'
+'المكان'	'Place'
+'التطبيقات التي تحتاج انتباهك'	'Apps that need your attention'
+'نتيجة الفحص'	'Check result'
+'قائمة التطبيقات'	'App list'
+'الجهاز'	'Device'
+'التطبيقات المعروضة'	'Shown apps'
+'بحث'	'Search'
+'أمر للجهاز بعد adb shell'	'Device command after adb shell'
+'السجل'	'Log'
+'تقدم العملية'	'Operation progress'
+'فاصل يغير ارتفاع الجزء السفلي'	'Divider that changes the height of the lower part'
+'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟'	'The Windows contrast setting has changed. Restart the program now to use its colors?'
