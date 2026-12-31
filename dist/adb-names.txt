@@ -23,7 +23,7 @@ PASS  nothing new is sent after the stop
         req host:version
         req host-serial:XQ55DEMO0001:features
         req host:tport:serial:XQ55DEMO0001
-        req shell:ls -la '/sdcard/XQ55 Test/' 2>&1
+        req shell:ls -la '/sdcard/XQ55 Test/' 2>&1; echo; echo XQEND
         req host:version
         req host-serial:XQ55DEMO0001:features
         req host:tport:serial:XQ55DEMO0001
