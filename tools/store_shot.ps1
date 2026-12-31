@@ -10,7 +10,7 @@ function Save-Shot($frm, [string]$Path) {
   if ($Path -match '_clean\.png$') {
     if (-not ('XqPos' -as [type])) { Add-Type -Name XqPos -Namespace '' -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);' }
     # 0x0400 يمنع ويندوز من تصغير النافذة إلى حجم الشاشة
-    [void][XqPos]::SetWindowPos($frm.Handle, [IntPtr]::Zero, 0, 0, 2560, 1600, 0x0414)
+    [void][XqPos]::SetWindowPos($frm.Handle, [IntPtr]::Zero, 0, 0, 3216, 1908, 0x0414)
     for ($k = 0; $k -lt 10; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
   }
   $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
