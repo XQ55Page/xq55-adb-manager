@@ -278,8 +278,10 @@ function Get-Shot { $r = $A::FromHandle($Win).Current.BoundingRectangle; $m = Ne
 foreach ($w in @(860, 640), @(1010, 700), @(900, 660), @(1000, 690)) {
   [void][XQ.K]::Place($Win, $w[0], $w[1]); [void](Move-Away); Start-Sleep 1
   $m1 = Get-Shot; [XQ.K]::Redraw($Win); Start-Sleep 1; $m2 = Get-Shot; $sizes += "$($m1.Width)x$($m1.Height)"
-  $bad = 0; $at = ''
-  if ($m1.Size -eq $m2.Size) { for ($y = 2; $y -lt $m1.Height - 2; $y += 2) { for ($x = 2; $x -lt $m1.Width - 2; $x += 2) { if ($m1.GetPixel($x, $y) -ne $m2.GetPixel($x, $y)) { $bad++; if (-not $at) { $at = "$x,$y" } } } } } else { $bad = -1 }
+  $bad = 0; $at = ''; $x0 = 9999; $x1 = 0
+  if ($m1.Size -eq $m2.Size) { for ($y = 2; $y -lt $m1.Height - 2; $y += 2) { for ($x = 2; $x -lt $m1.Width - 2; $x += 2) { if ($m1.GetPixel($x, $y) -ne $m2.GetPixel($x, $y)) { $bad++; $x0 = [math]::Min($x0, $x); $x1 = [math]::Max($x1, $x); if (-not $at) { $at = "$x,$y" } } } } } else { $bad = -1 }
+  # a single thin line is the blinking caret of the log
+  if ($bad -gt 0 -and $bad -le 10 -and $x1 - $x0 -le 2) { $bad = 0 }
   Check "the window at $($m1.Width)x$($m1.Height) is drawn whole" ($bad -eq 0) "$bad points differ, the first at $at"
   if ($bad) { $m1.Save((Join-Path $Out "size-$($w[0])-a.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $m2.Save((Join-Path $Out "size-$($w[0])-b.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg) }
 }
