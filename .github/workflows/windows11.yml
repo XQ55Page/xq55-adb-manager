@@ -15,7 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm, windows-latest]
-        part: [keys, windows]
+        # keys: the published package. fixed: the same with the program file of this branch, twice
+        part: [keys, fixed, fixed2, windows]
+        exclude:
+          - {os: windows-latest, part: fixed2}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -41,10 +44,11 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-machine.ps1
       - name: Real keys and clicks, and the upgrade
-        if: startsWith(matrix.part, 'keys')
+        if: matrix.part != 'windows'
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
+          $src = ''; if ('${{ matrix.part }}' -like 'fixed*') { $src = (Resolve-Path app\XQ55_ADB_Manager.ps1).Path }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Source "$src" -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
           exit $LASTEXITCODE
       - name: The direction of the log lines
         if: always() && matrix.part == 'windows'
@@ -57,8 +61,15 @@ jobs:
         if: always() && matrix.part == 'windows'
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1
+          'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
+          'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1
           exit $LASTEXITCODE
+      - name: The program file of this branch for the next steps
+        if: matrix.part == 'windows'
+        shell: powershell
+        run: |
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Form.ps1 "$env:PKG\files\" -Force
+          pwsh -NoProfile -File tools\make-en.ps1 -Out "$env:PKG\files\XQ55_ADB_Manager_EN.ps1"
       - name: The language and dropped files
         if: always() && matrix.part == 'windows'
         shell: powershell

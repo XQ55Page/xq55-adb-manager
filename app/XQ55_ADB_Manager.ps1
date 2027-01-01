@@ -3387,7 +3387,13 @@ $Tip.Add_Draw({
   Draw-Text $e.Graphics $e.ToolTipText $TipFont $r $Theme.TextOnElevated 'Auto'
 })
 # الشرح نفسه وصف يقرؤه قارئ الشاشة
-function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text); $c.AccessibleDescription = $Text } }
+function Set-Tip($Controls, [string]$Text) {
+  foreach ($c in @($Controls)) {
+    # في ويندوز 11 قد يغطي الشرح الزر التالي ويأخذ نقرته، فيختفي فور خروج المؤشر من زره
+    if (-not $c.AccessibleDescription) { $c.Add_MouseLeave({ $Tip.Active = $false; $Tip.Active = $true }) }
+    $Tip.SetToolTip($c, $Text); $c.AccessibleDescription = $Text
+  }
+}
 
 # أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
 function Get-UiIcon([string]$Name) {

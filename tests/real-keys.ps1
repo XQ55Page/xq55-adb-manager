@@ -1,6 +1,6 @@
 ﻿# On Windows: the published package is driven with real keys and clicks, from a folder with an Arabic name and a space.
 # A small stand-in for adb.exe plays the phone: it keeps its state in files and writes every command it gets.
-param([Parameter(Mandatory = $true)][string]$Zip, [Parameter(Mandatory = $true)][string]$OldZip, [Parameter(Mandatory = $true)][string]$Out)
+param([Parameter(Mandatory = $true)][string]$Zip, [Parameter(Mandatory = $true)][string]$OldZip, [Parameter(Mandatory = $true)][string]$Out, [string]$Source = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms, System.Drawing
 Add-Type -Namespace XQ -Name K -UsingNamespace System.Text, System.Collections.Generic -MemberDefinition @'
@@ -110,6 +110,7 @@ function Open-Package([string]$File) {
   return $bat
 }
 $old = Open-Package $OldZip; $new = Open-Package $Zip
+if ($Source) { Copy-Item $Source (Join-Path $new 'files\XQ55_ADB_Manager.ps1') -Force; 'the program file is the one from the source' }
 # the real adb of the package must start on this Windows
 $real = & (Join-Path $new 'files\platform-tools\adb.exe') version | Select-Object -First 1
 Check 'the real adb.exe of the package starts' ($real -like 'Android Debug Bridge*') $real
@@ -243,6 +244,7 @@ foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
   $ok = Wait-For { -not (Test-Path (Join-Path $fake "removed-$app")) } 20; Start-Sleep 4
   Check "undo: $app is back" ([bool]$ok)
 }
+Check 'no hint of a button takes a click' (-not @($Missed | Where-Object { $_ -like '*tooltips*' }).Count) ($Missed -join '; ')
 Check 'undo: nothing else was touched' (-not @(Get-ChildItem $fake -Filter 'removed-*').Count)
 Shot 'end'; [IO.File]::WriteAllText((Join-Path $Out 'log.txt'), (Log)); Copy-Item (Join-Path $fake 'calls.txt') $Out
 Out-Report

@@ -30,6 +30,8 @@ $f.Show(); $f.Activate()
 function Pump([int]$Ms) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.ElapsedMilliseconds -lt $Ms) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 10 } }
 function To($C, [int]$X, [int]$Y) { $p = $C.PointToScreen((New-Object System.Drawing.Point($X, $Y))); [void][XQ.H]::SetCursorPos($p.X, $p.Y); [XQ.H]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); return $p }
 $fail = 0; $seen = 0
+# hints open only in the active window
+[void](To $f 5 290); Pump 300; [XQ.H]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.H]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 500
 foreach ($wait in 30, 100, 250, 600) {
   [void](To $a 150 10); Pump 300; [void](To $a 150 20); Pump 1500
   # where the hint is drawn over B
@@ -37,9 +39,10 @@ foreach ($wait in 30, 100, 250, 600) {
   if ($over) { $seen++ } else { $over = @(230, 30) }
   $n = $script:Hits; $p = To $b $over[0] $over[1]; Pump $wait
   $c = [XQ.H]::At($p.X, $p.Y); [XQ.H]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 60; [XQ.H]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 400
-  if ($script:Hits -eq $n + 1) { "PASS  a click $wait ms after moving reaches the button, over the hint: $([bool]$seen), under the pointer: $c" } else { $fail++; "FAIL  a click $wait ms after moving is lost, under the pointer: $c" }
+  if ($script:Hits -eq $n + 1) { "PASS  a click $wait ms after moving reaches the button, under the pointer: $c" } else { $fail++; "FAIL  a click $wait ms after moving is lost, under the pointer: $c" }
   [void](To $f 5 290); Pump 700
 }
-"hint seen over the button $seen times of 4"; $f.Close(); "failed: $fail"
+if ($seen -lt 4) { $fail++; "FAIL  the hint was over the button only $seen times of 4, so this says nothing" } else { 'PASS  the hint was over the button every time' }
+$f.Close(); "failed: $fail"
 if ($fail) { exit 1 }
 exit 0
