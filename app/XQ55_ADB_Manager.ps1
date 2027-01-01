@@ -3202,7 +3202,7 @@ function Get-LayoutFaults {
   $l = [math]::Min($g.Left, $a.Left); $r = [math]::Max($g.Right, $a.Right)
   if ($t.Left -ne $b.Left -or $t.Left -ne $l -or $t.Right -ne $b.Right -or $t.Right -ne $r) { $bad += "edges $t $b $l $r" }
   if ($t.Left -ne $form.ClientSize.Width - $t.Right) { $bad += "margins $t in $($form.ClientSize)" }
-  if ($g.Height -lt (S 180)) { $bad += "list height $($g.Height)" }
+  if ($g.Height -lt (S 110)) { $bad += "list height $($g.Height)" }
   if ($b.Bottom -gt $form.DisplayRectangle.Bottom) { $bad += "bottom $b in $($form.DisplayRectangle)" }
   return $bad
 }
@@ -3825,7 +3825,7 @@ function Layout-Window([int]$CW, [int]$CH) {
     Flip-Controls $actionsTable.Controls $WS
     $usedH = 0
     # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
-    $least = [math]::Max((S 200), $actH + (S 32)); $minGrid = [math]::Max((S 300), $least)
+    $least = [math]::Max((S 130), $actH + (S 32)); $minGrid = [math]::Max((S 300), $least)
   } else {
     $aw.Dock = 'Bottom'
     $aw.Padding = New-Pad $edge (S 4) $edge (S 4)
@@ -3835,7 +3835,7 @@ function Layout-Window([int]$CW, [int]$CH) {
     Flip-Controls $actionsTable.Controls $W
     $aw.Height = $actH + (S 16) + (S 8)
     $usedH = $aw.Height
-    $least = (S 200); $minGrid = (S 300)
+    $least = (S 130); $minGrid = (S 300)
   }
   $need = $others + $usedH + $least + (S 124)
   # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
