@@ -43,7 +43,7 @@ Check 'Ctrl and 0 return to the automatic size' ((Get-Saved) -eq 'auto' -and [ma
 Press '^{ADD}' 10
 $wr = $A::FromHandle($Win).Current.BoundingRectangle
 # the options button shows how far the content has moved; the list starts below the count line under it
-$below = 190
+$below = 235
 for ($i = 0; $i -lt 30; $i++) {
   $o = Get-Btn
   if ($o.Bottom + $below -lt $wr.Bottom - 20) { break }
@@ -52,12 +52,18 @@ for ($i = 0; $i -lt 30; $i++) {
 $x = [int]($wr.Left + $wr.Width / 2); $y = [int]($o.Bottom + $below)
 $el = $A::FromPoint((New-Object System.Windows.Point($x, $y)))
 "list: $($el.Current.ControlType.ProgrammaticName) $($el.Current.BoundingRectangle) window $wr options $o"
+# the search box takes the focus first, so the list receives it with the click
+[void][XQ.Win]::SetCursorPos($x, [int]($o.Top - 42)); Start-Sleep -Milliseconds 200
+[XQ.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 600
+"list focus before: $($A::FocusedElement.Current.ControlType.ProgrammaticName) $($A::FocusedElement.Current.Name)"
+$o = Get-Btn
 Check 'part of the list is visible' ($el.Current.BoundingRectangle.Bottom -gt $wr.Bottom - 12)
 [void][XQ.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
 [XQ.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
 $d = Get-Btn
 [XQ.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
 $u = Get-Btn
+"list focus after: $($A::FocusedElement.Current.ControlType.ProgrammaticName) $($A::FocusedElement.Current.Name)"
 Check 'a click does not move the window content' ($d.Top -eq $o.Top -and $u.Top -eq $o.Top) "$($o.Top) $($d.Top) $($u.Top)"
 Add-Type -AssemblyName System.Drawing
 $bm = New-Object System.Drawing.Bitmap([int]$wr.Width, [int]$wr.Height); $gr = [System.Drawing.Graphics]::FromImage($bm); $gr.CopyFromScreen([int]$wr.Left, [int]$wr.Top, 0, 0, $bm.Size)
