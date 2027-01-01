@@ -3637,7 +3637,7 @@ $miSize = New-Object System.Windows.Forms.ToolStripMenuItem('المقاس')
 function New-SizeItem([string]$Text, $Value, [string]$Keys = '') {
   $it = New-Object System.Windows.Forms.ToolStripMenuItem($Text)
   $it.Tag = $Value
-  if ($Keys) { $it.ShortcutKeyDisplayString = $Keys }
+  if ($Keys) { $it.ShortcutKeyDisplayString = [char]0x200E + $Keys + [char]0x200E }  # علامة اتجاه، فلا تنقلب + و - إلى اليسار
   # التغيير بعد إغلاق القائمة، فلا يتغير خطها وهي مفتوحة
   $it.Add_Click({ $script:PendingZoom = @{ V = $this.Tag }; $zoomTimer.Start() })
   return $it
@@ -3735,7 +3735,7 @@ function Layout-Top([int]$W) {
 
   # البحث والتصفية
   $y = 0
-  $filterW = (S 232); $cntW = (S 232); $bW = (S 140); $searchMin = (S 180)
+  $filterW = (S 232); $cntW = (S 232); $bW = Get-BtnMin @($btnAll, $btnNone, $btnView) (S 140); $searchMin = (S 180)
   if ($W -ge ($labelW + $searchMin + $filterW + 3 * $bW + $cntW)) {
     $searchW = $W - $labelW - $filterW - 3 * $bW - $cntW
     $x = $W - $labelW; Place $lblSearch $x $y $labelW
@@ -3814,7 +3814,7 @@ function Layout-Window([int]$CW, [int]$CH) {
   # سطر الأوامر: في العرض الضيق يختفي العنوان ويصغر الزر، فيبقى المكان لكتابة الأمر
   $wide = ($W -ge (S 480))
   $lblShell.Visible = $wide
-  $shellPanel.ColumnStyles[0].Width = 0; $shellPanel.ColumnStyles[2].Width = (S 88)
+  $shellPanel.ColumnStyles[0].Width = 0; $shellPanel.ColumnStyles[2].Width = Get-BtnMin @($bShell) (S 88)
   if ($wide) { $shellPanel.ColumnStyles[0].Width = (Get-TextW $lblShell.Text $UiFont) + (S 16); $shellPanel.ColumnStyles[2].Width = (S 152) }
   $topH = Layout-Top $W
   Flip-Controls $devicePanel.Controls $W; Flip-Controls $filterPanel.Controls $W
