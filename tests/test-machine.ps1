@@ -4,6 +4,8 @@ $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-
 Set-NetFirewallProfile -All -NotifyOnListen False
 Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: $($_.Name) [$($_.MainWindowTitle)]" }
 foreach ($n in 'WWAHost', 'CloudExperienceHostBroker', 'UserOOBEBroker', 'WebExperienceHostApp') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "closing $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
+# the machine starts "wsl --update" every 30 seconds, and its window takes the keys for a moment: run a program without a window in its place
+$w = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $w -Force | Out-Null; Set-ItemProperty $w Debugger "$env:SystemRoot\System32\rundll32.exe"
 # its desktop then opens the Start menu and a window of WSL: wait for them and close both
 Add-Type -AssemblyName System.Windows.Forms
 Start-Sleep 12

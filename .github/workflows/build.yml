@@ -367,6 +367,8 @@ jobs:
         shell: powershell
         run: |
           $ver = (Get-Content VERSION -Raw).Trim()
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\log-direction.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\windows-safety.ps1 -Root (Get-Location).Path -Package "pkg\XQ55_ADB_Manager_$ver" -Out "dist\windows-safety.txt"
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Check that no console window stays on screen
