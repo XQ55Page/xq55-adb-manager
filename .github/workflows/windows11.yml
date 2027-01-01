@@ -16,10 +16,7 @@ jobs:
       matrix:
         os: [windows-11-arm, windows-latest]
         # keys: the published package. fixed: the same with the program file of this branch
-        part: [keys, fixed, fixed2, fixed3, windows]
-        exclude:
-          - {os: windows-latest, part: fixed2}
-          - {os: windows-latest, part: fixed3}
+        part: [keys, fixed, windows]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

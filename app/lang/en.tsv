@@ -180,7 +180,7 @@
 'فشل التثبيت'	'Installing failed'
 "لم يكتمل التثبيت.`r`n`r`n"	"The installation did not finish.`r`n`r`n"
 'لم تحدد أي تطبيق لحفظه في القائمة.'	'No app selected to save in the list.'
-'قائمة نصية (*.txt)|*.txt'	'Text list (*.txt)|*.txt'
+'قائمة نصية|*.txt'	'Text list|*.txt'
 "حُفظت قائمة من $($pkgs.Count) تطبيق في $($dlg.FileName)"	"List saved in $($dlg.FileName). Number of apps: $($pkgs.Count)"
 'حمّل قائمة التطبيقات من الجهاز أولا.'	'Load the app list from the device first.'
 "القائمة فيها $($wanted.Count) حزمة، وُجد منها في الجهاز $found وحُددت."	"Packages in the list: $($wanted.Count). Found on the device and selected: $found."
@@ -294,7 +294,7 @@
 'تحديدها في القائمة'	'Select them in the list'
 'حفظ التقرير'	'Save report'
 "حُدد $marked تطبيق من نتيجة الفحص. راجعها ثم اختر الإجراء."	"Apps selected from the check result: $marked. Review them, then choose an action."
-'ملف نصي (*.txt)|*.txt'	'Text file (*.txt)|*.txt'
+'ملف نصي|*.txt'	'Text file|*.txt'
 'XQ55 فحص التطبيقات '	'XQ55 app check '
 "$AppName $AppVersion - فحص التطبيقات المشبوهة"	"$AppName $AppVersion - Suspicious apps check"
 "حُفظ تقرير الفحص: $($dlg.FileName)"	"Check report saved: $($dlg.FileName)"

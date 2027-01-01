@@ -248,6 +248,13 @@ Check 'permissions: the whole reply is in the log' ((Log).Contains('line60'))
 if (Get-Dialog 1) { To-Front $perm; Key 27 }
 Check 'permissions: Escape closes the window' (-not (Get-Dialog 1))
 
+# ---------- the names of the file types in the windows of Windows ----------
+foreach ($d in @('حفظ المحدد في ملف', 'save'), @('فتح قائمة محفوظة', 'open')) {
+  $q = Open-Dialog $d[0]; Start-Sleep 3; Shot "file-$($d[1])"
+  Check "the window to $($d[1]) a list opens" ($q -and [XQ.K]::Class($q) -eq '#32770'); To-Front $q; Key 27; Start-Sleep 1
+  while (($w = Get-Dialog 1)) { [XQ.K]::Close($w); Start-Sleep 1 }
+}
+
 # ---------- delete with a click, then undo ----------
 Select-App 'com.xq55demo.three'; $q = Open-Dialog 'حذف'; To-Front $q; Shot 'delete-three'; Click-El (Find-In $q 'حذف')
 $ok = Wait-For { Test-Path (Join-Path $fake 'removed-com.xq55demo.three') } 20; Start-Sleep 4

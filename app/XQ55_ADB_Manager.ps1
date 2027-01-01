@@ -2237,7 +2237,7 @@ function Save-List {
   $pkgs = @(Get-SelectedPackages)
   if ($pkgs.Count -eq 0) { Show-Info 'لم تحدد أي تطبيق لحفظه في القائمة.' 'Warning'; return }
   $dlg = New-Object System.Windows.Forms.SaveFileDialog
-  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  $dlg.Filter = 'قائمة نصية|*.txt'
   $dlg.FileName = 'XQ55_List.txt'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
   [IO.File]::WriteAllLines($dlg.FileName, [string[]]($pkgs | ForEach-Object { $_.Package }), (New-Object System.Text.UTF8Encoding($false)))
@@ -2247,7 +2247,7 @@ function Save-List {
 function Load-List {
   if ($Table.Rows.Count -eq 0) { Show-Info 'حمّل قائمة التطبيقات من الجهاز أولا.' 'Warning'; return }
   $dlg = New-Object System.Windows.Forms.OpenFileDialog
-  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  $dlg.Filter = 'قائمة نصية|*.txt'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
   $wanted = New-Object 'System.Collections.Generic.HashSet[string]'
   foreach ($l in [IO.File]::ReadAllLines($dlg.FileName)) { $x = $l.Trim(); if ($x -and -not $x.StartsWith('#')) { [void]$wanted.Add($x) } }
@@ -2679,7 +2679,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   } })
   $bSaveR.Add_Click({ Safe {
     $dlg = New-Object System.Windows.Forms.SaveFileDialog
-    $dlg.Filter = 'ملف نصي (*.txt)|*.txt'; $dlg.FileName = 'XQ55 فحص التطبيقات ' + (Get-Date -Format 'yyyy-MM-dd') + '.txt'
+    $dlg.Filter = 'ملف نصي|*.txt'; $dlg.FileName = 'XQ55 فحص التطبيقات ' + (Get-Date -Format 'yyyy-MM-dd') + '.txt'
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $t = @("$AppName $AppVersion - فحص التطبيقات المشبوهة", (Get-Date -Format 'yyyy-MM-dd HH:mm'), $head, '')
     foreach ($it in $Res) { $t += "[$($ScanLevelText[[int]$it.Level])] $($it.Label) - $($it.Package)"; $t += ($it.Why -split "`r`n" | ForEach-Object { "  $_" }); $t += '' }
