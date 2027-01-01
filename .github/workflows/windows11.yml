@@ -15,10 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm, windows-latest]
-        part: [keys, keys2, keys3, windows]
-        exclude:
-          - {os: windows-latest, part: keys2}
-          - {os: windows-latest, part: keys3}
+        part: [keys, windows]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -55,6 +52,12 @@ jobs:
         run: |
           'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
           'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1
+          exit $LASTEXITCODE
+      - name: A click where a hint lies
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1
           exit $LASTEXITCODE
       - name: The language and dropped files
         if: always() && matrix.part == 'windows'

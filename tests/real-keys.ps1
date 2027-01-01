@@ -25,8 +25,11 @@ public static string Class(IntPtr h) { StringBuilder s = new StringBuilder(200);
 public static List<IntPtr> Windows(int pid) { List<IntPtr> r = new List<IntPtr>(); EnumWindows(delegate(IntPtr h, IntPtr l) { uint p; GetWindowThreadProcessId(h, out p); string c = Class(h); if (p == pid && IsWindowVisible(h) && (c == "#32770" || c.StartsWith("WindowsForms10.Window"))) r.Add(h); return true; }, IntPtr.Zero); return r; }
 public static string Text(IntPtr h) { int n = (int)SendMessageW(h, 0x0E, IntPtr.Zero, IntPtr.Zero); StringBuilder s = new StringBuilder(n + 2); SendMessageW(h, 0x0D, (IntPtr)(n + 1), s); return s.ToString(); }
 public static string RichText(IntPtr top) { string best = ""; EnumChildWindows(top, delegate(IntPtr h, IntPtr l) { if (Class(h).ToUpperInvariant().Contains("RICHEDIT")) { string t = Text(h); if (t.Length > best.Length) best = t; } return true; }, IntPtr.Zero); return best; }
+[StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
+[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
+public static string Under = "";
 public static void Close(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
-public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); PT p; p.X = x; p.Y = y; Under = Class(WindowFromPoint(p)); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 public static void Down(byte k) { keybd_event(k, 0, 0, UIntPtr.Zero); }
 public static void Up(byte k) { keybd_event(k, 0, 2, UIntPtr.Zero); }
 '@
@@ -131,9 +134,9 @@ function Click-El($E) { $r = $E.Current.BoundingRectangle; [XQ.K]::Click([int]($
 function Click-Main([string]$Name) { To-Front $script:Win; $e = Find-In $script:Win $Name; if (-not $e) { throw "No button: $Name" }; Click-El $e }
 # a window of the test machine can open at the very moment of a click and take it: then click once more, and say so
 function Open-Dialog([string]$Button) {
-  $t = (Get-Date).ToString('HH:mm:ss.fff'); Click-Main $Button; $q = Get-Dialog 5
+  $t = (Get-Date).ToString('HH:mm:ss.fff'); Click-Main $Button; $under = [XQ.K]::Under; $q = Get-Dialog 5
   if (-not $q) {
-    $p = 0; $fg = [XQ.K]::GetForegroundWindow(); $script:Missed += "click on $Button at $t was not taken, in front: $([XQ.K]::Class($fg)), the program: $($fg -eq $script:Win)"
+    $p = 0; $fg = [XQ.K]::GetForegroundWindow(); $script:Missed += "click on $Button at $t was not taken, under the pointer: $under, in front: $([XQ.K]::Class($fg)), the program: $($fg -eq $script:Win)"
     Shot "missed-$($script:Missed.Count)"; Click-Main $Button; $q = Get-Dialog 5
   }
   return $q
