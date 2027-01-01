@@ -69,7 +69,11 @@ $me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
 $owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId
 $win = $A::FromHandle($owner.MainWindowHandle); $wr = $win.Current.BoundingRectangle
 $lr = @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'RichEdit' })[0].Current.BoundingRectangle
-if ($lr.Width -lt 100) { throw 'the log was not found' }
+if ($lr.Width -lt 100) {
+  "window $wr"; @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) | Where-Object { $_.Current.ClassName -match 'RichEdit|BUTTON' } | ForEach-Object { "$($_.Current.ClassName) [$($_.Current.Name)] $($_.Current.BoundingRectangle) off $($_.Current.IsOffscreen)" }
+  try { [void](Find-Name 'XQ55 shows the screen' 1) } catch { 'screen above' }
+  throw 'the log was not found'
+}
 function Move-To([double]$X, [double]$Y) { [void][XQ.Mouse]::SetCursorPos([int]$X, [int]$Y); [XQ.Mouse]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
 foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @('log', ($lr.X + $lr.Width / 2), ($lr.Y + $lr.Height / 2))) {
   Move-To ($from.X + 60) ($from.Y + 60); [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400

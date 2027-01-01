@@ -151,6 +151,12 @@ function Test-SameFiles($X, $Y) { return ($X.Count -gt 0 -and $X.Count -eq $Y.Co
 "Windows: $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version) $env:PROCESSOR_ARCHITECTURE, PowerShell $($PSVersionTable.PSVersion)"
 "package: $new"
 
+function Out-Report {
+  foreach ($f in (Get-ChildItem $Out -Filter '*.jpg')) { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); for ($i = 0; $i -lt $t.Length; $i += 4000) { "SHOT $($f.BaseName) " + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) } }
+  if ($script:fail) { '---- log'; Log; '---- last commands'; Get-Content (Join-Path $fake 'calls.txt') -Tail 40 }
+}
+trap { $script:fail++; "FAIL  $($_.Exception.Message)  line $($_.InvocationInfo.ScriptLineNumber)"; Shot "stop"; Out-Report; exit 1 }
+
 # ---------- the version before: a size is chosen, an app is deleted ----------
 Start-Program $old
 [System.Windows.Forms.SendKeys]::SendWait('^{ADD}')
@@ -217,7 +223,7 @@ if (Get-Dialog 1) { To-Front $perm; Key 27 }
 Check 'permissions: Escape closes the window' (-not (Get-Dialog 1))
 
 # ---------- delete with a click, then undo ----------
-Select-App 'com.xq55demo.three'; Click-Main 'حذف'; $q = Get-Dialog; To-Front $q; Click-El (Find-In $q 'حذف')
+Select-App 'com.xq55demo.three'; Click-Main 'حذف'; $q = Get-Dialog; To-Front $q; Shot 'delete-three'; Click-El (Find-In $q 'حذف')
 $ok = Wait-For { Test-Path (Join-Path $fake 'removed-com.xq55demo.three') } 20; Start-Sleep 4
 Check 'delete: the button deletes, after a backup' ($ok -and (Test-Path (Join-Path $backups 'XQ55DEMO0001\com.xq55demo.three\base.apk')))
 foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
@@ -227,8 +233,8 @@ foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
 }
 Check 'undo: nothing else was touched' (-not @(Get-ChildItem $fake -Filter 'removed-*').Count)
 Shot 'end'; [IO.File]::WriteAllText((Join-Path $Out 'log.txt'), (Log)); Copy-Item (Join-Path $fake 'calls.txt') $Out
+Out-Report
 Stop-Program
-foreach ($f in (Get-ChildItem $Out -Filter '*.jpg')) { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); for ($i = 0; $i -lt $t.Length; $i += 4000) { "SHOT $($f.BaseName) " + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) } }
 "failed: $fail"
 if ($fail) { exit 1 }
 exit 0
