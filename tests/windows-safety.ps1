@@ -158,7 +158,7 @@ for ($i = 0; $i -lt [BitConverter]::ToUInt16($b, 4); $i++) {
   $png = [BitConverter]::ToUInt32($b, [BitConverter]::ToInt32($b, 18 + 16 * $i)) -eq 0x474E5089
   if ($png -ne ($w -eq 256)) { $wrongFmt += $w }
 }
-Check 'the icon has every size, PNG only at 256' (-not @(16, 20, 24, 32, 40, 48, 64, 256 | Where-Object { $sizes -notcontains $_ }).Count -and -not $wrongFmt.Count) ($wrongFmt -join ',')
+Check 'the icon has every size, PNG only at 256' (-not @(16, 20, 24, 30, 32, 36, 40, 48, 64, 128, 256 | Where-Object { $sizes -notcontains $_ }).Count -and -not $wrongFmt.Count) ($wrongFmt -join ',')
 
 # ---------- full paths ----------
 $bat = [IO.File]::ReadAllText("$Root/app/XQ55_ADB_Manager.bat")

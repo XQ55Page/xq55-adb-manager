@@ -71,6 +71,8 @@ if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) 
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
   [void](Find-Name 'إعادة التشغيل' 30); 'PASS  the program asks to restart'
+  Start-Sleep 1; $fo = $A::FocusedElement.Current.Name
+  if ($fo -cne 'لاحقا') { throw "The question does not start on the safe button: $fo" }; 'PASS  the question starts on the safe button'
   # The colors change while the question opens, so a click can miss: click again as long as the question is there
   for ($n = 1; $n -le 5; $n++) {
     try { $b = (Find-Name 'إعادة التشغيل' 5).Current.BoundingRectangle } catch { break }

@@ -2381,7 +2381,7 @@ function Show-Permissions([string]$Shot) {
   $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
   if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
   $f.ClientSize = New-Object System.Drawing.Size((S 640), (S 520))
-  $hint = New-RtlLabel 'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'
+  $hint = New-RtlLabel 'نقرة على المربع أو مفتاح المسافة يمنح الصلاحية أو يسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'
   $hint.Dock = 'None'; $hint.Font = $CaptionFont
   $hint.SetBounds((S 16), (S 8), (S 608), (S 48))
   $pg = New-Object System.Windows.Forms.DataGridView
@@ -2413,15 +2413,14 @@ function Show-Permissions([string]$Shot) {
     foreach ($x in (Get-AppPermissions $p.Package)) { [void]$pg.Rows.Add($x.Granted, $x.Name, $x.Perm) }
     if ($pg.Rows.Count -eq 0) { $hint.Text = 'هذا التطبيق لا يطلب صلاحيات يمكن التحكم فيها.' }
   }
-  $pg.Add_CellMouseClick({
-    param($s2, $e2)
-    if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 0) { return }
-    $perm = [string]$pg.Rows[$e2.RowIndex].Cells[2].Value
-    $now = ($pg.Rows[$e2.RowIndex].Cells[0].Value -eq $true)
+  $toggle = {
+    param([int]$Row)
+    $perm = [string]$pg.Rows[$Row].Cells[2].Value
+    $now = ($pg.Rows[$Row].Cells[0].Value -eq $true)
     if ($now) { $cmd = 'revoke' } else { $cmd = 'grant' }
     $r = Invoke-Adb "shell pm $cmd --user 0 $($p.Package) $perm"
     if ($r.Code -eq 0 -and -not $r.Err.Trim()) {
-      $pg.Rows[$e2.RowIndex].Cells[0].Value = -not $now
+      $pg.Rows[$Row].Cells[0].Value = -not $now
       if ($now) { Write-Log "سُحبت صلاحية $perm من $($p.Package)" } else { Write-Log "مُنحت صلاحية $perm لـ $($p.Package)" }
     } else {
       $msg = "لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text
@@ -2429,7 +2428,9 @@ function Show-Permissions([string]$Shot) {
       if ($h) { $msg += "`r`n`r`n$h" }
       Show-Info $msg 'Warning'
     }
-  })
+  }
+  $pg.Add_CellMouseClick({ param($s2, $e2) if ($e2.RowIndex -ge 0 -and $e2.ColumnIndex -eq 0) { Safe { & $toggle $e2.RowIndex } } })
+  $pg.Add_KeyDown({ param($s2, $e2) if ($e2.KeyCode -eq 'Space' -and $pg.CurrentRow) { $e2.Handled = $true; Safe { & $toggle $pg.CurrentRow.Index } } })
   $bClose = New-Btn 'إغلاق' $Theme.BgSecondary
   $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose

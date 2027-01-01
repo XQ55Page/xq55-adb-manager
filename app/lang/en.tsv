@@ -235,7 +235,7 @@
 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.'	'Tick one app only to see its permissions.'
 'التطبيق محذوف للمستخدم الحالي، فلا صلاحيات له الآن.'	'The app is deleted for the current user, so it has no permissions now.'
 "صلاحيات $($p.Label)"	"Permissions of $($p.Label)"
-'نقرة على المربع تمنح الصلاحية أو تسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'	'Click a box to grant or revoke the permission at once. The list shows the permissions the app requests and that can be controlled.'
+'نقرة على المربع أو مفتاح المسافة يمنح الصلاحية أو يسحبها فورا. الصلاحيات المعروضة هي التي يطلبها التطبيق ويمكن التحكم فيها.'	'Click a box or press Space to grant or revoke the permission at once. The list shows the permissions the app requests and that can be controlled.'
 'مسموح'	'Allowed'
 'الصلاحية'	'Permission'
 'الاسم في النظام'	'System name'
