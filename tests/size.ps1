@@ -65,6 +65,8 @@ $d = Get-Btn
 $u = Get-Btn
 "list focus after: $($A::FocusedElement.Current.ControlType.ProgrammaticName) $($A::FocusedElement.Current.Name)"
 Check 'a click does not move the window content' ($d.Top -eq $o.Top -and $u.Top -eq $o.Top) "$($o.Top) $($d.Top) $($u.Top)"
+for ($i = 0; $i -lt 30; $i++) { Press '{TAB}' 1; $k = Get-Btn; if ($k.Top -ne $u.Top) { break } }
+Check 'the Tab key brings the next part into view' ($k.Top -lt $u.Top) "$($u.Top) $($k.Top)"
 Add-Type -AssemblyName System.Drawing
 $bm = New-Object System.Drawing.Bitmap([int]$wr.Width, [int]$wr.Height); $gr = [System.Drawing.Graphics]::FromImage($bm); $gr.CopyFromScreen([int]$wr.Left, [int]$wr.Top, 0, 0, $bm.Size)
 $sm = New-Object System.Drawing.Bitmap($bm, 480, [int](480 * $wr.Height / $wr.Width)); $ms = New-Object IO.MemoryStream; $sm.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
