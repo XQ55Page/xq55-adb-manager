@@ -2,12 +2,14 @@ name: dbg
 on: { push: { branches: [dbg-ask] } }
 jobs:
   d:
-    runs-on: windows-2025
+    strategy: { fail-fast: false, matrix: { n: [1,2,3,4,5,6,7,8,9,10] } }
+    runs-on: windows-latest
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: |
           & 7z x -y dist\XQ55_ADB_Manager_1.57.7z -oui | Out-Null
           $fd = (Resolve-Path ui\XQ55_ADB_Manager_1.57\files).Path
-          Copy-Item app\XQ55_ADB_Manager.ps1 $fd -Force
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Form.ps1 $fd -Force
           powershell -NoProfile -ExecutionPolicy Bypass -File dbg.ps1 -Fd $fd
