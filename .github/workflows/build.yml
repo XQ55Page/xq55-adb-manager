@@ -75,6 +75,10 @@ jobs:
         shell: pwsh
         run: ./tests/running.ps1
 
+      - name: Check the size choices
+        shell: pwsh
+        run: ./tests/zoom.ps1
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -279,13 +283,13 @@ jobs:
           $ver = (Get-Content VERSION -Raw).Trim()
           $name = "XQ55_ADB_Manager_$ver"
           $shot = Join-Path (Resolve-Path dist) "preview_$ver.png"
-          Remove-Item dist\preview_*_access.txt -ErrorAction SilentlyContinue
+          Remove-Item dist\preview_*_access.txt, dist\preview_*_layout.txt, dist\preview_*_done.txt -ErrorAction SilentlyContinue
           Remove-Item $shot, ($shot -replace '\.png$', '_clean.png'), ($shot -replace '\.png$', '_explain.png'), ($shot -replace '\.png$', '_perms.png'), ($shot -replace '\.png$', '_risk.png'), ($shot -replace '\.png$', '_wifi.png'), ($shot -replace '\.png$', '_dev.png'), ($shot -replace '\.png$', '_narrow.png'), ($shot -replace '\.png$', '_metrics.txt') -ErrorAction SilentlyContinue
           $env:XQ55_PREVIEW = $shot
           $env:XQ55_WA = '1920x1032'
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
-          while (-not (Test-Path ($shot -replace '\.png$', '_wifi.png')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          while (-not (Test-Path ($shot -replace '\.png$', '_done.txt')) -and -not (Test-Path ($shot -replace '\.png$', '_error.txt')) -and $t -lt 180) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           # نفس البرنامج بمعامل 150% لمحاكاة شاشة FHD بتكبير 150%
           $shot2 = Join-Path (Resolve-Path dist) "preview_${ver}_s150.png"
@@ -293,7 +297,7 @@ jobs:
           $env:XQ55_PREVIEW = $shot2; $env:XQ55_SCALE = '1.5'
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
-          while (-not (Test-Path ($shot2 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          while (-not (Test-Path ($shot2 -replace '\.png$', '_done.txt')) -and $t -lt 180) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           # الواجهة الإنجليزية
           $shot3 = Join-Path (Resolve-Path dist) "preview_${ver}_en.png"
@@ -302,7 +306,7 @@ jobs:
           $env:XQ55_PREVIEW = $shot3; $env:XQ55_LANG = 'en'
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
-          while (-not (Test-Path ($shot3 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          while (-not (Test-Path ($shot3 -replace '\.png$', '_done.txt')) -and $t -lt 180) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Remove-Item Env:XQ55_LANG
           # التباين العالي بألوان ثيم Aquatic
@@ -311,13 +315,19 @@ jobs:
           $env:XQ55_PREVIEW = $shot4; $env:XQ55_CONTRAST = '1'
           Start-Process -FilePath "pkg\$name\XQ55 ADB Manager.bat"
           $t = 0
-          while (-not (Test-Path ($shot4 -replace '\.png$', '_wifi.png')) -and $t -lt 120) { Start-Sleep 2; $t += 2 }
+          while (-not (Test-Path ($shot4 -replace '\.png$', '_done.txt')) -and $t -lt 180) { Start-Sleep 2; $t += 2 }
           Start-Sleep 3
           Remove-Item Env:XQ55_CONTRAST
           # كل عنصر يصل إليه التركيز في كل نافذة له اسم يقرؤه قارئ الشاشة
           $names = @(Get-ChildItem dist\preview_*_access.txt | ForEach-Object { Get-Content $_.FullName; Remove-Item $_.FullName })
           $names | Set-Content dist\access-names.txt -Encoding ascii
           if ($names.Count -lt 40 -or @($names | Where-Object { $_ -notmatch 'unnamed 0 ' }).Count) { $names; throw 'Controls without a name' }
+          # الترتيب عند خمسة عروض وأربعة مقاسات في كل تشغيل: لا تراكب ولا خروج عن الحافة ولا نص أعرض من زره
+          Remove-Item dist\preview_*_done.txt
+          $lay = @(Get-ChildItem dist\preview_*_layout.txt | ForEach-Object { Get-Content $_.FullName -Encoding UTF8; Remove-Item $_.FullName })
+          $lay | Set-Content dist\layout-check.txt -Encoding UTF8
+          $lay
+          if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 80) { Write-Host '::warning::Layout faults'; 'LAYOUT FAULTS' | Add-Content dist\layout-check.txt }
           Get-ChildItem dist
       - name: Connection diagnosis runs on Windows
         shell: powershell

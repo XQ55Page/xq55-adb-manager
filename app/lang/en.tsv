@@ -428,7 +428,7 @@
 'أيقونات التطبيقات مخفية، والقائمة تُحمَّل أسرع.'	'App icons are hidden, and the list loads faster.'
 'شرح التطبيق عند المرور عليه ظاهر.'	'The app explanation on hover is shown.'
 'شرح التطبيق عند المرور عليه مخفي.'	'The app explanation on hover is hidden.'
-'منه تختار لغة البرنامج، وإظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، وتتحقق من وجود إصدار أحدث. البرنامج يتذكر اختيارك.'	'Show or hide app icons and the app explanation on hover, choose the language, and check for a newer version. The program remembers your choice.'
+'منه تختار لغة البرنامج ومقاس ما بداخل النافذة، وإظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، وتتحقق من وجود إصدار أحدث. البرنامج يتذكر اختيارك.'	'Show or hide app icons and the app explanation on hover, choose the language and the size of what is inside the window, and check for a newer version. The program remembers your choice.'
 'الحذف يكون للمستخدم الحالي فقط، ويمكن استعادة التطبيق لاحقا من زر استعادة المحذوف.'	'Apps are deleted for the current user only, and can be brought back later with the Restore deleted button.'
 ' في أندرويد 17 إن رفض النظام الحذف يُعطَّل التطبيق بدلا منه.'	' On Android 17, if the system refuses to delete an app, it is disabled instead.'
 'استعادة'	'Restore'
@@ -535,3 +535,10 @@
 'التطبيقات التي تعمل الآن'	'Running apps'
 'يقرأ التطبيقات التي تعمل الآن في جهازك، ويعرضها في الجدول من الأكثر استعمالا للرام إلى الأقل مع أمان حذف كل منها. حدد ما تريد ثم اضغط إيقاف إجباري أو تعطيل أو حذف. القراءة قد تأخذ نصف دقيقة.'	'Reads the apps running on your device now and lists them from the most RAM to the least, with the delete safety of each. Select what you want, then press Force stop, Disable or Delete. Reading may take half a minute.'
 'لم يعط جهازك القياس المفصل، فالأرقام تقريبية وأعلى من الحقيقة، ولا يُعرف الخامل من التطبيقات.'	'Your device did not give the detailed measure, so the numbers are approximate and higher than the real ones, and idle apps are not marked.'
+'المقاس'	'Size'
+'نسبة يدوية'	'Manual percentage'
+'تلقائي حسب شاشتك'	'Automatic for your screen'
+'تكبير'	'Larger'
+'تصغير'	'Smaller'
+"المقاس: $([int][math]::Round($script:Zoom * 100))%"	"Size: $([int][math]::Round($script:Zoom * 100))%"
+"إصدار جديد: $latest"	"New version: $latest"

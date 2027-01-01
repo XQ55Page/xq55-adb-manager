@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.55
+# الإصدار 1.56
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.55'
+$AppVersion = '1.56'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -290,45 +290,96 @@ New-TaskbarTypes
 if ($script:Native) { try { [void][XQ55Native]::EnableDpiAwareness() } catch { } }
 # نافذة الأوامر التي فتحها ملف التشغيل تُخفى هنا، بدل تشغيل PowerShell مخفيا من البداية
 if ($script:Native) { try { [XQ55Native]::HideConsole() } catch { } }
-$Scale = 1.0
-try { $gd = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $gd.DpiX / 96.0; $gd.Dispose() } catch { }
-if ($env:XQ55_SCALE) { $Scale = [double]$env:XQ55_SCALE }
-$Scale = [math]::Max(1.0, [math]::Min(3.0, $Scale))
-# كل المقاسات مكتوبة لدقة 100% وتُضرب في معامل الشاشة
+# $Dpi دقة الشاشة، و$Zoom المقاس الذي يختاره المستخدم، و$Scale حاصل ضربهما
+$Dpi = 1.0; $Zoom = 1.0
+try { $gd = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Dpi = $gd.DpiX / 96.0; $gd.Dispose() } catch { }
+if ($env:XQ55_SCALE) { $Dpi = [double]$env:XQ55_SCALE }
+$Dpi = [math]::Max(1.0, [math]::Min(3.0, $Dpi)); $Scale = $Dpi
+# كل المقاسات مكتوبة لدقة 100% وتُضرب في المعامل
 function S([double]$v) { return [int][math]::Round($v * $Scale) }
-# استدارة الزوايا في البرنامج كله: 12 للبطاقات والصناديق والنوافذ، و8 للأزرار والحقول والقوائم، ولا تزيد على 16
-$RadiusCard = S 12
-$RadiusControl = S 8
-
-# شعار البرنامج بجانب الأزرار، يُحسب مقاسه بعد معرفة دقة الشاشة
+# مقاس النافذة نفسها يتبع دقة الشاشة وحدها، فلا تكبر عن الشاشة إن كبّر المستخدم ما بداخلها
+function SD([double]$v) { return [int][math]::Round($v * $Dpi) }
+$ZoomLevels = [ordered]@{ hd = 0.9; fhd = 1.0; qhd = 1.15; '4k' = 1.3 }
+# للاختبار فقط: XQ55_WA يحاكي مساحة عمل شاشة أخرى، مثل FHD بتكبير 150%
+function Get-ScreenArea([switch]$Full) {
+  if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { return (New-Object System.Drawing.Rectangle(0, 0, [int]$Matches[1], [int]$Matches[2])) }
+  $sc = [System.Windows.Forms.Screen]::PrimaryScreen
+  if ($form -and $form.IsHandleCreated) { $sc = [System.Windows.Forms.Screen]::FromControl($form) }
+  if ($Full) { return $sc.Bounds }
+  return $sc.WorkingArea
+}
+# فئة الشاشة من عرضها بعد قسمته على تكبير ويندوز
+function Get-ScreenClass([double]$Width) {
+  if ($Width -lt 1600) { return 'hd' }
+  if ($Width -lt 2200) { return 'fhd' }
+  if ($Width -lt 3000) { return 'qhd' }
+  return '4k'
+}
+# القيمة المحفوظة: auto أو فئة شاشة أو نسبة من 80 إلى 200، وما عداها يعد تلقائيا
+function ConvertTo-ZoomValue($Value) {
+  $n = 0
+  if ($ZoomLevels.Contains([string]$Value)) { return [string]$Value }
+  if ([int]::TryParse([string]$Value, [ref]$n) -and $n -ge 80 -and $n -le 200) { return $n }
+  return 'auto'
+}
+function Get-Zoom($Value, [double]$Width) {
+  if ($Value -is [int]) { return $Value / 100.0 }
+  if ($ZoomLevels.Contains([string]$Value)) { return $ZoomLevels[[string]$Value] }
+  # التلقائي لا ينزل عن 100%، فلا يصغر النص عما اختاره المستخدم في ويندوز
+  return [math]::Max(1.0, $ZoomLevels[(Get-ScreenClass $Width)])
+}
+# شعار البرنامج بجانب الأزرار، يُحسب مقاسه بعد معرفة المعامل
 $LogoPath = Join-Path $PSScriptRoot 'assets\xq55-adb.ico'
 $AppIcon = $null
 $LogoImage = $null
-if (Test-Path $LogoPath) {
+if (Test-Path $LogoPath) { try { $AppIcon = New-Object System.Drawing.Icon($LogoPath) } catch { } }
+function New-LogoImage {
   try {
-    $AppIcon = New-Object System.Drawing.Icon($LogoPath)
     $png = Join-Path $PSScriptRoot 'assets\xq55-32.png'
     $png256 = Join-Path $PSScriptRoot 'assets\xq55-256.png'
-    $ls = [int][math]::Round(32 * $Scale)
-    if ($ls -gt 32 -and (Test-Path $png256)) { $png = $png256 }
-    if (Test-Path $png) {
-      $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($png))
-      $tmp = [System.Drawing.Image]::FromStream($ms)
-      $LogoImage = New-Object System.Drawing.Bitmap($ls, $ls)
-      $lg = [System.Drawing.Graphics]::FromImage($LogoImage)
-      $lg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-      $lg.DrawImage($tmp, 0, 0, $ls, $ls); $lg.Dispose()
-      $tmp.Dispose(); $ms.Dispose()
-    }
-  } catch { }
+    $ls = S 32
+    if ($ls -ne 32 -and (Test-Path $png256)) { $png = $png256 }
+    if (-not (Test-Path $png)) { return $null }
+    $ms = New-Object IO.MemoryStream(,[IO.File]::ReadAllBytes($png))
+    $tmp = [System.Drawing.Image]::FromStream($ms)
+    $img = New-Object System.Drawing.Bitmap($ls, $ls)
+    $lg = [System.Drawing.Graphics]::FromImage($img)
+    $lg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $lg.DrawImage($tmp, 0, 0, $ls, $ls); $lg.Dispose()
+    $tmp.Dispose(); $ms.Dispose()
+    return $img
+  } catch { return $null }
 }
 
-# الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي
+# ما يتغير مع المعامل: الاستدارة والخطوط والأيقونات
 $Px = [System.Drawing.GraphicsUnit]::Pixel
-$UiFont      = New-Object System.Drawing.Font('Segoe UI', (14 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
-$CaptionFont = New-Object System.Drawing.Font('Segoe UI', (12 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
-$StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
-$MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), [System.Drawing.FontStyle]::Regular, $Px)
+function Set-ScaleValues {
+  # استدارة الزوايا في البرنامج كله: 12 للبطاقات والصناديق والنوافذ، و8 للأزرار والحقول والقوائم، ولا تزيد على 16
+  $script:RadiusCard = S 12; $script:RadiusControl = S 8
+  # الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي. القديمة لا يُتخلص منها هنا، فقد تكون قائمة مفتوحة تستعملها
+  $reg = [System.Drawing.FontStyle]::Regular
+  $script:UiFont      = New-Object System.Drawing.Font('Segoe UI', (14 * $Scale), $reg, $Px)
+  $script:CaptionFont = New-Object System.Drawing.Font('Segoe UI', (12 * $Scale), $reg, $Px)
+  $script:StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale), $reg, $Px)
+  $script:MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), $reg, $Px)
+  $script:TipFont = $script:UiFont
+  $script:IconCache = @{}
+  $script:LogoImage = New-LogoImage
+}
+# نافذة فرعية لا تتسع لها الشاشة بالمقاس المختار تُعرض بأكبر مقاس يتسع، فلا يخرج منها زر عن الشاشة
+$script:InFit = $false
+function Get-FitScale([int]$Width, [int]$Height) {
+  $a = Get-ScreenArea
+  return [math]::Min($Scale, [math]::Min(($a.Width - (SD 20)) / $Width, ($a.Height - (SD 48)) / $Height))
+}
+function Test-Fit([int]$Width, [int]$Height) { return ((Get-FitScale $Width $Height) -ge $Scale - 0.001) }
+function Invoke-Fit([int]$FitW, [int]$FitH, [scriptblock]$FitBlock) {
+  $fitOld = $script:Scale; $fitIn = $script:InFit
+  $script:Scale = Get-FitScale $FitW $FitH; $script:InFit = $true
+  Set-ScaleValues
+  try { & $FitBlock }
+  finally { $script:Scale = $fitOld; $script:InFit = $fitIn; Set-ScaleValues; if (-not $fitIn) { Do-Layout } }
+}
 
 function Set-TitleBar($frm) {
   # في التباين العالي يلون ويندوز شريط العنوان بنفسه
@@ -378,6 +429,9 @@ function Add-LogLine([string]$Line) {
   }
   $script:LogParas.Add($sb.ToString())
   while ($script:LogParas.Count -gt 800) { $script:LogParas.RemoveAt(0) }
+  Show-LogText
+}
+function Show-LogText {
   $fs = [int][math]::Round($logBox.Font.SizeInPoints * 2)
   # لون النص من رموز التصميم صراحة، حتى لا يأخذ لون النظام الافتراضي
   $lc = $logBox.ForeColor
@@ -742,7 +796,7 @@ function Complete-Op([string]$Title, [int]$Ok, [int]$Fail, [int]$Total) {
 $SettingsDir = Join-Path $env:APPDATA 'XQ55 ADB Manager'
 # خيارات العرض: أيقونات التطبيقات وشرح التطبيق عند المرور، مفعلة افتراضيا
 $OptionsFile = Join-Path $SettingsDir 'options.json'
-$script:ViewOpts = @{ Icons = $true; Tips = $true; AutoUpdate = $true; Lang = 'ar' }
+$script:ViewOpts = @{ Icons = $true; Tips = $true; AutoUpdate = $true; Lang = 'ar'; Zoom = 'auto' }
 if (-not $Rtl) { $script:ViewOpts.Lang = 'en' }
 try {
   if (-not $env:XQ55_PREVIEW -and (Test-Path $OptionsFile)) {
@@ -750,8 +804,13 @@ try {
     if ($null -ne $o.Icons) { $script:ViewOpts.Icons = [bool]$o.Icons }
     if ($null -ne $o.Tips) { $script:ViewOpts.Tips = [bool]$o.Tips }
     if ($null -ne $o.AutoUpdate) { $script:ViewOpts.AutoUpdate = [bool]$o.AutoUpdate }
+    if ($null -ne $o.Zoom) { $script:ViewOpts.Zoom = ConvertTo-ZoomValue $o.Zoom }
   }
 } catch { }
+if ($env:XQ55_ZOOM) { $script:ViewOpts.Zoom = ConvertTo-ZoomValue $env:XQ55_ZOOM }
+$Zoom = Get-Zoom $script:ViewOpts.Zoom ((Get-ScreenArea -Full).Width / $Dpi)
+$Scale = $Dpi * $Zoom
+Set-ScaleValues
 function Save-ViewOpts {
   try {
     New-Item -ItemType Directory -Force $SettingsDir | Out-Null
@@ -1617,6 +1676,7 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
   $danger = @($Pkgs | Where-Object { $_.Safety -eq $SafeNo })
   $warn = @($Pkgs | Where-Object { $_.Safety -eq $SafeWarn })
   if ($danger.Count -eq 0 -and $warn.Count -eq 0) { return $true }
+  if (-not (Test-Fit 640 560)) { return (Invoke-Fit 640 560 { Confirm-Risky $Pkgs $Title $Shot }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = $AppName
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -2086,6 +2146,7 @@ function Set-AllVisible([bool]$Value) {
 
 # ---------- نافذة Wi-Fi ----------
 function Show-WifiDialog([string]$PreviewPath = '') {
+  if (-not (Test-Fit 560 400)) { return (Invoke-Fit 560 400 { Show-WifiDialog $PreviewPath }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'الاتصال عبر Wi-Fi'
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -2210,6 +2271,7 @@ function Get-AppPermissions([string]$Pkg) {
   return ,$list
 }
 function Show-Permissions([string]$Shot) {
+  if (-not (Test-Fit 640 520)) { return (Invoke-Fit 640 520 { Show-Permissions $Shot }) }
   if (-not (Test-DeviceReady)) { return }
   $sel = @(Get-SelectedPackages)
   if ($sel.Count -ne 1) { Show-Info 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.' 'Warning'; return }
@@ -2414,6 +2476,7 @@ function Start-SuspiciousScan {
 }
 
 function Show-ScanResult($Res, [string]$Shot) {
+  if (-not (Test-Fit 900 620)) { return (Invoke-Fit 900 620 { Show-ScanResult $Res $Shot }) }
   $hi = @($Res | Where-Object { $_.Level -eq 3 }).Count; $md = @($Res | Where-Object { $_.Level -eq 2 }).Count
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'فحص التطبيقات المشبوهة'
@@ -2626,14 +2689,16 @@ function Invoke-PullItems($Items, [string]$Dest) {
 function Test-WritablePlace([string]$Path) { return ($Path -match '^/(sdcard|storage/emulated/0|storage/self/primary)(/|$)') }
 
 function Show-FileBrowser([string]$Shot) {
+  if (-not (Test-Fit 760 480)) { return (Invoke-Fit 760 480 { Show-FileBrowser $Shot }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'ملفات الجهاز'
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
   $f.Font = $UiFont; $f.BackColor = $Theme.BgSurface; $f.ForeColor = $Theme.TextOnSurface
   $f.StartPosition = 'CenterParent'; $f.MinimizeBox = $false
-  $f.MinimumSize = New-Object System.Drawing.Size((S 760), (S 480))
+  $area = Get-ScreenArea
+  $f.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 760), $area.Width), [math]::Min((S 480), $area.Height))
   if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
-  $f.ClientSize = New-Object System.Drawing.Size((S 1000), (S 640))
+  $f.ClientSize = New-Object System.Drawing.Size([math]::Min((S 1000), $area.Width - (SD 20)), [math]::Min((S 640), $area.Height - (SD 48)))
   $script:FbItems = @(); $script:FbPath = '/sdcard/'
 
   $lblPlace = New-RtlLabel 'المكان:'; $lblPlace.Dock = 'None'
@@ -2862,6 +2927,7 @@ $DevHelpText = @"
 "@
 
 function Show-DevHelp([string]$PreviewPath = '') {
+  if (-not (Test-Fit 640 440)) { return (Invoke-Fit 640 440 { Show-DevHelp $PreviewPath }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'تفعيل وضع المطوّر وتصحيح أخطاء USB'
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -3117,6 +3183,29 @@ function Get-Unnamed($Parent) {
     if ($c -isnot [System.Windows.Forms.DataGridView]) { Get-Unnamed $c }
   }
 }
+# للاختبار فقط: تراكب العناصر وخروجها عن الحافة، والنص الأعرض من زره، وحافتا الأجزاء
+function Get-LayoutFaults {
+  $bad = @()
+  foreach ($p in $devicePanel, $filterPanel, $actionsTable, $shellPanel) {
+    $ks = @($p.Controls | Where-Object { $_.Visible -and $_ -ne $mainOpBar })
+    for ($i = 0; $i -lt $ks.Count; $i++) {
+      $c = $ks[$i]; $n = [string]$c.AccessibleName; if ($c -is [System.Windows.Forms.Button]) { $n = $c.Text }
+      if ($c.Left -lt 0 -or $c.Top -lt 0 -or $c.Right -gt $p.ClientSize.Width -or $c.Bottom -gt $p.ClientSize.Height) { $bad += "outside [$n] $($c.Bounds) in $($p.ClientSize)" }
+      if ($c -is [System.Windows.Forms.Button] -and (Get-TextW $c.Text $c.Font) -gt $c.Width) { $bad += "text wider [$n] $($c.Width)" }
+      if ($c.Width -lt (S 40) -or $c.Height -lt (S 20)) { $bad += "small [$n] $($c.Size)" }
+      for ($j = $i + 1; $j -lt $ks.Count; $j++) { if ($c.Bounds.IntersectsWith($ks[$j].Bounds)) { $bad += "overlap [$n] $($c.Bounds) $($ks[$j].Bounds)" } }
+    }
+  }
+  # الحافتان: العليا والسفلى ومنطقة الجدول
+  $box = { param($c) $form.RectangleToClient($c.RectangleToScreen($c.ClientRectangle)) }
+  $t = & $box $topCard[1]; $b = & $box $bottomCard[1]; $g = & $box $gridCard[1]; $a = & $box $actionsCard[1]
+  $l = [math]::Min($g.Left, $a.Left); $r = [math]::Max($g.Right, $a.Right)
+  if ($t.Left -ne $b.Left -or $t.Left -ne $l -or $t.Right -ne $b.Right -or $t.Right -ne $r) { $bad += "edges $t $b $l $r" }
+  if ($t.Left -ne $form.ClientSize.Width - $t.Right) { $bad += "margins $t in $($form.ClientSize)" }
+  if ($g.Height -lt (S 180)) { $bad += "list height $($g.Height)" }
+  if ($b.Bottom -gt $form.DisplayRectangle.Bottom) { $bad += "bottom $b in $($form.DisplayRectangle)" }
+  return $bad
+}
 function Save-Shot($frm, [string]$Path) {
   if ($env:XQ55_PREVIEW) {
     $un = @(Get-Unnamed $frm)
@@ -3148,7 +3237,6 @@ function Save-Shot($frm, [string]$Path) {
 # شرح يظهر عند المرور بالفأرة، محاذى لليمين
 $Tip = New-Object System.Windows.Forms.ToolTip
 $Tip.OwnerDraw = $true; $Tip.AutoPopDelay = 20000; $Tip.InitialDelay = 400; $Tip.ReshowDelay = 150
-$TipFont = $UiFont
 $Tip.Add_Popup({
   param($s, $e)
   $t = $s.GetToolTip($e.AssociatedControl)
@@ -3167,7 +3255,6 @@ $Tip.Add_Draw({
 function Set-Tip($Controls, [string]$Text) { foreach ($c in @($Controls)) { $Tip.SetToolTip($c, $Text); $c.AccessibleDescription = $Text } }
 
 # أيقونات خطية من مجموعة Fluent UI System Icons من مايكروسوفت، بلون يدل على نوع العملية، تُحمَّل مرة واحدة بالمقاس المناسب للشاشة
-$script:IconCache = @{}
 function Get-UiIcon([string]$Name) {
   if ($script:IconCache.ContainsKey($Name)) { return $script:IconCache[$Name] }
   $img = $null
@@ -3209,14 +3296,14 @@ $DimAttr = New-Object System.Drawing.Imaging.ImageAttributes
 $dm = New-Object System.Drawing.Imaging.ColorMatrix
 $dm.Matrix33 = 0.35
 $DimAttr.SetColorMatrix($dm)
-function Set-BtnIcon($b, [string]$Name) { $b.Tag.Icon = Get-UiIcon $Name; $b.Invalidate() }
+function Set-BtnIcon($b, [string]$Name) { $b.Tag.IconName = $Name; $b.Tag.Icon = Get-UiIcon $Name; $b.Invalidate() }
 
 function New-Btn([string]$Text, $Back) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $Text; $b.BackColor = $Back; $b.ForeColor = (Get-OnColor $Back)
   $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
   $b.Margin = New-Object System.Windows.Forms.Padding(4)
-  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false; Icon = $null }
+  $b.Tag = @{ Fill = $Back; Hover = $false; Down = $false; Icon = $null; IconName = '' }
   $b.Add_MouseEnter({ $this.Tag.Hover = $true; $this.Invalidate() })
   $b.Add_MouseLeave({ $this.Tag.Hover = $false; $this.Tag.Down = $false; $this.Invalidate() })
   $b.Add_MouseDown({ $script:KbNav = $false; $this.Tag.Down = $true; $this.Invalidate() })
@@ -3287,14 +3374,12 @@ $form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = $UiRtl; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $Theme.BgSurface; $form.ForeColor = $Theme.TextOnSurface
 $form.KeyPreview = $true
-$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-# للاختبار فقط: محاكاة مساحة عمل شاشة أخرى، مثل FHD بتكبير 150%
-if ($env:XQ55_WA -match '^(\d+)x(\d+)$') { $wa = New-Object System.Drawing.Rectangle(0, 0, [int]$Matches[1], [int]$Matches[2]) }
-# المقاس المناسب لشاشة FHD بدقة 100%: 1440 في 900، ويكبر مع معامل الشاشة، ولا يتجاوز 92% من مساحة العمل
-$form.Size = New-Object System.Drawing.Size([math]::Min((S 1600), [int]($wa.Width * 0.92)), [math]::Min((S 960), [int]($wa.Height * 0.92)))
-$form.MinimumSize = New-Object System.Drawing.Size([math]::Min((S 640), $wa.Width), [math]::Min((S 640), $wa.Height))
+$wa = Get-ScreenArea
+# المقاس المناسب لشاشة FHD بدقة 100%، ويكبر مع دقة الشاشة وحدها، ولا يتجاوز 92% من مساحة العمل
+$form.Size = New-Object System.Drawing.Size([math]::Min((SD 1600), [int]($wa.Width * 0.92)), [math]::Min((SD 960), [int]($wa.Height * 0.92)))
+$form.MinimumSize = New-Object System.Drawing.Size([math]::Min((SD 560), $wa.Width), [math]::Min((SD 480), $wa.Height))
 # إذا كانت الشاشة أقصر من المقاس المثالي، مثل FHD بتكبير 125% أو 150%، تفتح النافذة مكبّرة لتستفيد من كل المساحة
-if ((S 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
+if ((SD 900) -gt [int]($wa.Height * 0.92) -and -not $env:XQ55_PREVIEW) { $form.WindowState = 'Maximized' }
 $form.StartPosition = 'CenterScreen'
 if ($AppIcon) { $form.Icon = $AppIcon }
 # نسخة متجر مايكروسوفت لها هويتها واختصارها، فلا تُكتب لها هذه الخصائص
@@ -3386,7 +3471,11 @@ function Set-FixedColumn([string]$Name, [string[]]$Values) {
   $col.MinimumWidth = [math]::Min($w, (S 20)); $col.Width = $w
   $col.Resizable = [System.Windows.Forms.DataGridViewTriState]::False
 }
-try {
+function Set-GridColumns {
+  $grid.ColumnHeadersHeight = (S 40)
+  $grid.Columns['Icon'].Width = (S 52)
+  $grid.Columns['Icon'].DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 4))
+  $grid.Columns['Package'].MinimumWidth = (S 240)
   Set-FixedColumn 'Sel' @()
   $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
   $grid.Columns['Icon'].Visible = $script:ViewOpts.Icons
@@ -3397,7 +3486,8 @@ try {
   Set-FixedColumn 'Backup' @('على الجهاز', 'على الكمبيوتر', 'على الجهاز والكمبيوتر')
   $grid.Columns['Label'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
   $grid.Columns['Package'].Resizable = [System.Windows.Forms.DataGridViewTriState]::True
-} catch { $script:GridError = $_.Exception.Message }
+}
+try { Set-GridColumns } catch { $script:GridError = $_.Exception.Message }
 
 $grid.Add_CurrentCellDirtyStateChanged({ if ($grid.IsCurrentCellDirty) { $grid.CommitEdit('CurrentCellChange') } })
 $grid.Add_CellValueChanged({
@@ -3526,8 +3616,31 @@ $miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontSty
 # اسم اللغة الأخرى مكتوب بلغتها، والتبديل يحفظ الاختيار ثم يعيد تشغيل البرنامج
 $miLang = New-Object System.Windows.Forms.ToolStripMenuItem('English')
 if (-not $Rtl) { $miLang.Text = 'العربية' }
-if ($script:StoreEdition) { [void]$viewMenu.Items.AddRange(@($miLang, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips)) }
-else { [void]$viewMenu.Items.AddRange(@($miLang, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto)) }
+# المقاس: تلقائي أو لفئة شاشة أو نسبة يدوية
+$miSize = New-Object System.Windows.Forms.ToolStripMenuItem('المقاس')
+function New-SizeItem([string]$Text, $Value, [string]$Keys = '') {
+  $it = New-Object System.Windows.Forms.ToolStripMenuItem($Text)
+  $it.Tag = $Value
+  if ($Keys) { $it.ShortcutKeyDisplayString = $Keys }
+  # التغيير بعد إغلاق القائمة، فلا يتغير خطها وهي مفتوحة
+  $it.Add_Click({ $script:PendingZoom = @{ V = $this.Tag }; $zoomTimer.Start() })
+  return $it
+}
+$miManual = New-Object System.Windows.Forms.ToolStripMenuItem('نسبة يدوية')
+foreach ($p in 80, 90, 100, 110, 125, 150, 175, 200) { [void]$miManual.DropDownItems.Add((New-SizeItem "$p%" $p)) }
+[void]$miSize.DropDownItems.AddRange(@((New-SizeItem 'تلقائي حسب شاشتك' 'auto' 'Ctrl+0'), (New-Object System.Windows.Forms.ToolStripSeparator),
+  (New-SizeItem 'HD  1280×720' 'hd'), (New-SizeItem 'FHD  1920×1080' 'fhd'), (New-SizeItem 'QHD  2560×1440' 'qhd'), (New-SizeItem '4K  3840×2160' '4k'),
+  (New-Object System.Windows.Forms.ToolStripSeparator), $miManual, (New-SizeItem 'تكبير' 'step:1' 'Ctrl++'), (New-SizeItem 'تصغير' 'step:-1' 'Ctrl+-')))
+function Set-SizeMenu {
+  foreach ($m in $miSize, $miManual) { $m.DropDown.Font = $UiFont; $m.DropDown.RightToLeft = $UiRtl; $m.DropDown.ShowCheckMargin = $true; $m.DropDown.ShowImageMargin = $false }
+  foreach ($it in @($miSize.DropDownItems) + @($miManual.DropDownItems)) {
+    if ($it -is [System.Windows.Forms.ToolStripMenuItem]) { $it.Checked = ($null -ne $it.Tag -and [string]$it.Tag -eq [string]$script:ViewOpts.Zoom) }
+  }
+  $miManual.Checked = ($script:ViewOpts.Zoom -is [int])
+}
+Set-SizeMenu
+if ($script:StoreEdition) { [void]$viewMenu.Items.AddRange(@($miLang, $miSize, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips)) }
+else { [void]$viewMenu.Items.AddRange(@($miLang, $miSize, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto)) }
 foreach ($c in @($lblSearch, $searchPanel, $cbFilter, $btnAll, $btnNone, $btnView, $lblCount)) { $c.Dock = 'None'; $filterPanel.Controls.Add($c) }
 
 $bDisable = New-Btn 'تعطيل' $Theme.BgSecondary
@@ -3575,9 +3688,15 @@ function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
   }
   return [int]($rows * $RowH)
 }
+# أقل عرض لأزرار الصف حتى يظهر نص كل زر كاملا
+function Get-BtnMin($ctrls, [int]$Least) {
+  $m = $Least
+  foreach ($c in $ctrls) { $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + (S 20)) }
+  return $m
+}
 function Layout-Top([int]$W) {
   $y = 0
-  $labelW = (S 72); $logoW = (S 48); $comboMin = (S 220); $btnMin = (S 144); $btnMax = (S 176)
+  $labelW = (S 72); $logoW = (S 48); $comboMin = (S 220); $btnMin = Get-BtnMin $topButtons (S 144); $btnMax = [math]::Max($btnMin, (S 176))
   $avail = $W - $labelW - $logoW
   Place $lblDev ($W - $labelW) $y $labelW
   $logoBox.SetBounds((S 4), ($y + (S 4)), ($logoW - (S 8)), ($RowH - (S 8)))
@@ -3612,79 +3731,184 @@ function Layout-Top([int]$W) {
     Place $lblCount 0 $y $cntW
     $y += $RowH
   } else {
-    $fw = [math]::Min($filterW, [math]::Max((S 160), [int](($W - $labelW) / 2)))
-    $searchW = $W - $labelW - $fw
+    if ($W -ge ($labelW + 2 * (S 160))) {
+      $fw = [math]::Min($filterW, [math]::Max((S 160), [int](($W - $labelW) / 2)))
+      $searchW = $W - $labelW - $fw
+      Place $cbFilter 0 $y $fw
+    } else { $searchW = $W - $labelW }
     Place $lblSearch ($W - $labelW) $y $labelW
     Place $searchPanel ($W - $labelW - $searchW) $y $searchW
-    Place $cbFilter 0 $y $fw
     $y += $RowH
-    $q = [int]($W / 4)
-    Place $btnAll ($W - $q) $y $q
-    Place $btnNone ($W - 2 * $q) $y $q
-    Place $btnView ($W - 3 * $q) $y $q
-    Place $lblCount 0 $y ($W - 3 * $q)
-    $y += $RowH
+    if ($W -lt ($labelW + 2 * (S 160))) { Place $cbFilter 0 $y $W; $y += $RowH }
+    $fb = @($btnAll, $btnNone, $btnView); $bm = Get-BtnMin $fb (S 120); $cw = (S 200)
+    if ($W -ge (3 * $bm + $cw)) {
+      $q = [math]::Max($bm, [int]($W / 4)); if ($W - 3 * $q -lt $cw) { $q = [int][math]::Floor(($W - $cw) / 3) }
+      for ($i = 0; $i -lt 3; $i++) { Place $fb[$i] ($W - ($i + 1) * $q) $y $q }
+      Place $lblCount 0 $y ($W - 3 * $q)
+      $y += $RowH
+    } else {
+      $y += Place-Grid $fb $y $W $bm 3
+      Place $lblCount 0 $y $W
+      $y += $RowH
+    }
   }
   $filterPanel.Height = $y
   return ($devicePanel.Height + $filterPanel.Height)
 }
 $script:InLayout = $false
+function New-Pad([int]$L, [int]$T, [int]$R, [int]$B) { return (New-Object System.Windows.Forms.Padding($L, $T, $R, $B)) }
 function Do-Layout {
-  if ($script:InLayout -or -not $form.IsHandleCreated -or $form.WindowState -eq 'Minimized') { return }
-  $W = $form.ClientSize.Width - (S 24) - (S 16)
-  if ($W -lt 200) { return }
+  if ($script:InLayout -or $script:InFit -or -not $form.IsHandleCreated -or $form.WindowState -eq 'Minimized') { return }
+  if ($form.ClientSize.Width -lt 200) { return }
   $script:InLayout = $true
   try {
-    $form.SuspendLayout()
-    # في النوافذ القصيرة تصغر الأسطر قليلا، فيتسع المكان للجدول
-    $dense = ($form.ClientSize.Height -lt (S 880))
-    if ($dense) { $script:RowH = (S 36) } else { $script:RowH = (S 40) }
-    $topH = Layout-Top $W
-    Flip-Controls $devicePanel.Controls $W; Flip-Controls $filterPanel.Controls $W
-    $topCard[0].Height = $topH + (S 16) + (S 16)
-    # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
-    $side = ($W -ge (S 1120))
-    $aw = $actionsCard[0]; $gw = $gridPanel
-    if ($side) {
-      $WS = (S 368)
-      $aw.Dock = 'Left'; $aw.Width = $WS + (S 16) + (S 16)
-      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 4), (S 4))
-      $gw.Padding = New-Object System.Windows.Forms.Padding((S 4), (S 4), (S 12), (S 4))
-      if (-not $Rtl) { $aw.Dock = 'Right'; $pd = $aw.Padding; $aw.Padding = $gw.Padding; $gw.Padding = $pd }
-      # في الشاشات القصيرة تقل ارتفاعات الأزرار كلها بالتساوي، فلا يختفي أي زر أسفل العمود
-      $rowWas = $script:RowH
-      $room = $form.ClientSize.Height - $topCard[0].Height - $mainGrip.Height - (S 124) - (S 32) - (S 8)
-      $script:RowH = [int][math]::Max((S 30), [math]::Min($rowWas, [math]::Floor($room / 8)))
-      $actH = Place-Grid $btns 0 $WS (S 176) 2
-      $actH += (S 8)
-      $actH += Place-Grid $extraBtns $actH $WS (S 176) 2
-      $script:RowH = $rowWas
-      Flip-Controls $actionsTable.Controls $WS
-      $usedH = 0
-      # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
-      $minGrid = [math]::Max((S 300), $actH + (S 32))
-    } else {
-      $aw.Dock = 'Bottom'
-      $aw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
-      $gw.Padding = New-Object System.Windows.Forms.Padding((S 12), (S 4), (S 12), (S 4))
-      $actH = Place-Grid $btns 0 $W (S 148) 5
-      $actH += Place-Grid $extraBtns $actH $W (S 148) 5
-      Flip-Controls $actionsTable.Controls $W
-      $aw.Height = $actH + (S 16) + (S 8)
-      $usedH = $aw.Height
-      $minGrid = (S 300)
+    # ظهور شريط التمرير يغير العرض، فيُعاد الحساب مرة واحدة
+    for ($pass = 0; $pass -lt 2; $pass++) {
+      $cw = $form.ClientSize.Width
+      $form.SuspendLayout()
+      try { $need = Layout-Window $cw $form.ClientSize.Height }
+      finally {
+        # إن ضاق الارتفاع عن كل الأجزاء تُمرَّر النافذة كلها، فلا يُقص زر ولا يتراكب شيء
+        if ($need -gt $form.ClientSize.Height) { $form.AutoScrollMinSize = New-Object System.Drawing.Size(0, $need) }
+        elseif ($form.AutoScroll) {
+          $form.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
+          $form.AutoScrollMinSize = [System.Drawing.Size]::Empty; $form.AutoScroll = $false
+        }
+        $form.ResumeLayout($true)
+      }
+      if ($form.ClientSize.Width -eq $cw) { break }
     }
-    # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
-    $free = $form.ClientSize.Height - $topCard[0].Height - $usedH - $bottomBox.Height - $mainGrip.Height
-    if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
-    # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
-    $rh = (S 44); if ($dense) { $rh = (S 36) }
-    if ($grid.RowTemplate.Height -ne $rh) {
-      $grid.RowTemplate.Height = $rh
-      foreach ($r in $grid.Rows) { $r.Height = $rh }
-    }
-    $form.ResumeLayout($true)
   } finally { $script:InLayout = $false }
+}
+# يضع الأجزاء كلها على حافتين واحدتين: النص والأزرار على بعد 24 من طرف النافذة، و16 في النوافذ الضيقة. ويعيد أقل ارتفاع يكفيها
+function Layout-Window([int]$CW, [int]$CH) {
+  $edge = (S 12); if ($CW -lt (S 700)) { $edge = (S 4) }
+  $W = $CW - 2 * $edge - (S 16)
+  # في النوافذ القصيرة تصغر الأسطر قليلا، فيتسع المكان للجدول
+  $dense = ($CH -lt (S 880))
+  if ($dense) { $script:RowH = (S 36) } else { $script:RowH = (S 40) }
+  $topCard[0].Padding = New-Pad $edge (S 12) $edge (S 4)
+  $bottomBox.Padding = New-Pad $edge (S 4) $edge (S 12)
+  $updBar.Padding = New-Pad $edge (S 8) $edge 0
+  $updH = 0
+  if ($updBar.Visible) {
+    $updH = $updBar.Height
+    if ($updBtn.Tag.Long) { $updBtn.Text = $updBtn.Tag.Long; if ((Get-TextW $updBtn.Text $UiFont) -gt ($W - (S 48))) { $updBtn.Text = $updBtn.Tag.Short } }
+  }
+  # سطر الأوامر: في العرض الضيق يختفي العنوان ويصغر الزر، فيبقى المكان لكتابة الأمر
+  $wide = ($W -ge (S 480))
+  $lblShell.Visible = $wide
+  $shellPanel.ColumnStyles[0].Width = 0; $shellPanel.ColumnStyles[2].Width = (S 88)
+  if ($wide) { $shellPanel.ColumnStyles[0].Width = (Get-TextW $lblShell.Text $UiFont) + (S 16); $shellPanel.ColumnStyles[2].Width = (S 152) }
+  $topH = Layout-Top $W
+  Flip-Controls $devicePanel.Controls $W; Flip-Controls $filterPanel.Controls $W
+  $topCard[0].Height = $topH + (S 16) + (S 16)
+  $others = $topCard[0].Height + $updH + $mainGrip.Height
+  # في النافذة العريضة تنتقل الأزرار إلى عمود بجانب الجدول، فيأخذ الجدول كامل الارتفاع المتاح
+  $side = ($W -ge (S 1120))
+  $aw = $actionsCard[0]; $gw = $gridPanel
+  if ($side) {
+    $bm = [math]::Max((Get-BtnMin $btns (S 176)), (Get-BtnMin $extraBtns (S 176)))
+    $WS = [math]::Max((S 368), 2 * $bm)
+    $aw.Dock = 'Left'; $aw.Width = $WS + $edge + (S 20)
+    $aw.Padding = New-Pad $edge (S 4) (S 4) (S 4)
+    $gw.Padding = New-Pad (S 4) (S 4) $edge (S 4)
+    if (-not $Rtl) { $aw.Dock = 'Right'; $pd = $aw.Padding; $aw.Padding = $gw.Padding; $gw.Padding = $pd }
+    # في الشاشات القصيرة تقل ارتفاعات الأزرار كلها بالتساوي، فلا يختفي أي زر أسفل العمود
+    $rowWas = $script:RowH
+    $room = $CH - $others - (S 124) - (S 32) - (S 8)
+    $script:RowH = [int][math]::Max((S 30), [math]::Min($rowWas, [math]::Floor($room / 8)))
+    $actH = Place-Grid $btns 0 $WS $bm 2
+    $actH += (S 8)
+    $actH += Place-Grid $extraBtns $actH $WS $bm 2
+    $script:RowH = $rowWas
+    Flip-Controls $actionsTable.Controls $WS
+    $usedH = 0
+    # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
+    $least = [math]::Max((S 200), $actH + (S 32)); $minGrid = [math]::Max((S 300), $least)
+  } else {
+    $aw.Dock = 'Bottom'
+    $aw.Padding = New-Pad $edge (S 4) $edge (S 4)
+    $gw.Padding = New-Pad $edge (S 4) $edge (S 4)
+    $actH = Place-Grid $btns 0 $W (Get-BtnMin $btns (S 148)) 5
+    $actH += Place-Grid $extraBtns $actH $W (Get-BtnMin $extraBtns (S 148)) 5
+    Flip-Controls $actionsTable.Controls $W
+    $aw.Height = $actH + (S 16) + (S 8)
+    $usedH = $aw.Height
+    $least = (S 200); $minGrid = (S 300)
+  }
+  $need = $others + $usedH + $least + (S 124)
+  # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
+  $free = [math]::Max($CH, $need) - $others - $usedH - $bottomBox.Height
+  if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
+  # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
+  $rh = (S 44); if ($dense) { $rh = (S 36) }
+  if ($grid.RowTemplate.Height -ne $rh) {
+    $grid.RowTemplate.Height = $rh
+    foreach ($r in $grid.Rows) { $r.Height = $rh }
+  }
+  return $need
+}
+# يعيد أيقونات الأزرار بالمقاس الجديد
+function Reset-Icons($Parent) {
+  foreach ($c in $Parent.Controls) {
+    if ($c -is [System.Windows.Forms.Button] -and $c.Tag -is [hashtable] -and $c.Tag.IconName) { Set-BtnIcon $c $c.Tag.IconName }
+    Reset-Icons $c
+  }
+}
+# يطبق المعامل الجديد على النافذة المفتوحة، وتبقى القائمة والتحديد والسجل كما هي
+function Update-Scale {
+  $new = $Dpi * $script:Zoom
+  Set-SizeMenu
+  if ([math]::Abs($new - $script:Scale) -lt 0.005) { return }
+  $ratio = $new / $script:Scale
+  $script:Scale = $new; Set-ScaleValues
+  $script:InLayout = $true
+  $form.SuspendLayout()
+  try {
+    $form.Font = $UiFont
+    foreach ($c in $lblInfo, $lblCount, $logBox) { $c.Font = $CaptionFont }
+    foreach ($c in $tbShell, $shellPrefix) { $c.Font = $MonoFont }
+    $viewMenu.Font = $UiFont; $miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontStyle]::Bold)
+    Set-SizeMenu
+    foreach ($c in $cbDevices, $cbFilter) { $c.ItemHeight = (S 26) }
+    $grid.DefaultCellStyle.Font = $UiFont; $grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
+    $grid.Columns['Package'].DefaultCellStyle.Font = $MonoFont
+    $lw = [int]($grid.Columns['Label'].Width * $ratio)
+    Set-GridColumns
+    $grid.Columns['Label'].Width = [math]::Max(20, $lw)
+    foreach ($c in $topCard[1], $actionsCard[1], $bottomCard[1]) { $c.Padding = New-Object System.Windows.Forms.Padding((S 8)) }
+    $gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5)); $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4))
+    $shellInput.Padding = New-Pad (S 8) (S 6) (S 8) (S 6)
+    $shellPrefix.Width = [System.Windows.Forms.TextRenderer]::MeasureText('adb shell ', $MonoFont).Width
+    foreach ($c in $bShell, $lblShell) { $c.Height = (S 32) }
+    $updBar.Height = (S 40)
+    $shellGrip.Height = (S 8); $shellGrip.MinSize = (S 40); $shellGrip.MinExtra = (S 48)
+    $mainGrip.Height = (S 8); $mainGrip.MinSize = (S 124); $mainGrip.MinExtra = (S 160)
+    $shellPanel.Height = [math]::Max((S 40), [int]($shellPanel.Height * $ratio))
+    $bottomBox.Height = [math]::Max((S 124), [int]($bottomBox.Height * $ratio))
+    # شريط التقدم يحسب أجزاءه عند تغير مقاسه
+    if (-not $mainOpBar.Visible) { $mainOpBar.Size = New-Object System.Drawing.Size(1, 1) }
+    $logoBox.Image = $LogoImage
+    Reset-Icons $form
+    Show-LogText
+  } finally { $form.ResumeLayout($false); $script:InLayout = $false }
+  Do-Layout
+  foreach ($c in $searchPanel, $shellInput) { Set-InputPosition $c }
+  $form.Invalidate($true)
+}
+function Set-Zoom($Value) {
+  if ($script:Busy) { return }
+  $script:ViewOpts.Zoom = ConvertTo-ZoomValue $Value; Save-ViewOpts
+  $script:Zoom = Get-Zoom $script:ViewOpts.Zoom ((Get-ScreenArea -Full).Width / $Dpi)
+  Update-Scale
+  Write-Log "المقاس: $([int][math]::Round($script:Zoom * 100))%"
+}
+function Step-Zoom([int]$Dir) {
+  $p = $script:Zoom * 100 / 10
+  # إلى العشرة التالية في الاتجاه المطلوب، بين 80 و200
+  if ($Dir -gt 0) { $n = [math]::Floor($p + 0.01) + 1 } else { $n = [math]::Ceiling($p - 0.01) - 1 }
+  Set-Zoom ([int][math]::Max(80, [math]::Min(200, $n * 10)))
 }
 
 # سطر أوامر ADB: تحت السجل كما في نوافذ الأوامر، فتظهر النتيجة فوق الأمر مباشرة
@@ -3748,7 +3972,7 @@ function New-OpBar($Parent, $Follow) {
   $bar.Tag = @{ Label = $lb; Track = $tr; Stop = $st; Follow = $Follow }
   $bar.Controls.AddRange(@($lb, $tr, $st))
   $bar.Add_Resize({
-    $t = $this.Tag; $sw = (S 144); $h = (S 32); $th = (S 8)
+    $t = $this.Tag; $sw = [math]::Min((S 144), [int]($this.Width / 3)); $h = (S 32); $th = (S 8)
     $t.Stop.SetBounds((S 4), (S 4), $sw, $h)
     $free = $this.Width - $sw - (S 24); $lw = [int]($free * 0.55)
     $t.Label.SetBounds(($this.Width - (S 4) - $lw), (S 4), $lw, $h)
@@ -3955,6 +4179,23 @@ $contrastTimer.Add_Tick({ Safe {
   }
 } })
 if (-not $env:XQ55_PREVIEW) { $form.Add_SystemColorsChanged({ $contrastTimer.Stop(); $contrastTimer.Start() }) }
+# المقاس من القائمة يتغير بعد إغلاقها
+$script:PendingZoom = $null
+$zoomTimer = New-Object System.Windows.Forms.Timer; $zoomTimer.Interval = 1
+$zoomTimer.Add_Tick({ $zoomTimer.Stop(); Safe {
+  $p = $script:PendingZoom; $script:PendingZoom = $null
+  if (-not $p) { return }
+  if ([string]$p.V -match '^step:(-?\d+)$') { Step-Zoom ([int]$Matches[1]) } else { Set-Zoom $p.V }
+} })
+# المقاس التلقائي يتبع الشاشة التي انتقلت إليها النافذة، أو دقتها إن تغيرت
+$screenTimer = New-Object System.Windows.Forms.Timer; $screenTimer.Interval = 400
+$screenTimer.Add_Tick({ $screenTimer.Stop(); Safe {
+  if ($script:Closing -or $script:ViewOpts.Zoom -ne 'auto' -or $form.WindowState -eq 'Minimized') { return }
+  if ($script:Busy -or $script:InFit) { $screenTimer.Start(); return }
+  $z = Get-Zoom 'auto' ((Get-ScreenArea -Full).Width / $Dpi)
+  if ([math]::Abs($z - $script:Zoom) -gt 0.001) { $script:Zoom = $z; Update-Scale }
+} })
+if (-not $env:XQ55_PREVIEW) { foreach ($ev in 'Move', 'Resize', 'Activated') { $form."Add_$ev"({ $screenTimer.Stop(); $screenTimer.Start() }) } }
 $btnView.Add_Click({ $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height))) })
 $miIcons.Add_CheckedChanged({ Safe {
   $script:ViewOpts.Icons = $miIcons.Checked; Save-ViewOpts
@@ -3967,7 +4208,7 @@ $miTips.Add_CheckedChanged({ Safe {
   $script:TipRow = -2; $Tip.SetToolTip($grid, '')
   Write-Log $(if ($miTips.Checked) { 'شرح التطبيق عند المرور عليه ظاهر.' } else { 'شرح التطبيق عند المرور عليه مخفي.' })
 } })
-Set-Tip $btnView 'منه تختار لغة البرنامج، وإظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، وتتحقق من وجود إصدار أحدث. البرنامج يتذكر اختيارك.'
+Set-Tip $btnView 'منه تختار لغة البرنامج ومقاس ما بداخل النافذة، وإظهار أيقونات التطبيقات وشرح التطبيق عند المرور عليه أو إخفاءهما، وتتحقق من وجود إصدار أحدث. البرنامج يتذكر اختيارك.'
 
 $bDisable.Add_Click({ Safe { Invoke-OnSelected -Title 'تعطيل' -Action $ActDisable -BlockProtected } })
 $bEnable.Add_Click({ Safe { Invoke-OnSelected -Title 'تفعيل' -Action $ActEnable } })
@@ -4147,6 +4388,26 @@ function Show-Preview {
   try { Show-DevHelp ($env:XQ55_PREVIEW -replace '\.png$', '_dev.png') } catch { }
   try { Show-WifiDialog ($env:XQ55_PREVIEW -replace '\.png$', '_wifi.png') }
   catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content ($env:XQ55_PREVIEW -replace '\.png$', '_error.txt') }
+  # المقاسات على عروض مختلفة، ثم العودة إلى 100%
+  try {
+    $base = $env:XQ55_PREVIEW -replace '\.png$', ''
+    foreach ($z in 100, 150, 200, 80) {
+      $script:ViewOpts.Zoom = $z; $script:Zoom = $z / 100; Update-Scale
+      foreach ($sz in @(@(560, 720), @(760, 720), @(1000, 720), @(1366, 728), @(1900, 1030))) {
+        $form.Size = New-Object System.Drawing.Size($sz[0], $sz[1]); Do-Layout
+        [System.Windows.Forms.Application]::DoEvents()
+        $bad = @(Get-LayoutFaults)
+        Add-Content "${base}_layout.txt" "$([IO.Path]::GetFileName($base)) $($form.Width)x$($form.Height) $z% faults $($bad.Count) $($bad -join '; ')" -Encoding UTF8
+        if ($z -in 150, 200 -and $sz[0] -in 560, 1366, 1900) { Save-Shot $form "${base}_z$z-$($sz[0]).png" }
+      }
+    }
+    $script:ViewOpts.Zoom = 200; $script:Zoom = 2; $form.Size = New-Object System.Drawing.Size(1366, 728); Update-Scale
+    $waWas = $env:XQ55_WA; $env:XQ55_WA = '1366x728'
+    Show-ScanResult $sr "${base}_z200-scan.png"
+    $env:XQ55_WA = $waWas
+    "$([IO.Path]::GetFileName($base)) done" | Add-Content "${base}_layout.txt" -Encoding UTF8
+  } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content "${base}_perms_error.txt" }
+  Set-Content "${base}_done.txt" 'done'
   $form.Close()
 }
 
@@ -4154,6 +4415,9 @@ $form.Add_KeyDown({
   param($s, $e)
   if ($e.KeyCode -eq 'F5') { $e.Handled = $true; if ($script:Busy) { return }; Safe { if (-not $script:HelperReady) { Init-Helper }; Load-Apps } }
   elseif ($e.Control -and $e.KeyCode -eq 'F') { $e.Handled = $true; $e.SuppressKeyPress = $true; [void]$tbSearch.Focus() }
+  elseif ($e.Control -and -not $e.Alt -and $e.KeyCode -in 'Oemplus', 'Add') { $e.Handled = $true; $e.SuppressKeyPress = $true; Safe { Step-Zoom 1 } }
+  elseif ($e.Control -and -not $e.Alt -and $e.KeyCode -in 'OemMinus', 'Subtract') { $e.Handled = $true; $e.SuppressKeyPress = $true; Safe { Step-Zoom -1 } }
+  elseif ($e.Control -and -not $e.Alt -and $e.KeyCode -in 'D0', 'NumPad0') { $e.Handled = $true; $e.SuppressKeyPress = $true; Safe { Set-Zoom 'auto' } }
   elseif ($e.KeyCode -eq 'Escape' -and $tbSearch.Focused) { $tbSearch.Text = '' }
 })
 
@@ -4191,9 +4455,11 @@ function Start-UpdateCheck([switch]$Manual) {
           $latest = ''
           if ($script:UpdTask.Result -match 'XQ55 ADB Manager\s+(?:&#8211;\s*)?الإصدار\s+(\d+(?:\.\d+)+)') { $latest = $Matches[1] }
           if ($latest -and (Compare-Version $latest $AppVersion) -gt 0) {
-            $updBtn.Text = "يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."
+            $updBtn.Tag.Long = "يتوفر إصدار جديد من XQ55 ADB Manager، رقمه $latest. اضغط هنا لصفحة التنزيل."
+            $updBtn.Tag.Short = "إصدار جديد: $latest"
+            $updBtn.Text = $updBtn.Tag.Long
             Set-BtnIcon $updBtn 'new-button'
-            $updBar.Visible = $true
+            $updBar.Visible = $true; Do-Layout
             Write-Log "يتوفر إصدار جديد: $latest"
             if ($script:UpdManual -and (Ask-YesNo "يتوفر إصدار جديد من XQ55 ADB Manager.`r`n`r`nإصدارك الحالي: $AppVersion`r`nالإصدار الجديد: $latest`r`n`r`nهل تريد فتح صفحة التنزيل الآن؟")) { Start-Process $script:UpdateUrl }
           } elseif ($latest) {
@@ -4272,7 +4538,7 @@ function Save-UiState {
     if ($form.WindowState -eq 'Normal') { $b = $form.Bounds }
     $st = [ordered]@{
       X = $b.X; Y = $b.Y; W = $b.Width; H = $b.Height; Max = ($form.WindowState -eq 'Maximized')
-      V = 2; LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
+      V = 3; Dpi = $Dpi; LabelW = $grid.Columns['Label'].Width; BottomH = $bottomBox.Height; ShellH = $shellPanel.Height; Scale = $Scale
     }
     New-Item -ItemType Directory -Force (Split-Path $SettingsFile) | Out-Null
     Set-Content $SettingsFile ($st | ConvertTo-Json) -Encoding UTF8
@@ -4282,7 +4548,10 @@ function Restore-UiState {
   if ($env:XQ55_PREVIEW -or -not (Test-Path $SettingsFile)) { return }
   try {
     $st = Get-Content $SettingsFile -Raw | ConvertFrom-Json
-    if ([math]::Abs([double]$st.Scale - $Scale) -gt 0.01 -or [int]$st.V -ne 2) { return }
+    # قبل 1.56 لم يكن للمقاس اختيار، فكان المعامل هو دقة الشاشة
+    if ([int]$st.V -eq 2) { $sd = [double]$st.Scale } elseif ([int]$st.V -eq 3) { $sd = [double]$st.Dpi } else { return }
+    if ([math]::Abs($sd - $Dpi) -gt 0.01) { return }
+    $ra = $Scale / [double]$st.Scale
     $r = New-Object System.Drawing.Rectangle([int]$st.X, [int]$st.Y, [int]$st.W, [int]$st.H)
     $vis = $false
     foreach ($sc in [System.Windows.Forms.Screen]::AllScreens) { if ($sc.WorkingArea.IntersectsWith($r)) { $vis = $true } }
@@ -4291,9 +4560,9 @@ function Restore-UiState {
       $form.WindowState = 'Normal'
       if ($st.Max) { $form.WindowState = 'Maximized' }
     }
-    if ([int]$st.LabelW -gt 40) { $grid.Columns['Label'].Width = [int]$st.LabelW }
-    if ([int]$st.BottomH -ge $mainGrip.MinSize) { $bottomBox.Height = [int]$st.BottomH }
-    if ([int]$st.ShellH -ge $shellGrip.MinSize) { $shellPanel.Height = [int]$st.ShellH }
+    if ([int]$st.LabelW -gt 40) { $grid.Columns['Label'].Width = [int]([int]$st.LabelW * $ra) }
+    $bh = [int]([int]$st.BottomH * $ra); if ($bh -ge $mainGrip.MinSize) { $bottomBox.Height = $bh }
+    $sh = [int]([int]$st.ShellH * $ra); if ($sh -ge $shellGrip.MinSize) { $shellPanel.Height = $sh }
   } catch { }
 }
 Restore-UiState
