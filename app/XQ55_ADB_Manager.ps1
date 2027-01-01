@@ -472,6 +472,10 @@ function Show-Ask([string]$Text, [string]$Kind, [string]$Yes, [string]$No, [bool
     if ($Shot) {
       Save-Shot $this $Shot
       $bad = @()
+      # الصورة من الشاشة، فإن غطت نافذة أخرى السؤال ظهر ذلك في لون خلفيته
+      $im = New-Object System.Drawing.Bitmap($Shot); $pt = $this.PointToScreen((New-Object System.Drawing.Point(6, ($this.ClientSize.Height - 6))))
+      $px = $im.GetPixel(($pt.X - $this.Left), ($pt.Y - $this.Top)); $im.Dispose()
+      if ($px.ToArgb() -ne $this.BackColor.ToArgb()) { $bad += "another window covers it [$px]" }
       if ($this.ActiveControl -ne $bNo -or $this.AcceptButton) { $bad += 'the focus is not on the safe button' }
       $cw = $this.ClientSize.Width / $Scale; if ($cw -lt 319 -or $cw -gt 549) { $bad += "width $cw" }
       foreach ($b in @($this.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] })) { if ((Get-TextW $b.Text $b.Font) -gt $b.Width) { $bad += "text wider [$($b.Text)]" } }
@@ -3745,9 +3749,9 @@ $MenuStyle.Add_RenderToolStripBackground({ param($s, $e) Fill-Menu $e.Graphics $
 $MenuStyle.Add_RenderImageMargin({ param($s, $e) Fill-Menu $e.Graphics $e.AffectedBounds $Theme.BgElevated })
 $MenuStyle.Add_RenderToolStripBorder({
   param($s, $e)
-  # ويندوز 11 يرسم الحد مع الزوايا، وفي غيره نرسمه نحن
-  $c = $Theme.Border; if ($script:MenuRound) { $c = $Theme.BgElevated }
-  $pen = New-Object System.Drawing.Pen($c); $e.Graphics.DrawRectangle($pen, 0, 0, ($e.ToolStrip.Width - 1), ($e.ToolStrip.Height - 1)); $pen.Dispose()
+  # الحد يتبع زوايا ويندوز 11 المستديرة، وفي غيره مستقيم
+  if ($script:MenuRound) { Draw-Round $e.Graphics $e.ToolStrip.Width $e.ToolStrip.Height (S 8) $null $Theme.Border 1; return }
+  $pen = New-Object System.Drawing.Pen($Theme.Border); $e.Graphics.DrawRectangle($pen, 0, 0, ($e.ToolStrip.Width - 1), ($e.ToolStrip.Height - 1)); $pen.Dispose()
 })
 $MenuStyle.Add_RenderMenuItemBackground({
   param($s, $e)
@@ -3761,7 +3765,8 @@ $MenuStyle.Add_RenderMenuItemBackground({
 })
 $MenuStyle.Add_RenderItemCheck({
   param($s, $e)
-  $r = $e.ImageRectangle; $r.Inflate((S 3), (S 3))
+  # مربع ويندوز خلف العلامة بارتفاع الصف كله، فيُغطى كله
+  $r = New-Object System.Drawing.Rectangle(($e.ImageRectangle.X - 3), 1, ($e.ImageRectangle.Width + 6), ($e.Item.Height - 2))
   $bg = $Theme.BgElevated; if ($e.Item.Selected) { $bg = $Theme.BgMuted }
   Fill-Menu $e.Graphics $r $bg
   $r = $e.ImageRectangle; $k = (S 12); $x = $r.X + ($r.Width - $k) / 2; $y = $r.Y + ($r.Height - $k) / 2
