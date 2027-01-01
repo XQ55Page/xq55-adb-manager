@@ -3894,6 +3894,8 @@ function Update-Scale {
     Show-LogText
   } finally { $form.ResumeLayout($false); $script:InLayout = $false }
   Do-Layout
+  # إن احتاجت النافذة تمريرا فلتبدأ من أعلاها
+  if ($form.AutoScroll) { $form.AutoScrollPosition = New-Object System.Drawing.Point(0, 0) }
   foreach ($c in $searchPanel, $shellInput) { Set-InputPosition $c }
   $form.Invalidate($true)
 }
@@ -4342,7 +4344,9 @@ function Show-Preview {
     $viewMenu.AutoClose = $false
     $viewMenu.Show($btnView, (New-Object System.Drawing.Point(0, $btnView.Height)))
     Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_options.png')
-  } catch { } finally { $viewMenu.Close(); $viewMenu.AutoClose = $true }
+    $miSize.DropDown.AutoClose = $false; $miSize.ShowDropDown()
+    Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_size.png')
+  } catch { } finally { $miSize.DropDown.AutoClose = $true; $miSize.HideDropDown(); $viewMenu.Close(); $viewMenu.AutoClose = $true }
   # شرح التطبيق عند المرور عليه
   try {
     $ri = 1; $rr = $grid.GetCellDisplayRectangle(2, $ri, $false)
