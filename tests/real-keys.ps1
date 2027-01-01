@@ -27,9 +27,12 @@ public static string Text(IntPtr h) { int n = (int)SendMessageW(h, 0x0E, IntPtr.
 public static string RichText(IntPtr top) { string best = ""; EnumChildWindows(top, delegate(IntPtr h, IntPtr l) { if (Class(h).ToUpperInvariant().Contains("RICHEDIT")) { string t = Text(h); if (t.Length > best.Length) best = t; } return true; }, IntPtr.Zero); return best; }
 [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
 [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
-public static string Under = "";
+public static string Under = ""; public static Action Seen;
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public int L; public int T; public int R; public int B; }
+[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int i);
 public static void Close(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
-public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); PT p; p.X = x; p.Y = y; Under = Class(WindowFromPoint(p)); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); PT p; p.X = x; p.Y = y; IntPtr u = WindowFromPoint(p); Under = Class(u); if (Under.Contains("tooltips")) { RECT r; GetWindowRect(u, out r); Under += " at " + r.L + "," + r.T + " to " + r.R + "," + r.B + " pointer " + x + "," + y + " style " + GetWindowLongW(u, -20).ToString("X") + " hit " + SendMessageW(u, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | x)) + " text [" + Text(u) + "]"; if (Seen != null) Seen(); } mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 public static void Down(byte k) { keybd_event(k, 0, 0, UIntPtr.Zero); }
 public static void Up(byte k) { keybd_event(k, 0, 2, UIntPtr.Zero); }
 '@
@@ -43,6 +46,8 @@ function Shot([string]$Name) {
   $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save((Join-Path $Out "$Name.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $m.Dispose()
 }
 function Wait-For([scriptblock]$Test, [int]$Seconds = 30) { for ($i = 0; $i -lt $Seconds * 5; $i++) { $v = & $Test; if ($v) { return $v }; Start-Sleep -Milliseconds 200 }; return $null }
+
+$script:HintShots = 0; [XQ.K]::Seen = [Action]{ $script:HintShots++; Shot "hint-$($script:HintShots)" }
 
 # ---------- the stand-in for adb ----------
 $fake = Join-Path $env:TEMP 'xqfake'; if (Test-Path $fake) { Remove-Item $fake -Recurse -Force }; New-Item -ItemType Directory $fake | Out-Null

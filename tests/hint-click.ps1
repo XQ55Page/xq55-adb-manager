@@ -19,7 +19,7 @@ $src = [IO.File]::ReadAllText((Resolve-Path $App).Path, [Text.Encoding]::UTF8)
 $i = $src.IndexOf('$Tip = New-Object System.Windows.Forms.ToolTip'); $j = $src.IndexOf('# أيقونات خطية', $i); if ($i -lt 0 -or $j -lt 0) { throw 'the hint was not found' }
 foreach ($n in 'Get-TextFlags', 'Get-WrappedLines', 'Get-LineHeight', 'Measure-Text', 'Draw-Text') { $d = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n }, $true); . ([scriptblock]::Create($d.Extent.Text)) }
 function S([double]$n) { return [int]$n }; $Scale = 1.0; $Dpi = 1.0; $Rtl = $true; $UiRtl = 'Yes'; $TF = [System.Windows.Forms.TextFormatFlags]
-$ArabicRx = [regex]'[\u0600-\u06FF]'; $UiFont = New-Object System.Drawing.Font('Segoe UI', 10); $CaptionFont = $UiFont
+$ArabicRx = [regex]'[\u0600-\u06FF]'; $UiFont = New-Object System.Drawing.Font('Segoe UI', 10); $CaptionFont = $UiFont; $TipFont = $UiFont
 $Theme = New-Object psobject; foreach ($k in 'BgElevated', 'BgSurface', 'BgTip') { $Theme | Add-Member $k ([System.Drawing.Color]::White) }; foreach ($k in 'Border', 'TextOnSurface', 'TextOnElevated', 'TextOnElevatedSubtle') { $Theme | Add-Member $k ([System.Drawing.Color]::Black) }
 . ([scriptblock]::Create($src.Substring($i, $j - $i)))
 $f = New-Object System.Windows.Forms.Form; $f.Text = 'hint'; $f.ClientSize = '500,300'; $f.StartPosition = 'Manual'; $f.Location = '200,150'; $f.TopMost = $true
@@ -32,7 +32,7 @@ function To($C, [int]$X, [int]$Y) { $p = $C.PointToScreen((New-Object System.Dra
 $fail = 0; $seen = 0
 # hints open only in the active window
 [void](To $f 5 290); Pump 300; [XQ.H]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.H]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 500
-foreach ($wait in 30, 100, 250, 600) {
+foreach ($wait in 30, 100, 180, 250, 400, 600) {
   [void](To $a 150 10); Pump 300; [void](To $a 150 20); Pump 1500
   # where the hint is drawn over B
   $over = $null; foreach ($y in 10, 20, 30, 40, 50) { foreach ($x in 40, 130, 230, 330, 420) { $q = $b.PointToScreen((New-Object System.Drawing.Point($x, $y))); if (-not $over -and [XQ.H]::At($q.X, $q.Y) -like 'tooltips_class32*' -or (-not $over -and [XQ.H]::At($q.X, $q.Y) -like '*tooltips*')) { $over = @($x, $y) } } }
@@ -42,7 +42,7 @@ foreach ($wait in 30, 100, 250, 600) {
   if ($script:Hits -eq $n + 1) { "PASS  a click $wait ms after moving reaches the button, under the pointer: $c" } else { $fail++; "FAIL  a click $wait ms after moving is lost, under the pointer: $c" }
   [void](To $f 5 290); Pump 700
 }
-if ($seen -lt 4) { $fail++; "FAIL  the hint was over the button only $seen times of 4, so this says nothing" } else { 'PASS  the hint was over the button every time' }
+if ($seen -lt 6) { $fail++; "FAIL  the hint was over the button only $seen times of 6, so this says nothing" } else { 'PASS  the hint was over the button every time' }
 $f.Close(); "failed: $fail"
 if ($fail) { exit 1 }
 exit 0

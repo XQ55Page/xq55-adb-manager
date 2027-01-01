@@ -48,7 +48,8 @@ jobs:
         shell: powershell
         run: |
           $src = ''; if ('${{ matrix.part }}' -like 'fixed*') { $src = (Resolve-Path app\XQ55_ADB_Manager.ps1).Path }
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Source "$src" -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
+          $more = @(); if ($src) { $more = '-Source', $src }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 @more -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
           exit $LASTEXITCODE
       - name: The direction of the log lines
         if: always() && matrix.part == 'windows'
