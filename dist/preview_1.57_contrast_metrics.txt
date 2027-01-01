@@ -1,0 +1,4 @@
+box=32 gapTop=3 gapBottom=3 tbTop=6 tbH=19
+box=32 gapTop=3 gapBottom=3 tbTop=6 tbH=19
+box=32 gapTop=3 gapBottom=3 tbTop=6 tbH=19
+inkCenter=10
