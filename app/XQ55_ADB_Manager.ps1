@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.57
+# الإصدار 1.58
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.57'
+$AppVersion = '1.58'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -554,7 +554,8 @@ function Show-LogText {
   # لون النص من رموز التصميم صراحة، حتى لا يأخذ لون النظام الافتراضي
   $lc = $logBox.ForeColor
   $ct = '{\colortbl;\red' + $lc.R + '\green' + $lc.G + '\blue' + $lc.B + ';}'
-  $logBox.Rtf = '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + $logBox.Font.Name + ';}}' + $ct + '\f0\cf1\fs' + $fs + ' ' + ($script:LogParas -join '\par ') + '}'
+  # الفقرة الأخيرة تُختم أيضا، وإلا أخذت اتجاه السطر الذي قبلها وانقلب ترتيب كلماتها
+  $logBox.Rtf = '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + $logBox.Font.Name + ';}}' + $ct + '\f0\cf1\fs' + $fs + ' ' + ($script:LogParas -join '\par ') + '\par}'
   Show-LogEnd
 }
 # يظهر آخر السجل، وإن كان السجل كله يتسع يبقى أوله ظاهرا
@@ -2236,7 +2237,7 @@ function Save-List {
   $pkgs = @(Get-SelectedPackages)
   if ($pkgs.Count -eq 0) { Show-Info 'لم تحدد أي تطبيق لحفظه في القائمة.' 'Warning'; return }
   $dlg = New-Object System.Windows.Forms.SaveFileDialog
-  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  $dlg.Filter = 'قائمة نصية|*.txt'
   $dlg.FileName = 'XQ55_List.txt'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
   [IO.File]::WriteAllLines($dlg.FileName, [string[]]($pkgs | ForEach-Object { $_.Package }), (New-Object System.Text.UTF8Encoding($false)))
@@ -2246,7 +2247,7 @@ function Save-List {
 function Load-List {
   if ($Table.Rows.Count -eq 0) { Show-Info 'حمّل قائمة التطبيقات من الجهاز أولا.' 'Warning'; return }
   $dlg = New-Object System.Windows.Forms.OpenFileDialog
-  $dlg.Filter = 'قائمة نصية (*.txt)|*.txt'
+  $dlg.Filter = 'قائمة نصية|*.txt'
   if ($dlg.ShowDialog($form) -ne 'OK') { return }
   $wanted = New-Object 'System.Collections.Generic.HashSet[string]'
   foreach ($l in [IO.File]::ReadAllLines($dlg.FileName)) { $x = $l.Trim(); if ($x -and -not $x.StartsWith('#')) { [void]$wanted.Add($x) } }
@@ -2678,7 +2679,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   } })
   $bSaveR.Add_Click({ Safe {
     $dlg = New-Object System.Windows.Forms.SaveFileDialog
-    $dlg.Filter = 'ملف نصي (*.txt)|*.txt'; $dlg.FileName = 'XQ55 فحص التطبيقات ' + (Get-Date -Format 'yyyy-MM-dd') + '.txt'
+    $dlg.Filter = 'ملف نصي|*.txt'; $dlg.FileName = 'XQ55 فحص التطبيقات ' + (Get-Date -Format 'yyyy-MM-dd') + '.txt'
     if ($dlg.ShowDialog($f) -ne 'OK') { return }
     $t = @("$AppName $AppVersion - فحص التطبيقات المشبوهة", (Get-Date -Format 'yyyy-MM-dd HH:mm'), $head, '')
     foreach ($it in $Res) { $t += "[$($ScanLevelText[[int]$it.Level])] $($it.Label) - $($it.Package)"; $t += ($it.Why -split "`r`n" | ForEach-Object { "  $_" }); $t += '' }
@@ -3371,6 +3372,8 @@ function Save-Shot($frm, [string]$Path) {
 # شرح يظهر عند المرور بالفأرة، محاذى لليمين
 $Tip = New-Object System.Windows.Forms.ToolTip
 $Tip.OwnerDraw = $true; $Tip.AutoPopDelay = 20000; $Tip.InitialDelay = 400; $Tip.ReshowDelay = 150
+# بلا تلاش: الشرح الذي يتلاشى يبقى فوق الزر التالي لحظة ويأخذ نقرته
+$Tip.UseFading = $false; $Tip.UseAnimation = $false
 $Tip.Add_Popup({
   param($s, $e)
   $t = $s.GetToolTip($e.AssociatedControl)
@@ -4141,6 +4144,7 @@ function New-OpBar($Parent, $Follow) {
   $tr = New-Object System.Windows.Forms.Panel
   $tr.AccessibleRole = 'ProgressBar'; $tr.AccessibleName = 'تقدم العملية'
   foreach ($c in @($lb, $tr)) { [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance').SetValue($c, $true, $null) }
+  $tr.Add_Resize({ $this.Invalidate() })
   $tr.Add_Paint({
     param($s, $e)
     $g = $e.Graphics; $g.Clear($s.Parent.BackColor)
@@ -4201,6 +4205,7 @@ function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
   $sp.Dock = $Dock; $sp.Height = (S 8); $sp.AccessibleName = 'فاصل يغير ارتفاع الجزء السفلي'
   $sp.BackColor = $Theme.BgSurface
+  $sp.Add_Resize({ $this.Invalidate() })
   $sp.Add_Paint({
     param($s, $e)
     $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)

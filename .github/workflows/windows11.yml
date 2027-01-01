@@ -1,0 +1,88 @@
+name: windows11
+
+# يختبر حزمة المتجر المنشورة نفسها بضغطات حقيقية، على ويندوز 11 وويندوز سيرفر
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test-**']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-latest]
+        # keys: the published package. fixed: the same with the program file of this branch
+        part: [keys, fixed, windows]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: The published package
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+          $base = 'https://github.com/XQ55Page/xq55-windows-releases/raw/main'
+          New-Item -ItemType Directory pkg | Out-Null
+          $app = (Invoke-WebRequest "$base/apps.json" -UseBasicParsing).RawContentStream.ToArray()
+          $want = [regex]::Match([Text.Encoding]::UTF8.GetString($app), 'XQ55_ADB_Manager_([\d.]+)\.zip').Groups[1].Value
+          $ver = (Get-Content VERSION -Raw).Trim(); if ($want -ne $ver) { throw "the store has $want, the source has $ver" }
+          $v = [version]$ver; $old = "$($v.Major).$($v.Minor - 1)"
+          foreach ($x in $ver, $old) { Invoke-WebRequest "$base/adb-manager/XQ55_ADB_Manager_$x.zip" -UseBasicParsing -OutFile "pkg\XQ55_ADB_Manager_$x.zip" }
+          $sha = (Get-FileHash "pkg\XQ55_ADB_Manager_$ver.zip").Hash.ToLower(); "sha256 $sha"
+          if (-not [Text.Encoding]::UTF8.GetString($app).ToLower().Contains($sha)) { throw 'the hash is not the one in apps.json' }
+          "VER=$ver" | Out-File $env:GITHUB_ENV -Append -Encoding utf8; "OLD=$old" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Expand-Archive "pkg\XQ55_ADB_Manager_$ver.zip" "ui"
+          $d = @(Get-ChildItem ui -Recurse -Filter 'XQ55 ADB Manager.bat')[0].DirectoryName; "PKG=$d" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState; "Smart App Control state: $sac"
+      - name: The test machine
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-machine.ps1
+      - name: Real keys and clicks, and the upgrade
+        if: matrix.part != 'windows'
+        shell: powershell
+        run: |
+          $src = ''; if ('${{ matrix.part }}' -like 'fixed*') { $src = (Resolve-Path app\XQ55_ADB_Manager.ps1).Path }
+          $more = @(); if ($src) { $more = '-Source', $src }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 @more -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
+          exit $LASTEXITCODE
+      - name: The direction of the log lines
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
+          'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1
+          exit $LASTEXITCODE
+      - name: The program file of this branch for the next steps
+        if: matrix.part == 'windows'
+        shell: powershell
+        run: |
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Form.ps1 "$env:PKG\files\" -Force
+          pwsh -NoProfile -File tools\make-en.ps1 -Out "$env:PKG\files\XQ55_ADB_Manager_EN.ps1"
+      - name: The language and dropped files
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package $env:PKG
+          exit $LASTEXITCODE
+      - name: High contrast and names
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\contrast.ps1 -Package $env:PKG
+          exit $LASTEXITCODE
+      - name: The size keys
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\size.ps1 -Package $env:PKG
+          exit $LASTEXITCODE
+      - name: Google signature, USB repair and taskbar identity
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\windows-safety.ps1 -Root (Get-Location).Path -Package $env:PKG -Out windows-safety.txt
+          exit $LASTEXITCODE

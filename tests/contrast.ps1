@@ -36,6 +36,8 @@ Add-Type -Namespace XQ -Name Sys -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 public static bool Set(bool on) { HC h = new HC(); h.cbSize = Marshal.SizeOf(typeof(HC)); h.dwFlags = on ? 3 : 2; h.scheme = "High Contrast Black"; return SystemParametersInfoW(0x43, (uint)h.cbSize, ref h, 2); }
 '@
+# another window of the test machine can lie over the program
+Add-Type -Namespace XQ -Name Front -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int c, uint f); public static void Up(IntPtr h) { SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 3); SetWindowPos(h, (IntPtr)(-2), 0, 0, 0, 0, 3); SetForegroundWindow(h); }'
 [void][XQ.Sys]::SetProcessDPIAware()
 $A = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]; $True_ = [System.Windows.Automation.Condition]::TrueCondition
 $dir = Join-Path $env:APPDATA 'XQ55 ADB Manager'; New-Item -ItemType Directory -Force $dir | Out-Null
@@ -58,7 +60,8 @@ try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
 Start-Process (Join-Path $Package 'XQ55 ADB Manager.bat')
 [void](Find-Name 'الخيارات'); Start-Sleep 8
 $win = Get-Window; $first = $win.Current.ProcessId
-$list = [XQAcc]::Read([IntPtr]$win.Current.NativeWindowHandle)
+$list = @()
+for ($i = 0; $i -lt 20 -and $list.Count -lt 20; $i++) { if ($i) { Start-Sleep 1; $win = Get-Window }; $list = [XQAcc]::Read([IntPtr]$win.Current.NativeWindowHandle) }
 foreach ($x in $list) { "ACC $($x[0] -replace '\.app\..*$', '') role=$($x[1]) focus=$($x[3]) name=$(($x[2] -replace '\s+', ' '))" }
 foreach ($n in 'الجهاز', 'التطبيقات المعروضة', 'بحث', 'أمر للجهاز بعد adb shell', 'السجل', 'قائمة التطبيقات', 'بحث:', 'XQ55 ADB Manager') {
   if (-not @($list | Where-Object { $_[2] -ceq $n }).Count) { throw "A screen reader does not find the name: $n" }
@@ -71,8 +74,12 @@ if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) 
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
   [void](Find-Name 'إعادة التشغيل' 30); 'PASS  the program asks to restart'
-  Start-Sleep 1; $fo = $A::FocusedElement.Current.Name
+  # another program of the test machine can hold the focus: bring the question to the front, and only then read its focused button
+  Start-Sleep 1; $dlg = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent((Find-Name 'إعادة التشغيل' 5))
+  for ($n = 1; $n -le 5 -and $A::FocusedElement.Current.ProcessId -ne $first; $n++) { "the focus is in another program: $($A::FocusedElement.Current.Name)"; [XQ.Front]::Up([IntPtr]$dlg.Current.NativeWindowHandle); Start-Sleep -Milliseconds 500 }
+  $fo = $A::FocusedElement.Current.Name
   if ($fo -cne 'لاحقا') { throw "The question does not start on the safe button: $fo" }; 'PASS  the question starts on the safe button'
+  [XQ.Front]::Up([IntPtr]$dlg.Current.NativeWindowHandle); Start-Sleep -Milliseconds 500
   # The colors change while the question opens, so a click can miss: click again as long as the question is there
   for ($n = 1; $n -le 5; $n++) {
     try { $b = (Find-Name 'إعادة التشغيل' 5).Current.BoundingRectangle } catch { break }
@@ -84,6 +91,7 @@ try {
   }
   $win = Get-Window; Start-Sleep 8
   if ($win.Current.ProcessId -eq $first) { throw 'the program did not restart' }; 'PASS  the program restarts'
+  [XQ.Front]::Up([IntPtr]$win.Current.NativeWindowHandle); Start-Sleep 1
   $r = $win.Current.BoundingRectangle
   $m = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height); $g = [System.Drawing.Graphics]::FromImage($m)
   $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $m.Size)

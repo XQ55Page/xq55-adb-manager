@@ -23,7 +23,15 @@ function Find-Name([string]$Name, [int]$Seconds = 60) {
 }
 Add-Type -Namespace XQ -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
 [void][XQ.Mouse]::SetProcessDPIAware()
+# another window of the test machine can lie over the program
+Add-Type -Namespace XQ -Name Front -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int c, uint f); public static void Up(IntPtr h) { SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 3); SetWindowPos(h, (IntPtr)(-2), 0, 0, 0, 0, 3); SetForegroundWindow(h); }'
+function To-Front($e) {
+  $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; while ($e -and -not $e.Current.NativeWindowHandle) { $e = $w.GetParent($e) }
+  $h = [XQ.Front]::GetAncestor([IntPtr]$e.Current.NativeWindowHandle, 2)
+  for ($i = 0; $i -lt 10 -and [XQ.Front]::GetForegroundWindow() -ne $h; $i++) { [XQ.Front]::Up($h); Start-Sleep -Milliseconds 300 }
+}
 function Press($e) {
+  To-Front $e
   $r = $e.Current.BoundingRectangle
   [void][XQ.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
   [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
@@ -58,10 +66,15 @@ $f.Show(); $f.Hide(); $f.Show()
 '@ | Set-Content $src
 $drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$src`" `"$txt`""
 $me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
-$owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId
-$win = $A::FromHandle($owner.MainWindowHandle); $wr = $win.Current.BoundingRectangle
+# a hint can be open too, so the window is the one that holds the button
+$win = Find-Name 'الخيارات'; while (-not $win.Current.NativeWindowHandle) { $win = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($win) }
+$win = $A::FromHandle([XQ.Front]::GetAncestor([IntPtr]$win.Current.NativeWindowHandle, 2)); $wr = $win.Current.BoundingRectangle
 $lr = @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'RichEdit' })[0].Current.BoundingRectangle
-if ($lr.Width -lt 100) { throw 'the log was not found' }
+if ($lr.Width -lt 100) {
+  "window $wr"; @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) | Where-Object { $_.Current.ClassName -match 'RichEdit|BUTTON' } | ForEach-Object { "$($_.Current.ClassName) [$($_.Current.Name)] $($_.Current.BoundingRectangle) off $($_.Current.IsOffscreen)" }
+  try { [void](Find-Name 'XQ55 shows the screen' 1) } catch { 'screen above' }
+  throw 'the log was not found'
+}
 function Move-To([double]$X, [double]$Y) { [void][XQ.Mouse]::SetCursorPos([int]$X, [int]$Y); [XQ.Mouse]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 250 }
 foreach ($t in @('list', ($wr.X + $wr.Width / 2), ($wr.Y + $wr.Height * 0.4)), @('log', ($lr.X + $lr.Width / 2), ($lr.Y + $lr.Height / 2))) {
   Move-To ($from.X + 60) ($from.Y + 60); [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400
