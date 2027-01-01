@@ -3854,7 +3854,7 @@ function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
 # أقل عرض لأزرار الصف حتى يظهر نص كل زر كاملا ومعه أيقونته
 function Get-BtnMin($ctrls, [int]$Least) {
   $m = $Least
-  foreach ($c in $ctrls) { $p = (S 24); if ($c.Tag.Icon) { $p = (S 56) }; $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + $p) }
+  foreach ($c in $ctrls) { $p = (S 24); if ($c.Tag.Icon) { $p = (S 48) + (S 8) }; $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + $p) }
   return $m
 }
 function Layout-Top([int]$W) {
@@ -3960,6 +3960,7 @@ function Layout-Window([int]$CW, [int]$CH) {
   # سطر الأوامر: في العرض الضيق يختفي العنوان ويصغر الزر، فيبقى المكان لكتابة الأمر
   $wide = ($W -ge (S 480))
   $lblShell.Visible = $wide
+  $bShell.Margin = New-Object System.Windows.Forms.Padding((S 4)); $bShell.Height = (S 32)
   $shellPanel.ColumnStyles[0].Width = 0; $shellPanel.ColumnStyles[2].Width = Get-BtnMin @($bShell) (S 88)
   if ($wide) { $shellPanel.ColumnStyles[0].Width = (Get-TextW $lblShell.Text $UiFont) + (S 16); $shellPanel.ColumnStyles[2].Width = (S 152) }
   $topH = Layout-Top $W
