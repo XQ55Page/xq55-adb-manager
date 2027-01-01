@@ -361,7 +361,7 @@ function Set-ScaleValues {
   $script:UiFont      = New-Object System.Drawing.Font('Segoe UI', (14 * $Scale), $reg, $Px)
   $script:CaptionFont = New-Object System.Drawing.Font('Segoe UI', (12 * $Scale), $reg, $Px)
   $script:StrongFont  = New-Object System.Drawing.Font('Segoe UI Semibold', (14 * $Scale), $reg, $Px)
-  $script:MonoFont    = New-Object System.Drawing.Font('Consolas', (13 * $Scale), $reg, $Px)
+  $script:MonoFont    = New-Object System.Drawing.Font('Consolas', (14 * $Scale), $reg, $Px)
   $script:TipFont = $script:UiFont
   $script:IconCache = @{}
   $script:LogoImage = New-LogoImage
@@ -422,16 +422,34 @@ function New-StatusIcon([string]$Kind) {
   })
   return $p
 }
+# النص الأطول من الشاشة يُختصر من وسطه ويبقى كاملا في السجل، فلا يصغر الخط عن 12 بمقاس 100%
+function Limit-AskText([string]$Text) {
+  $low = [math]::Min($Scale, 0.86 * $Dpi)
+  $room = ((Get-ScreenArea).Height - (SD 48)) / $low - 136
+  $max = [math]::Max(8, [int][math]::Floor($room / ((Get-LineHeight $UiFont) / $Scale)))
+  $lines = Get-WrappedLines $Text $UiFont (S 464)
+  if ($lines.Count -le $max) { return $Text }
+  Write-Log 'النص الكامل للرسالة:'
+  foreach ($ln in ($Text -split "`r?`n")) { if ($ln.Trim()) { Add-LogLine $ln } }
+  return ((@($lines | Select-Object -First ($max - 4)) + '...' + @($lines | Select-Object -Last 3)) -join "`r`n")
+}
+# رد adb قد يكون سجل خطأ طويلا، فتكفي أسطره الأولى والباقي في السجل
+function Get-ShortReply([string]$Text) {
+  $l = @(($Text -split "`r?`n") | Where-Object { $_.Trim() } | ForEach-Object { $t = $_.Trim(); if ($t.Length -gt 200) { $t.Substring(0, 200) + '...' } else { $t } })
+  if ($l.Count -le 3) { return ($l -join "`r`n") }
+  return ((@($l | Select-Object -First 3) -join "`r`n") + "`r`n`r`n" + 'التفاصيل كاملة في السجل.')
+}
 # نافذة السؤال والرسالة: الزر يحمل الفعل نفسه، وهو أولا من جهة القراءة ثم الإلغاء. والتركيز على الإلغاء، فلا ينفذ مفتاح Enter فعلا لم يُقصد
 # تعيد Yes أو No، أو نصا فارغا إن أُغلقت دون اختيار
 function Show-Ask([string]$Text, [string]$Kind, [string]$Yes, [string]$No, [bool]$Danger, [string]$Shot = '') {
+  if (-not $script:InAsk) { $Text = Limit-AskText $Text }
   $tw = [math]::Min((S 464), [math]::Max((S 236), (Measure-Text $Text $UiFont (S 464)).Width + (S 4)))
   $bMin = [math]::Max((Get-TextW $No $UiFont), (Get-TextW $Yes $UiFont)) + (S 24)
   $W = [math]::Min((S 500), [math]::Max($tw + (S 36), 2 * $bMin + (S 8))); $tw = $W - (S 36)
   $th = [math]::Max((S 24), (Measure-Text $Text $UiFont $tw).Height + (S 4))
   $bh = (S 32); if ($Danger) { $bh = (S 40) }
   $H = $th + $bh + (S 72)
-  $fw = [int][math]::Ceiling(($W + (S 48)) / $Scale); $fh = [int][math]::Ceiling($H / $Scale)
+  $fw = [int][math]::Ceiling(($W + (S 48)) / $Scale); $fh = [int][math]::Ceiling($H / $Scale) + 12  # هامش لتقريب ارتفاع الخط عند التصغير
   if (-not $script:InAsk -and -not (Test-Fit $fw $fh)) {
     $script:InAsk = $true
     try { return (Invoke-Fit $fw $fh { Show-Ask $Text $Kind $Yes $No $Danger $Shot }) } finally { $script:InAsk = $false }
@@ -476,6 +494,9 @@ function Show-Ask([string]$Text, [string]$Kind, [string]$Yes, [string]$No, [bool
       $im = New-Object System.Drawing.Bitmap($Shot); $pt = $this.PointToScreen((New-Object System.Drawing.Point(6, ($this.ClientSize.Height - 6))))
       $px = $im.GetPixel(($pt.X - $this.Left), ($pt.Y - $this.Top)); $im.Dispose()
       if ($px.ToArgb() -ne $this.BackColor.ToArgb()) { $bad += "another window covers it [$px]" }
+      $ar = Get-ScreenArea
+      if ($UiFont.Size / $Dpi -lt 11.99) { $bad += "font $($UiFont.Size / $Dpi)" }
+      if ($this.Height -gt $ar.Height -or $this.Width -gt $ar.Width -or $bNo.Bottom -gt $this.ClientSize.Height) { $bad += "larger than the screen $($this.Size)" }
       if ($this.ActiveControl -ne $bNo -or $this.AcceptButton) { $bad += 'the focus is not on the safe button' }
       $cw = $this.ClientSize.Width / $Scale; if ($cw -lt 319 -or $cw -gt 549) { $bad += "width $cw" }
       foreach ($b in @($this.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] })) { if ((Get-TextW $b.Text $b.Font) -gt $b.Width) { $bad += "text wider [$($b.Text)]" } }
@@ -2303,7 +2324,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     if ($a -notmatch '^[0-9A-Za-z\.\-:\[\]]+:\d+$' -or $c -notmatch '^\d{4,10}$') { Show-Info 'تحقق من عنوان الإقران ورمز الإقران.' 'Warning'; return }
     $r = Invoke-Adb "pair $a $c" -NoSerial
     Write-Log ('الإقران: ' + $r.Text)
-    Show-Info $r.Text
+    Show-Info (Get-ShortReply $r.Text)
   } })
   $btnConn.Add_Click({ Safe {
     if ($script:Busy) { return }
@@ -2313,7 +2334,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
     Write-Log ('الاتصال: ' + $r.Text)
     Refresh-Devices
     for ($i = 0; $i -lt $script:Serials.Count; $i++) { if ($script:Serials[$i][0] -eq $a) { $cbDevices.SelectedIndex = $i } }
-    Show-Info $r.Text
+    Show-Info (Get-ShortReply $r.Text)
   } })
   if ($PreviewPath) {
     $tbPair.Text = '192.168.1.20:37123'; $tbCode.Text = '482913'; $tbConn.Text = '192.168.1.20:41555'
@@ -2427,14 +2448,18 @@ function Show-Permissions([string]$Shot) {
       $pg.Rows[$Row].Cells[0].Value = -not $now
       if ($now) { Write-Log "سُحبت صلاحية $perm من $($p.Package)" } else { Write-Log "مُنحت صلاحية $perm لـ $($p.Package)" }
     } else {
-      $msg = "لم يقبل النظام تغيير هذه الصلاحية:`r`n" + $r.Text
+      $msg = "لم يقبل النظام تغيير هذه الصلاحية:`r`n" + (Get-ShortReply $r.Text)
+      Write-Log "لم تتغير صلاحية $perm في $($p.Package):"
+      foreach ($ln in ($r.Text -split "`r?`n")) { if ($ln.Trim()) { Add-LogLine $ln } }
       $h = Get-OemHint $r.Text
       if ($h) { $msg += "`r`n`r`n$h" }
       Show-Info $msg 'Warning'
     }
   }
   $pg.Add_CellMouseClick({ param($s2, $e2) if ($e2.RowIndex -ge 0 -and $e2.ColumnIndex -eq 0) { Safe { & $toggle $e2.RowIndex } } })
-  $pg.Add_KeyDown({ param($s2, $e2) if ($e2.KeyCode -eq 'Space' -and $pg.CurrentRow) { $e2.Handled = $true; Safe { & $toggle $pg.CurrentRow.Index } } })
+  # التنفيذ عند رفع المفتاح، فلا تتكرر الضغطة الطويلة
+  $pg.Add_KeyDown({ param($s2, $e2) if ($e2.KeyCode -eq 'Space') { $e2.Handled = $true; $pg.Tag = 'space' } })
+  $pg.Add_KeyUp({ param($s2, $e2) if ($e2.KeyCode -eq 'Space' -and $pg.Tag -eq 'space') { $e2.Handled = $true; $pg.Tag = $null; if ($pg.CurrentRow) { Safe { & $toggle $pg.CurrentRow.Index } } } })
   $bClose = New-Btn 'إغلاق' $Theme.BgSecondary
   $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose
@@ -3585,7 +3610,7 @@ function Set-GridColumns {
   $grid.ColumnHeadersHeight = (S 40)
   $grid.Columns['Icon'].Width = (S 52)
   $grid.Columns['Icon'].DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 4))
-  $grid.Columns['Package'].MinimumWidth = (S 240)
+  $grid.Columns['Package'].MinimumWidth = (S 256)
   Set-FixedColumn 'Sel' @()
   $grid.Columns['Icon'].Resizable = [System.Windows.Forms.DataGridViewTriState]::False
   $grid.Columns['Icon'].Visible = $script:ViewOpts.Icons
@@ -3750,8 +3775,9 @@ $MenuStyle.Add_RenderImageMargin({ param($s, $e) Fill-Menu $e.Graphics $e.Affect
 $MenuStyle.Add_RenderToolStripBorder({
   param($s, $e)
   # الحد يتبع زوايا ويندوز 11 المستديرة، وفي غيره مستقيم
-  if ($script:MenuRound) { Draw-Round $e.Graphics $e.ToolStrip.Width $e.ToolStrip.Height (S 8) $null $Theme.Border 1; return }
-  $pen = New-Object System.Drawing.Pen($Theme.Border); $e.Graphics.DrawRectangle($pen, 0, 0, ($e.ToolStrip.Width - 1), ($e.ToolStrip.Height - 1)); $pen.Dispose()
+  $c = $Theme.Border; if ($script:MenuRound) { $c = $Theme.BgElevated }
+  $pen = New-Object System.Drawing.Pen($c); $e.Graphics.DrawRectangle($pen, 0, 0, ($e.ToolStrip.Width - 1), ($e.ToolStrip.Height - 1)); $pen.Dispose()
+  if ($script:MenuRound) { Draw-Round $e.Graphics $e.ToolStrip.Width $e.ToolStrip.Height (S 8) $null $Theme.Border 1 }
 })
 $MenuStyle.Add_RenderMenuItemBackground({
   param($s, $e)
@@ -4574,6 +4600,7 @@ function Show-Preview {
     $script:ViewOpts.Zoom = 200; $script:Zoom = 2; $form.Size = New-Object System.Drawing.Size(1366, 728); Update-Scale
     $waWas = $env:XQ55_WA; $env:XQ55_WA = '1366x728'
     Show-ScanResult $sr "${base}_z200-scan.png"
+    [void](Show-Ask ((1..60 | ForEach-Object { "$_ java.lang.SecurityException: at com.android.server.pm" }) -join "`r`n") 'Warning' '' 'إغلاق' $false "${base}_z200-long.png")
     $env:XQ55_WA = $waWas
     "$([IO.Path]::GetFileName($base)) done" | Add-Content "${base}_layout.txt" -Encoding UTF8
   } catch { ($_ | Out-String) + $_.ScriptStackTrace | Set-Content "${base}_perms_error.txt" }
