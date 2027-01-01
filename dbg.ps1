@@ -1,4 +1,7 @@
 ﻿param($Fd)
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { "resolution: $_" }
+try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { }
+$env:XQ55_WA = '1920x1032'
 $p = "$Fd\XQ55_ADB_Manager.ps1"; $src = [IO.File]::ReadAllText($p)
 $end = "  Set-Content (`$env:XQ55_PREVIEW -replace '\.png`$', '_done.txt') 'done'; `$form.Close(); return`n"
 $mk = $src.IndexOf("Show-Ask 'لم تحدد أي تطبيق. ضع"); $nl = $src.IndexOf("`n", $mk) + 1
@@ -14,9 +17,9 @@ $v = [ordered]@{
 foreach ($k in $v.Keys) {
   [IO.File]::WriteAllText($p, $v[$k], (New-Object Text.UTF8Encoding($true))); Set-Content C:\dbg.txt ''
   $env:XQ55_PREVIEW = "$env:TEMP\$k.png"
-  $pr = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -STA -File `"$Fd\XQ55_Start.ps1`"" -PassThru
+  Start-Process (Join-Path (Split-Path $Fd) 'XQ55 ADB Manager.bat')
   for ($i = 0; $i -lt 120 -and -not (Test-Path "$env:TEMP\${k}_done.txt"); $i++) { Start-Sleep 1 }
   "=== $k after $i s changed=$($v[$k] -ne $src)"; Get-Content "$env:TEMP\${k}_layout.txt", C:\dbg.txt -Encoding UTF8 -ErrorAction SilentlyContinue
-  Start-Sleep 2; if (-not $pr.HasExited) { $pr.Kill() }
+  Start-Sleep 4
   if ($k -eq 'V0') { foreach ($n in '_ask', '_size') { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:TEMP\$k$n.png")); for ($q = 0; $q -lt $t.Length; $q += 4000) { "SHOT$n " + $t.Substring($q, [math]::Min(4000, $t.Length - $q)) } } }
 }

@@ -3766,9 +3766,9 @@ $MenuStyle.Add_RenderMenuItemBackground({
 $MenuStyle.Add_RenderItemCheck({
   param($s, $e)
   # مربع ويندوز خلف العلامة بارتفاع الصف كله، فيُغطى كله
-  $r = New-Object System.Drawing.Rectangle(($e.ImageRectangle.X - 3), 1, ($e.ImageRectangle.Width + 6), ($e.Item.Height - 2))
-  $bg = $Theme.BgElevated; if ($e.Item.Selected) { $bg = $Theme.BgMuted }
-  Fill-Menu $e.Graphics $r $bg
+  $bg = $Theme.BgElevated; $cx = $e.ImageRectangle.X - 4; $cw = $e.ImageRectangle.Width + 8
+  Fill-Menu $e.Graphics (New-Object System.Drawing.Rectangle($cx, 0, $cw, $e.Item.Height)) $bg
+  if ($e.Item.Selected) { $bg = $Theme.BgMuted; Fill-Menu $e.Graphics (New-Object System.Drawing.Rectangle($cx, 2, $cw, ($e.Item.Height - 4))) $bg }
   $r = $e.ImageRectangle; $k = (S 12); $x = $r.X + ($r.Width - $k) / 2; $y = $r.Y + ($r.Height - $k) / 2
   $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $pen = New-Object System.Drawing.Pen((Get-ContrastText $bg), [single](1.5 * $Scale))
