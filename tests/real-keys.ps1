@@ -31,6 +31,7 @@ public static string Under = ""; public static Action Seen;
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L; public int T; public int R; public int B; }
 [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
 [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int i);
+public static string[] Edits(IntPtr top) { List<string> r = new List<string>(); EnumChildWindows(top, delegate(IntPtr h, IntPtr l) { if (IsWindowVisible(h) && Class(h).StartsWith("WindowsForms10.EDIT")) r.Add(Text(h)); return true; }, IntPtr.Zero); return r.ToArray(); }
 public static void Close(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
 public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); PT p; p.X = x; p.Y = y; IntPtr u = WindowFromPoint(p); Under = Class(u); if (Under.Contains("tooltips")) { RECT r; GetWindowRect(u, out r); Under += " at " + r.L + "," + r.T + " to " + r.R + "," + r.B + " pointer " + x + "," + y + " style " + GetWindowLongW(u, -20).ToString("X") + " hit " + SendMessageW(u, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | x)) + " text [" + Text(u) + "]"; if (Seen != null) Seen(); } mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 public static void Down(byte k) { keybd_event(k, 0, 0, UIntPtr.Zero); }
@@ -164,9 +165,8 @@ function Select-App([string]$Pkg) {
   for ($i = 1; $i -le 4; $i++) {
     To-Front $script:Win
     [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($Pkg); Start-Sleep 1
-    $box = $A::FromHandle($script:Win).FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'بحث')), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))))
-    $v = [XQ.K]::Text([IntPtr]$box.Current.NativeWindowHandle); if ($v -eq $Pkg) { break }
-    $script:Missed += "click on the search: typed $Pkg, found $v, in front: $([XQ.K]::Class([XQ.K]::GetForegroundWindow()))"
+    $v = [XQ.K]::Edits($script:Win); if (@($v) -ccontains $Pkg) { break }
+    $script:Missed += "click on the search: typed $Pkg, found $($v -join ' | '), in front: $([XQ.K]::Class([XQ.K]::GetForegroundWindow()))"
   }
   Click-Main 'تحديد المعروض'
 }
