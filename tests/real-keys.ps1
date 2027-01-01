@@ -159,8 +159,15 @@ function Start-Program([string]$Folder) {
 function Stop-Program { [XQ.K]::Close($script:Win); $gone = Wait-For { -not (Get-Process -Id $script:ProcId -ErrorAction SilentlyContinue) } 20; if (-not $gone) { Shot 'not-closed'; throw 'the program did not close' } }
 function Load-List { Click-Main 'عرض تطبيقات الجهاز'; $ok = Wait-For { (Log) -match 'تم تحميل 5 تطبيق' } 40; if (-not $ok) { Shot 'no-list'; Log; throw 'the list was not read' }; Start-Sleep 1 }
 function Select-App([string]$Pkg) {
-  Click-Main 'إلغاء التحديد'; To-Front $script:Win
-  [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($Pkg); Start-Sleep 1
+  Click-Main 'إلغاء التحديد'
+  # keys go to the window in front, which can change for a moment on the test machine: the text is read back
+  for ($i = 1; $i -le 4; $i++) {
+    To-Front $script:Win
+    [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($Pkg); Start-Sleep 1
+    $box = $A::FromHandle($script:Win).FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'بحث')), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))))
+    $v = [XQ.K]::Text([IntPtr]$box.Current.NativeWindowHandle); if ($v -eq $Pkg) { break }
+    $script:Missed += "click on the search: typed $Pkg, found $v, in front: $([XQ.K]::Class([XQ.K]::GetForegroundWindow()))"
+  }
   Click-Main 'تحديد المعروض'
 }
 function Get-Files([string]$Dir) { $h = @{}; if (Test-Path $Dir) { foreach ($f in (Get-ChildItem $Dir -Recurse -File)) { $h[$f.FullName.Substring($Dir.Length)] = (Get-FileHash $f.FullName).Hash } }; return $h }
