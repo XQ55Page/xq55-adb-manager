@@ -5,7 +5,7 @@ $s = [IO.File]::ReadAllText($File)
 $i = $s.IndexOf('function Save-Shot(', [StringComparison]::Ordinal); $j = [regex]::Match($s.Substring($i), '\r?\n\}(?=\r?\n)'); $j = $i + $j.Index + $j.Length
 $fn = @'
 function Save-Shot($frm, [string]$Path) {
-  if ($Path -notmatch '_clean\.png$') { [IO.File]::WriteAllText($Path, ''); return }
+  if ($Path -notmatch '_clean\.png$') { $e = New-Object System.Drawing.Bitmap($frm.Width, $frm.Height); $e.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png); $e.Dispose(); return }
   $frm.TopMost = $true; $frm.Activate()
   if ($Path -match '_clean\.png$') {
     if (-not ('XqPos' -as [type])) { Add-Type -Name XqPos -Namespace '' -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);' }
