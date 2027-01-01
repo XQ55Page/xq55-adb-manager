@@ -178,7 +178,7 @@ function Test-SameFiles($X, $Y) { return ($X.Count -gt 0 -and $X.Count -eq $Y.Co
 
 function Out-Report {
   foreach ($f in (Get-ChildItem $Out -Filter '*.jpg')) { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); for ($i = 0; $i -lt $t.Length; $i += 4000) { "SHOT $($f.BaseName) " + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) } }
-  $script:Missed; if (Test-Path "$env:SystemDrive\xq-wsl.txt") { Get-Content "$env:SystemDrive\xq-wsl.txt" }
+  $script:Missed; Get-Content "$env:SystemDrive\xq-windows.txt" -ErrorAction SilentlyContinue
   if ($script:fail) { '---- log'; Log; '---- last commands'; Get-Content (Join-Path $fake 'calls.txt') -Tail 40 }
 }
 trap { $script:fail++; "FAIL  $($_.Exception.Message)  line $($_.InvocationInfo.ScriptLineNumber)"; Shot "stop"; Out-Report; exit 1 }
@@ -213,6 +213,7 @@ function Test-Safe([string]$What, [string]$Button, [string]$App, [string]$Bad, [
     To-Front $q; Start-Sleep -Milliseconds 500
     if ($Through) { $go = Find-In $q $Through; if (-not $go) { Check "${What}: the first warning" $false; continue }; Click-El $go; Start-Sleep 1; $q = Get-Dialog; To-Front $q }
     if ($k[0] -eq 'Enter') { Shot ('question-' + ($What -replace '\W+', '-')) }
+    "key $($k[0]) at $((Get-Date).ToString('HH:mm:ss.fff'))"
     if ($k[0] -like 'a long*') { for ($i = 0; $i -lt 30; $i++) { [XQ.K]::Down(13); Start-Sleep -Milliseconds 30 }; [XQ.K]::Up(13); Start-Sleep 1 } else { Key $k[1] }
     Start-Sleep 1; $left = Get-Dialog 1
     # a long press reaches the button of the main window again, so the question can be open again: what matters is that nothing was done
