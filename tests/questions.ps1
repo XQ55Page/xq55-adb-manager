@@ -23,6 +23,10 @@ Check 'the question starts on the safe button and has no default' ($fns['Show-As
 Check 'the risk window starts on cancel' ($fns['Confirm-Risky'] -match '\$f\.AcceptButton = \$bCancel' -and $fns['Confirm-Risky'] -match '\$bCancel\.Focus\(\)') ''
 Check 'dangerous apps still need the agreement box' ($fns['Confirm-Risky'] -match '\$bGo\.Enabled = \$false') ''
 Check 'permissions change from the keyboard too' ($fns['Show-Permissions'] -match "KeyCode -eq 'Space'") ''
+Check 'one press of Space changes a permission once' ($fns['Show-Permissions'] -match 'Add_KeyUp') ''
+. ([scriptblock]::Create($fns['Get-ShortReply']))
+$long = Get-ShortReply ((1..60 | ForEach-Object { "line $_ " + ('x' * 300) }) -join "`r`n")
+Check 'a long adb reply is shortened' (($long -split "`n").Count -eq 5 -and $long.Length -lt 800 -and (Get-ShortReply 'connected') -eq 'connected') "$($long.Length)"
 Check 'corners are 4' ($src -match '\$script:RadiusCard = S 4; \$script:RadiusControl = S 4') ''
 $b = [IO.File]::ReadAllBytes("$Root/app/assets/xq55-adb.ico"); $sizes = @(); $bad = @()
 for ($i = 0; $i -lt [BitConverter]::ToUInt16($b, 4); $i++) {

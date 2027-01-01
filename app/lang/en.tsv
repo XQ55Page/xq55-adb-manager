@@ -566,3 +566,6 @@
 'إغلاق البرنامج'	'Close program'
 'متابعة العملية'	'Keep working'
 "سيُنفّذ «حذف» على 2 تطبيق:`r`n`r`ncom.google.android.youtube`r`ncom.google.android.apps.accessibility.voiceaccess`r`n`r`nهل تتابع؟"	"`"Delete`" will run on 2 apps:`r`n`r`ncom.google.android.youtube`r`ncom.google.android.apps.accessibility.voiceaccess`r`n`r`nContinue?"
+'التفاصيل كاملة في السجل.'	'The full details are in the log.'
+'النص الكامل للرسالة:'	'Full text of the message:'
+"لم تتغير صلاحية $perm في $($p.Package):"	"Permission $perm was not changed for $($p.Package):"
