@@ -4,7 +4,12 @@ $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-
 Set-NetFirewallProfile -All -NotifyOnListen False
 Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: $($_.Name) [$($_.MainWindowTitle)]" }
 foreach ($n in 'WWAHost', 'CloudExperienceHostBroker', 'UserOOBEBroker', 'WebExperienceHostApp') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "closing $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
-Start-Sleep 3
+# its desktop then opens the Start menu and a window of WSL: wait for them and close both
+Add-Type -AssemblyName System.Windows.Forms
+Start-Sleep 12
+Get-Process wsl, wslhost, StartMenuExperienceHost -ErrorAction SilentlyContinue | ForEach-Object { "closing $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+Get-Process | Where-Object { $_.MainWindowTitle -in 'System Properties', 'Get Started' } | ForEach-Object { "closing $($_.MainWindowTitle)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+Start-Sleep 2; try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { 'the other windows stay open' }; Start-Sleep 1
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 5 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap($b.Width, $b.Height)

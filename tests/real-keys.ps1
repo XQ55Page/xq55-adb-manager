@@ -15,6 +15,8 @@ public delegate bool EP(IntPtr h, IntPtr l);
 [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int c, uint f);
+public static void Raise(IntPtr h) { SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 3); SetWindowPos(h, (IntPtr)(-2), 0, 0, 0, 0, 3); SetForegroundWindow(h); }
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
@@ -123,7 +125,7 @@ try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { 'the oth
 
 function Find-In([IntPtr]$H, [string]$Name) { return $A::FromHandle($H).FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $Name))) }
 function To-Front([IntPtr]$H) {
-  for ($i = 0; $i -lt 10 -and [XQ.K]::GetForegroundWindow() -ne $H; $i++) { [void][XQ.K]::SetForegroundWindow($H); Start-Sleep -Milliseconds 200; if ([XQ.K]::GetForegroundWindow() -ne $H) { try { $A::FromHandle($H).SetFocus() } catch { Start-Sleep -Milliseconds 200 } } }
+  for ($i = 0; $i -lt 10 -and [XQ.K]::GetForegroundWindow() -ne $H; $i++) { [XQ.K]::Raise($H); Start-Sleep -Milliseconds 200; if ([XQ.K]::GetForegroundWindow() -ne $H) { try { $A::FromHandle($H).SetFocus() } catch { Start-Sleep -Milliseconds 200 } } }
 }
 function Click-El($E) { $r = $E.Current.BoundingRectangle; [XQ.K]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 500 }
 function Click-Main([string]$Name) { To-Front $script:Win; $e = Find-In $script:Win $Name; if (-not $e) { throw "No button: $Name" }; Click-El $e }
@@ -151,7 +153,8 @@ function Test-SameFiles($X, $Y) { return ($X.Count -gt 0 -and $X.Count -eq $Y.Co
 
 # ---------- the version before: a size is chosen, an app is deleted ----------
 Start-Program $old
-[System.Windows.Forms.SendKeys]::SendWait('^{ADD}'); Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait('^{ADD}')
+if (-not (Wait-For { Test-Path (Join-Path $data 'options.json') } 15)) { Shot 'no-size'; throw 'the size key did not reach the program' }
 Load-List; Select-App 'com.xq55demo.one'; Click-Main 'حذف'
 $q = Get-Dialog; if (-not $q) { throw 'the old version asked nothing' }
 $yes = $null; foreach ($n in 'Yes', 'نعم', 'حذف') { if (-not $yes) { $yes = Find-In $q $n } }; if (-not $yes) { Shot 'old-question'; throw 'no yes button in the old version' }

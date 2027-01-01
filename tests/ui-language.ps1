@@ -23,7 +23,15 @@ function Find-Name([string]$Name, [int]$Seconds = 60) {
 }
 Add-Type -Namespace XQ -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
 [void][XQ.Mouse]::SetProcessDPIAware()
+# another window of the test machine can lie over the program
+Add-Type -Namespace XQ -Name Front -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int c, uint f); public static void Up(IntPtr h) { SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 3); SetWindowPos(h, (IntPtr)(-2), 0, 0, 0, 0, 3); SetForegroundWindow(h); }'
+function To-Front($e) {
+  $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker; while ($e -and -not $e.Current.NativeWindowHandle) { $e = $w.GetParent($e) }
+  $h = [XQ.Front]::GetAncestor([IntPtr]$e.Current.NativeWindowHandle, 2)
+  for ($i = 0; $i -lt 10 -and [XQ.Front]::GetForegroundWindow() -ne $h; $i++) { [XQ.Front]::Up($h); Start-Sleep -Milliseconds 300 }
+}
 function Press($e) {
+  To-Front $e
   $r = $e.Current.BoundingRectangle
   [void][XQ.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
   [XQ.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [XQ.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 700
