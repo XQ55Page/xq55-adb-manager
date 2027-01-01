@@ -425,7 +425,7 @@ function New-StatusIcon([string]$Kind) {
 # النص الأطول من الشاشة يُختصر من وسطه ويبقى كاملا في السجل، فلا يصغر الخط عن 12 بمقاس 100%
 function Limit-AskText([string]$Text) {
   $low = [math]::Min($Scale, 0.86 * $Dpi)
-  $room = ((Get-ScreenArea).Height - (SD 48)) / $low - 120
+  $room = ((Get-ScreenArea).Height - (SD 48)) / $low - 136
   $max = [math]::Max(8, [int][math]::Floor($room / ((Get-LineHeight $UiFont) / $Scale)))
   $lines = Get-WrappedLines $Text $UiFont (S 464)
   if ($lines.Count -le $max) { return $Text }
@@ -449,7 +449,7 @@ function Show-Ask([string]$Text, [string]$Kind, [string]$Yes, [string]$No, [bool
   $th = [math]::Max((S 24), (Measure-Text $Text $UiFont $tw).Height + (S 4))
   $bh = (S 32); if ($Danger) { $bh = (S 40) }
   $H = $th + $bh + (S 72)
-  $fw = [int][math]::Ceiling(($W + (S 48)) / $Scale); $fh = [int][math]::Ceiling($H / $Scale)
+  $fw = [int][math]::Ceiling(($W + (S 48)) / $Scale); $fh = [int][math]::Ceiling($H / $Scale) + 12  # هامش لتقريب ارتفاع الخط عند التصغير
   if (-not $script:InAsk -and -not (Test-Fit $fw $fh)) {
     $script:InAsk = $true
     try { return (Invoke-Fit $fw $fh { Show-Ask $Text $Kind $Yes $No $Danger $Shot }) } finally { $script:InAsk = $false }
