@@ -6,9 +6,9 @@ no console window on screen in the first 3000 ms (checked every 5 ms)
  20000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.33a33fe_r8_ad1 'XQ55 ADB Manager 1.56   -   XQ55.com' ON SCREEN
  30000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.33a33fe_r8_ad1 'XQ55 ADB Manager 1.56   -   XQ55.com' ON SCREEN
  40000 ms: #32770 'XQ55 ADB Manager' ON SCREEN | WindowsForms10.Window.8.app.0.33a33fe_r8_ad1 'XQ55 ADB Manager 1.56   -   XQ55.com' ON SCREEN
-proc conhost 5548 ''
-proc conhost 7096 ''
-proc conhost 9708 ''
-proc powershell 1480 ''
-proc powershell 5920 'XQ55 ADB Manager 1.56   -   XQ55.com'
-proc powershell 8844 ''
+proc conhost 7028 ''
+proc conhost 7380 ''
+proc conhost 8836 ''
+proc powershell 2792 ''
+proc powershell 8348 ''
+proc powershell 9648 'XQ55 ADB Manager 1.56   -   XQ55.com'

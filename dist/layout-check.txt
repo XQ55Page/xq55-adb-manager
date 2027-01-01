@@ -1,13 +1,13 @@
 ﻿preview_1.56_contrast 560x720 100% faults 0 
 preview_1.56_contrast 760x720 100% faults 0 
 preview_1.56_contrast 1000x720 100% faults 0 
-preview_1.56_contrast 1366x728 100% faults 0 
-preview_1.56_contrast 1900x1030 100% faults 0 
-preview_1.56_contrast 560x720 150% faults 0 
-preview_1.56_contrast 760x720 150% faults 0 
+preview_1.56_contrast 1366x728 100% faults 1 icon hidden [تحديد المعروض] 132
+preview_1.56_contrast 1900x1030 100% faults 1 icon hidden [تحديد المعروض] 132
+preview_1.56_contrast 560x720 150% faults 1 icon hidden [تنفيذ] 124
+preview_1.56_contrast 760x720 150% faults 1 icon hidden [تنفيذ] 124
 preview_1.56_contrast 1000x720 150% faults 0 
 preview_1.56_contrast 1366x728 150% faults 0 
-preview_1.56_contrast 1900x1030 150% faults 0 
+preview_1.56_contrast 1900x1030 150% faults 1 icon hidden [تحديد المعروض] 198
 preview_1.56_contrast 560x720 200% faults 0 
 preview_1.56_contrast 760x720 200% faults 0 
 preview_1.56_contrast 1000x720 200% faults 0 
@@ -15,20 +15,20 @@ preview_1.56_contrast 1366x728 200% faults 0
 preview_1.56_contrast 1900x1030 200% faults 0 
 preview_1.56_contrast 560x720 80% faults 0 
 preview_1.56_contrast 760x720 80% faults 0 
-preview_1.56_contrast 1000x720 80% faults 0 
-preview_1.56_contrast 1366x728 80% faults 0 
-preview_1.56_contrast 1900x1030 80% faults 0 
+preview_1.56_contrast 1000x720 80% faults 1 icon hidden [تحديد المعروض] 106
+preview_1.56_contrast 1366x728 80% faults 1 icon hidden [تحديد المعروض] 106
+preview_1.56_contrast 1900x1030 80% faults 1 icon hidden [تحديد المعروض] 106
 preview_1.56_contrast done
 preview_1.56_en 560x720 100% faults 0 
 preview_1.56_en 760x720 100% faults 0 
 preview_1.56_en 1000x720 100% faults 0 
-preview_1.56_en 1366x728 100% faults 0 
-preview_1.56_en 1900x1030 100% faults 0 
+preview_1.56_en 1366x728 100% faults 2 icon hidden [Select shown] 132; icon hidden [Clear selection] 132
+preview_1.56_en 1900x1030 100% faults 2 icon hidden [Select shown] 132; icon hidden [Clear selection] 132
 preview_1.56_en 560x720 150% faults 0 
 preview_1.56_en 760x720 150% faults 0 
 preview_1.56_en 1000x720 150% faults 0 
 preview_1.56_en 1366x728 150% faults 0 
-preview_1.56_en 1900x1030 150% faults 0 
+preview_1.56_en 1900x1030 150% faults 2 icon hidden [Select shown] 198; icon hidden [Clear selection] 198
 preview_1.56_en 560x720 200% faults 0 
 preview_1.56_en 760x720 200% faults 0 
 preview_1.56_en 1000x720 200% faults 0 
@@ -36,20 +36,20 @@ preview_1.56_en 1366x728 200% faults 0
 preview_1.56_en 1900x1030 200% faults 0 
 preview_1.56_en 560x720 80% faults 0 
 preview_1.56_en 760x720 80% faults 0 
-preview_1.56_en 1000x720 80% faults 0 
-preview_1.56_en 1366x728 80% faults 0 
-preview_1.56_en 1900x1030 80% faults 0 
+preview_1.56_en 1000x720 80% faults 2 icon hidden [Select shown] 106; icon hidden [Clear selection] 106
+preview_1.56_en 1366x728 80% faults 2 icon hidden [Select shown] 106; icon hidden [Clear selection] 106
+preview_1.56_en 1900x1030 80% faults 2 icon hidden [Select shown] 106; icon hidden [Clear selection] 106
 preview_1.56_en done
 preview_1.56 560x720 100% faults 0 
 preview_1.56 760x720 100% faults 0 
 preview_1.56 1000x720 100% faults 0 
-preview_1.56 1366x728 100% faults 0 
-preview_1.56 1900x1030 100% faults 0 
-preview_1.56 560x720 150% faults 0 
-preview_1.56 760x720 150% faults 0 
+preview_1.56 1366x728 100% faults 1 icon hidden [تحديد المعروض] 132
+preview_1.56 1900x1030 100% faults 1 icon hidden [تحديد المعروض] 132
+preview_1.56 560x720 150% faults 1 icon hidden [تنفيذ] 124
+preview_1.56 760x720 150% faults 1 icon hidden [تنفيذ] 124
 preview_1.56 1000x720 150% faults 0 
 preview_1.56 1366x728 150% faults 0 
-preview_1.56 1900x1030 150% faults 0 
+preview_1.56 1900x1030 150% faults 1 icon hidden [تحديد المعروض] 198
 preview_1.56 560x720 200% faults 0 
 preview_1.56 760x720 200% faults 0 
 preview_1.56 1000x720 200% faults 0 
@@ -57,15 +57,15 @@ preview_1.56 1366x728 200% faults 0
 preview_1.56 1900x1030 200% faults 0 
 preview_1.56 560x720 80% faults 0 
 preview_1.56 760x720 80% faults 0 
-preview_1.56 1000x720 80% faults 0 
-preview_1.56 1366x728 80% faults 0 
-preview_1.56 1900x1030 80% faults 0 
+preview_1.56 1000x720 80% faults 1 icon hidden [تحديد المعروض] 106
+preview_1.56 1366x728 80% faults 1 icon hidden [تحديد المعروض] 106
+preview_1.56 1900x1030 80% faults 1 icon hidden [تحديد المعروض] 106
 preview_1.56 done
 preview_1.56_s150 840x720 100% faults 0 
 preview_1.56_s150 840x720 100% faults 0 
 preview_1.56_s150 1000x720 100% faults 0 
 preview_1.56_s150 1366x728 100% faults 0 
-preview_1.56_s150 1900x1030 100% faults 0 
+preview_1.56_s150 1900x1030 100% faults 1 icon hidden [تحديد المعروض] 198
 preview_1.56_s150 840x720 150% faults 0 
 preview_1.56_s150 840x720 150% faults 0 
 preview_1.56_s150 1000x720 150% faults 0 
@@ -80,5 +80,6 @@ preview_1.56_s150 840x720 80% faults 0
 preview_1.56_s150 840x720 80% faults 0 
 preview_1.56_s150 1000x720 80% faults 0 
 preview_1.56_s150 1366x728 80% faults 0 
-preview_1.56_s150 1900x1030 80% faults 0 
+preview_1.56_s150 1900x1030 80% faults 1 icon hidden [تحديد المعروض] 158
 preview_1.56_s150 done
+LAYOUT FAULTS
