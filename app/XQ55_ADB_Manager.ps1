@@ -3346,7 +3346,8 @@ function Save-Shot($frm, [string]$Path) {
     if ($frm -eq $form) { $un += @(($btns + $extraBtns) | Where-Object { $_.Bottom -gt $actionsTable.ClientSize.Height -or $_.Left -lt 0 -or $_.Right -gt $actionsTable.ClientSize.Width } | ForEach-Object { "cut off $($_.Bounds) in $($actionsTable.ClientSize)" }) }
     Add-Content ($env:XQ55_PREVIEW -replace '\.png$', '_access.txt') "$([IO.Path]::GetFileName($Path)): unnamed $($un.Count) $($un -join '; ')"
   }
-  if ($env:XQ55_PREVIEW) { $frm.TopMost = $true; $frm.Activate() }
+  # للمعاينة فقط: لا تبقى النافذة الرئيسية فوق الكل مع نافذة فرعية، وإلا غطتها إن كان التركيز لبرنامج آخر
+  if ($env:XQ55_PREVIEW) { if ($frm -ne $form) { $form.TopMost = $false }; $frm.TopMost = $true; $frm.Activate() }
   $frm.Refresh()
   for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
   $b = $frm.Bounds
