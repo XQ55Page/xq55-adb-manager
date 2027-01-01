@@ -58,6 +58,8 @@ jobs:
           foreach ($f in Get-ChildItem app -Filter *.ps1) {
             $t = $null; $e = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$t, [ref]$e)
+            # WinForms does not exist on Linux, so only its missing types are left out here. The package job loads the file on Windows.
+            $e = @($e | Where-Object { -not ($_.ErrorId -eq 'TypeNotFound' -and $_.Message -match '\[System\.Windows\.Forms\.') })
             if ($e.Count) { $bad++; $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)" } }
             else { "$($f.Name): parse OK" }
           }
@@ -329,6 +331,13 @@ jobs:
           $lay
           if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 80) { throw 'Layout faults' }
           Get-ChildItem dist
+      - name: The window class loads from the package
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $f = . (Resolve-Path 'pkg\*\files\XQ55_Form.ps1' | Select-Object -First 1).Path
+          if ($f.GetType().Name -ne 'XqForm') { throw "The window class did not load: $($f.GetType().FullName)" }
+          'XqForm loaded'
       - name: Connection diagnosis runs on Windows
         shell: powershell
         run: |
