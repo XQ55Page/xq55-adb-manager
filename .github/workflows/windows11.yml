@@ -15,10 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm, windows-latest]
-        # keys: the published package. fixed: the same with the program file of this branch, twice
-        part: [keys, fixed, fixed2, windows]
+        # keys: the published package. fixed: the same with the program file of this branch
+        part: [keys, fixed, fixed2, fixed3, windows]
         exclude:
           - {os: windows-latest, part: fixed2}
+          - {os: windows-latest, part: fixed3}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -57,13 +58,6 @@ jobs:
         run: |
           'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
           'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1
-          exit $LASTEXITCODE
-      - name: A click where a hint lies
-        if: always() && matrix.part == 'windows'
-        shell: powershell
-        run: |
-          'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
-          'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\hint-click.ps1
           exit $LASTEXITCODE
       - name: The program file of this branch for the next steps
         if: matrix.part == 'windows'

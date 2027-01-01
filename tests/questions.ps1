@@ -22,6 +22,7 @@ $fns = @{}; foreach ($f in $ast.FindAll({ param($n) $n -is [System.Management.Au
 Check 'the question starts on the safe button and has no default' ($fns['Show-Ask'] -match '\$bNo\.Focus\(\)' -and $fns['Show-Ask'] -notmatch '\$f\.AcceptButton') ''
 Check 'the risk window starts on cancel' ($fns['Confirm-Risky'] -match '\$f\.AcceptButton = \$bCancel' -and $fns['Confirm-Risky'] -match '\$bCancel\.Focus\(\)') ''
 Check 'dangerous apps still need the agreement box' ($fns['Confirm-Risky'] -match '\$bGo\.Enabled = \$false') ''
+Check 'the hints close at once, without fading over the next button' ($src.Contains('$Tip.UseFading = $false') -and $src.Contains('$Tip.UseAnimation = $false')) ''
 Check 'permissions change from the keyboard too' ($fns['Show-Permissions'] -match "KeyCode -eq 'Space'") ''
 Check 'one press of Space changes a permission once' ($fns['Show-Permissions'] -match 'Add_KeyUp') ''
 . ([scriptblock]::Create($fns['Get-ShortReply']))

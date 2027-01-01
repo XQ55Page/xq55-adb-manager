@@ -249,7 +249,7 @@ foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
   $ok = Wait-For { -not (Test-Path (Join-Path $fake "removed-$app")) } 20; Start-Sleep 4
   Check "undo: $app is back" ([bool]$ok)
 }
-Check 'no hint of a button takes a click' (-not @($Missed | Where-Object { $_ -like '*tooltips*' }).Count) ($Missed -join '; ')
+Check 'no hint of a button takes a click' ($HintShots -eq 0) "$HintShots times"
 Check 'undo: nothing else was touched' (-not @(Get-ChildItem $fake -Filter 'removed-*').Count)
 Shot 'end'; [IO.File]::WriteAllText((Join-Path $Out 'log.txt'), (Log)); Copy-Item (Join-Path $fake 'calls.txt') $Out
 Out-Report
