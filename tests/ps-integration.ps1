@@ -158,12 +158,15 @@ Check 'permission names in Arabic' ($mic.Count -eq 1 -and $mic[0].Name -eq 'ال
 Write-Host ('      revoke: ' + ((adb shell pm revoke --user 0 $T android.permission.RECORD_AUDIO 2>&1) -join ' / '))
 Write-Host ('      dumpsys after revoke: ' + (((adb shell dumpsys package $T) | Select-String 'RECORD_AUDIO') -join ' / '))
 # the permission service can take a moment to record the change on some Android versions
-for ($i = 0; $i -lt 10; $i++) {
+# on API 34 dumpsys leaves the line out for a while after a revoke; the time it took is written in the report
+$clock = [Diagnostics.Stopwatch]::StartNew()
+while ($clock.Elapsed.TotalSeconds -lt 60) {
   $perms2 = Get-AppPermissions $T
   $mic = @($perms2 | Where-Object { $_.Perm -eq 'android.permission.RECORD_AUDIO' })
   if ($mic.Count -eq 1 -and -not $mic[0].Granted) { break }
   Start-Sleep -Milliseconds 500
 }
+Write-Host "      seen after $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s, entries now: $(((adb shell dumpsys package $T) | Select-String 'RECORD_AUDIO') -join ' / ')"
 Check 'permission revoke is seen' ($mic.Count -eq 1 -and -not $mic[0].Granted)
 adb shell pm grant --user 0 $T android.permission.RECORD_AUDIO | Out-Null
 

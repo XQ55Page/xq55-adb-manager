@@ -1,4 +1,4 @@
-﻿XQ55 ADB Manager - version 1.55
+﻿XQ55 ADB Manager - version 1.56
 XQ55.com
 Copyright (c) 2026 Abdulrahman Alenezi (XQ55). All rights reserved. See LICENSE.txt.
 
@@ -24,6 +24,7 @@ Files in the package
 - files\XQ55_ADB_Manager.ps1: the program itself, a plain text PowerShell script.
 - files\XQ55_ADB_Manager_EN.ps1: the same program with English text, generated from the file above.
 - files\XQ55_Start.ps1: a tiny starter that closes the command window at once and then runs the program.
+- files\XQ55_Form.ps1: the program window, which keeps its place when you click in it.
 - files\native\XQ55.Native.dll: a small library that runs on the PC. It only makes the window sharp on scaled displays and colors the title bar. It does not access the internet or your files. Source: app/native/Native.cs
 - files\helper\xq55-helper.jar: a helper that does not run on the PC and needs no Java there. The program copies it to /data/local/tmp on the phone, where it runs through Android's own app_process. It reads app names and icons, deletes and restores apps on Android 17 and later, and collects the data for the suspicious apps check. Source: helper/src/xq55/Helper.java
 - files\platform-tools: adb.exe and its two DLLs from Google's SDK Platform-Tools, with Google's NOTICE.txt.
