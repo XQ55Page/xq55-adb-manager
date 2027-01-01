@@ -542,3 +542,4 @@
 'تصغير'	'Smaller'
 "المقاس: $([int][math]::Round($script:Zoom * 100))%"	"Size: $([int][math]::Round($script:Zoom * 100))%"
 "إصدار جديد: $latest"	"New version: $latest"
+"تعذر تحميل الملف XQ55_Form.ps1، فقد تتحرك النافذة عند النقر إن كانت أقصر من محتواها: $($script:FormError)"	"Could not load the file XQ55_Form.ps1, so the window may move on a click when it is shorter than its content: $($script:FormError)"

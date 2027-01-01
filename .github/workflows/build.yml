@@ -235,7 +235,7 @@ jobs:
           & $csc /nologo /target:library /optimize+ "/out:$files\native\XQ55.Native.dll" app\native\Native.cs
           if ($LASTEXITCODE -ne 0) { throw 'csc native failed' }
           # program files
-          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1 $files
+          Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Start.ps1, app\XQ55_Form.ps1 $files
           & .\tools\make-en.ps1 -Out "$files\XQ55_ADB_Manager_EN.ps1"
           Copy-Item app\XQ55_ADB_Manager.bat "$root\XQ55 ADB Manager.bat"
           Copy-Item app\assets\xq55-adb.ico, app\assets\xq55-256.png, app\assets\xq55-32.png, app\assets\safety.tsv, app\assets\uad-list-LICENSE.txt, app\assets\stalkerware.tsv, app\assets\stalkerware-LICENSE.txt "$files\assets\"

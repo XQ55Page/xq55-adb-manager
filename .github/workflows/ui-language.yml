@@ -27,7 +27,7 @@ jobs:
           if (Test-Path "dist\$name.7z") { & 7z x -y "dist\$name.7z" -oui | Out-Null }
           else { & 7z x -y (Get-ChildItem dist\XQ55_ADB_Manager_*.7z | Select-Object -Last 1).FullName -oui | Out-Null; Get-ChildItem ui | Rename-Item -NewName $name }
           if ($env:FROM_SOURCE -eq 'true') {
-            Copy-Item app\XQ55_ADB_Manager.ps1 "ui\$name\files\" -Force
+            Copy-Item app\XQ55_ADB_Manager.ps1, app\XQ55_Form.ps1 "ui\$name\files\" -Force
             pwsh -NoProfile -File tools\make-en.ps1 -Out "ui\$name\files\XQ55_ADB_Manager_EN.ps1"
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package (Resolve-Path "ui\$name").Path

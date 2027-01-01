@@ -3370,22 +3370,9 @@ function New-Card([string]$Dock, [int]$Height, [int]$Top, [int]$Bottom) {
   return ,@($wrap, $card)
 }
 
-# إذا كانت النافذة ممررة فالنقر لا يحركها، وإلا وقع رفع زر الفأرة على صف آخر. أما التنقل بلوحة المفاتيح فيُظهر العنصر كاملا
-$FormClass = @'
-class XqForm : System.Windows.Forms.Form {
-  [System.Drawing.Point] ScrollToControl([System.Windows.Forms.Control]$c) {
-    $d = $this.DisplayRectangle
-    if ([System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::None) { return $d.Location }
-    $r = $this.RectangleToClient($c.Parent.RectangleToScreen($c.Bounds))
-    $y = $d.Y; $h = $this.ClientSize.Height
-    if ($r.Top -lt 0) { $y -= $r.Top } elseif ($r.Bottom -gt $h) { $y -= [math]::Min($r.Bottom - $h, $r.Top) }
-    return [System.Drawing.Point]::new($d.X, $y)
-  }
-}
-[XqForm]::new()
-'@
-# إن منعت سياسة الجهاز تعريف النوع تعمل النافذة العادية، ولا ينقص إلا ثباتها عند النقر
-try { $form = Invoke-Expression $FormClass } catch { $form = New-Object System.Windows.Forms.Form }
+# النافذة من الملف XQ55_Form.ps1. إن تعذر، كأن تمنع سياسة الجهاز تعريف النوع، تعمل النافذة العادية ويُكتب ذلك في السجل
+$script:FormError = ''
+try { $form = . (Join-Path $PSScriptRoot 'XQ55_Form.ps1') } catch { $script:FormError = $_.Exception.Message; $form = New-Object System.Windows.Forms.Form }
 $form.Text = "$AppName $AppVersion   -   XQ55.com"
 $form.RightToLeft = $UiRtl; $form.RightToLeftLayout = $false
 $form.Font = $UiFont; $form.BackColor = $Theme.BgSurface; $form.ForeColor = $Theme.TextOnSurface
@@ -4510,6 +4497,7 @@ $miUpdAuto.Add_CheckedChanged({ Safe {
 $updBtn.Add_Click({ Safe { Start-Process $script:UpdateUrl } })
 
 $form.Add_Shown({
+  if ($script:FormError) { Write-Log "تعذر تحميل الملف XQ55_Form.ps1، فقد تتحرك النافذة عند النقر إن كانت أقصر من محتواها: $($script:FormError)" }
   # نافذة الأوامر تبدأ مصغرة، فإن ورثت النافذة الرئيسية ذلك تعود إلى حجمها
   if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
   if (-not $env:XQ55_PREVIEW) { $form.Activate() }
