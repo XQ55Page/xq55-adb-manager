@@ -70,10 +70,12 @@ if ($no.Count) { throw ('Without a name: ' + (($no | ForEach-Object { "$($_[0]) 
 'PASS  nothing that takes the focus is without a name'
 try {
   if (-not [XQ.Sys]::Set($true)) { throw 'Windows did not turn high contrast on' }
-  [void](Find-Name 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟' 30); 'PASS  the program asks to restart'
+  [void](Find-Name 'إعادة التشغيل' 30); 'PASS  the program asks to restart'
+  Start-Sleep 1; $fo = $A::FocusedElement.Current.Name
+  if ($fo -cne 'لاحقا') { throw "The question does not start on the safe button: $fo" }; 'PASS  the question starts on the safe button'
   # The colors change while the question opens, so a click can miss: click again as long as the question is there
   for ($n = 1; $n -le 5; $n++) {
-    try { $b = (Find-Name 'Yes' 5).Current.BoundingRectangle } catch { break }
+    try { $b = (Find-Name 'إعادة التشغيل' 5).Current.BoundingRectangle } catch { break }
     "click $n at $([int]$b.X),$([int]$b.Y) size $([int]$b.Width)x$([int]$b.Height)"
     [void][XQ.Sys]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 500
     [XQ.Sys]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [XQ.Sys]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)

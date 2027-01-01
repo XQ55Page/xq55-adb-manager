@@ -1,84 +1,92 @@
-﻿preview_1.56_contrast 560x720 100% faults 0 
-preview_1.56_contrast 760x720 100% faults 0 
-preview_1.56_contrast 1000x720 100% faults 0 
-preview_1.56_contrast 1366x728 100% faults 0 
-preview_1.56_contrast 1900x1030 100% faults 0 
-preview_1.56_contrast 560x720 150% faults 0 
-preview_1.56_contrast 760x720 150% faults 0 
-preview_1.56_contrast 1000x720 150% faults 0 
-preview_1.56_contrast 1366x728 150% faults 0 
-preview_1.56_contrast 1900x1030 150% faults 0 
-preview_1.56_contrast 560x720 200% faults 0 
-preview_1.56_contrast 760x720 200% faults 0 
-preview_1.56_contrast 1000x720 200% faults 0 
-preview_1.56_contrast 1366x728 200% faults 0 
-preview_1.56_contrast 1900x1030 200% faults 0 
-preview_1.56_contrast 560x720 80% faults 0 
-preview_1.56_contrast 760x720 80% faults 0 
-preview_1.56_contrast 1000x720 80% faults 0 
-preview_1.56_contrast 1366x728 80% faults 0 
-preview_1.56_contrast 1900x1030 80% faults 0 
-preview_1.56_contrast done
-preview_1.56_en 560x720 100% faults 0 
-preview_1.56_en 760x720 100% faults 0 
-preview_1.56_en 1000x720 100% faults 0 
-preview_1.56_en 1366x728 100% faults 0 
-preview_1.56_en 1900x1030 100% faults 0 
-preview_1.56_en 560x720 150% faults 0 
-preview_1.56_en 760x720 150% faults 0 
-preview_1.56_en 1000x720 150% faults 0 
-preview_1.56_en 1366x728 150% faults 0 
-preview_1.56_en 1900x1030 150% faults 0 
-preview_1.56_en 560x720 200% faults 0 
-preview_1.56_en 760x720 200% faults 0 
-preview_1.56_en 1000x720 200% faults 0 
-preview_1.56_en 1366x728 200% faults 0 
-preview_1.56_en 1900x1030 200% faults 0 
-preview_1.56_en 560x720 80% faults 0 
-preview_1.56_en 760x720 80% faults 0 
-preview_1.56_en 1000x720 80% faults 0 
-preview_1.56_en 1366x728 80% faults 0 
-preview_1.56_en 1900x1030 80% faults 0 
-preview_1.56_en done
-preview_1.56 560x720 100% faults 0 
-preview_1.56 760x720 100% faults 0 
-preview_1.56 1000x720 100% faults 0 
-preview_1.56 1366x728 100% faults 0 
-preview_1.56 1900x1030 100% faults 0 
-preview_1.56 560x720 150% faults 0 
-preview_1.56 760x720 150% faults 0 
-preview_1.56 1000x720 150% faults 0 
-preview_1.56 1366x728 150% faults 0 
-preview_1.56 1900x1030 150% faults 0 
-preview_1.56 560x720 200% faults 0 
-preview_1.56 760x720 200% faults 0 
-preview_1.56 1000x720 200% faults 0 
-preview_1.56 1366x728 200% faults 0 
-preview_1.56 1900x1030 200% faults 0 
-preview_1.56 560x720 80% faults 0 
-preview_1.56 760x720 80% faults 0 
-preview_1.56 1000x720 80% faults 0 
-preview_1.56 1366x728 80% faults 0 
-preview_1.56 1900x1030 80% faults 0 
-preview_1.56 done
-preview_1.56_s150 840x720 100% faults 0 
-preview_1.56_s150 840x720 100% faults 0 
-preview_1.56_s150 1000x720 100% faults 0 
-preview_1.56_s150 1366x728 100% faults 0 
-preview_1.56_s150 1900x1030 100% faults 0 
-preview_1.56_s150 840x720 150% faults 0 
-preview_1.56_s150 840x720 150% faults 0 
-preview_1.56_s150 1000x720 150% faults 0 
-preview_1.56_s150 1366x728 150% faults 0 
-preview_1.56_s150 1900x1030 150% faults 0 
-preview_1.56_s150 840x720 200% faults 0 
-preview_1.56_s150 840x720 200% faults 0 
-preview_1.56_s150 1000x720 200% faults 0 
-preview_1.56_s150 1366x728 200% faults 0 
-preview_1.56_s150 1900x1030 200% faults 0 
-preview_1.56_s150 840x720 80% faults 0 
-preview_1.56_s150 840x720 80% faults 0 
-preview_1.56_s150 1000x720 80% faults 0 
-preview_1.56_s150 1366x728 80% faults 0 
-preview_1.56_s150 1900x1030 80% faults 0 
-preview_1.56_s150 done
+﻿preview_1.57_contrast_ask.png question faults 0 
+preview_1.57_contrast_info.png question faults 0 
+preview_1.57_contrast 560x720 100% faults 0 
+preview_1.57_contrast 760x720 100% faults 0 
+preview_1.57_contrast 1000x720 100% faults 0 
+preview_1.57_contrast 1366x728 100% faults 0 
+preview_1.57_contrast 1900x1030 100% faults 0 
+preview_1.57_contrast 560x720 150% faults 0 
+preview_1.57_contrast 760x720 150% faults 0 
+preview_1.57_contrast 1000x720 150% faults 0 
+preview_1.57_contrast 1366x728 150% faults 0 
+preview_1.57_contrast 1900x1030 150% faults 0 
+preview_1.57_contrast 560x720 200% faults 0 
+preview_1.57_contrast 760x720 200% faults 0 
+preview_1.57_contrast 1000x720 200% faults 0 
+preview_1.57_contrast 1366x728 200% faults 0 
+preview_1.57_contrast 1900x1030 200% faults 0 
+preview_1.57_contrast 560x720 80% faults 0 
+preview_1.57_contrast 760x720 80% faults 0 
+preview_1.57_contrast 1000x720 80% faults 0 
+preview_1.57_contrast 1366x728 80% faults 0 
+preview_1.57_contrast 1900x1030 80% faults 0 
+preview_1.57_contrast done
+preview_1.57_en_ask.png question faults 0 
+preview_1.57_en_info.png question faults 0 
+preview_1.57_en 560x720 100% faults 0 
+preview_1.57_en 760x720 100% faults 0 
+preview_1.57_en 1000x720 100% faults 0 
+preview_1.57_en 1366x728 100% faults 0 
+preview_1.57_en 1900x1030 100% faults 0 
+preview_1.57_en 560x720 150% faults 0 
+preview_1.57_en 760x720 150% faults 0 
+preview_1.57_en 1000x720 150% faults 0 
+preview_1.57_en 1366x728 150% faults 0 
+preview_1.57_en 1900x1030 150% faults 0 
+preview_1.57_en 560x720 200% faults 0 
+preview_1.57_en 760x720 200% faults 0 
+preview_1.57_en 1000x720 200% faults 0 
+preview_1.57_en 1366x728 200% faults 0 
+preview_1.57_en 1900x1030 200% faults 0 
+preview_1.57_en 560x720 80% faults 0 
+preview_1.57_en 760x720 80% faults 0 
+preview_1.57_en 1000x720 80% faults 0 
+preview_1.57_en 1366x728 80% faults 0 
+preview_1.57_en 1900x1030 80% faults 0 
+preview_1.57_en done
+preview_1.57_ask.png question faults 0 
+preview_1.57_info.png question faults 0 
+preview_1.57 560x720 100% faults 0 
+preview_1.57 760x720 100% faults 0 
+preview_1.57 1000x720 100% faults 0 
+preview_1.57 1366x728 100% faults 0 
+preview_1.57 1900x1030 100% faults 0 
+preview_1.57 560x720 150% faults 0 
+preview_1.57 760x720 150% faults 0 
+preview_1.57 1000x720 150% faults 0 
+preview_1.57 1366x728 150% faults 0 
+preview_1.57 1900x1030 150% faults 0 
+preview_1.57 560x720 200% faults 0 
+preview_1.57 760x720 200% faults 0 
+preview_1.57 1000x720 200% faults 0 
+preview_1.57 1366x728 200% faults 0 
+preview_1.57 1900x1030 200% faults 0 
+preview_1.57 560x720 80% faults 0 
+preview_1.57 760x720 80% faults 0 
+preview_1.57 1000x720 80% faults 0 
+preview_1.57 1366x728 80% faults 0 
+preview_1.57 1900x1030 80% faults 0 
+preview_1.57 done
+preview_1.57_s150_ask.png question faults 0 
+preview_1.57_s150_info.png question faults 0 
+preview_1.57_s150 840x720 100% faults 0 
+preview_1.57_s150 840x720 100% faults 0 
+preview_1.57_s150 1000x720 100% faults 0 
+preview_1.57_s150 1366x728 100% faults 0 
+preview_1.57_s150 1900x1030 100% faults 0 
+preview_1.57_s150 840x720 150% faults 0 
+preview_1.57_s150 840x720 150% faults 0 
+preview_1.57_s150 1000x720 150% faults 0 
+preview_1.57_s150 1366x728 150% faults 0 
+preview_1.57_s150 1900x1030 150% faults 0 
+preview_1.57_s150 840x720 200% faults 0 
+preview_1.57_s150 840x720 200% faults 0 
+preview_1.57_s150 1000x720 200% faults 0 
+preview_1.57_s150 1366x728 200% faults 0 
+preview_1.57_s150 1900x1030 200% faults 0 
+preview_1.57_s150 840x720 80% faults 0 
+preview_1.57_s150 840x720 80% faults 0 
+preview_1.57_s150 1000x720 80% faults 0 
+preview_1.57_s150 1366x728 80% faults 0 
+preview_1.57_s150 1900x1030 80% faults 0 
+preview_1.57_s150 done

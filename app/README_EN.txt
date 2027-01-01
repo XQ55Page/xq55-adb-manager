@@ -1,4 +1,4 @@
-﻿XQ55 ADB Manager - version 1.56
+﻿XQ55 ADB Manager - version 1.57
 XQ55.com
 Copyright (c) 2026 Abdulrahman Alenezi (XQ55). All rights reserved. See LICENSE.txt.
 
