@@ -327,7 +327,7 @@ jobs:
           $lay = @(Get-ChildItem dist\preview_*_layout.txt | ForEach-Object { Get-Content $_.FullName -Encoding UTF8; Remove-Item $_.FullName })
           $lay | Set-Content dist\layout-check.txt -Encoding UTF8
           $lay
-          if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 80) { Write-Host '::warning::Layout faults'; 'LAYOUT FAULTS' | Add-Content dist\layout-check.txt }
+          if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 80) { throw 'Layout faults' }
           Get-ChildItem dist
       - name: Connection diagnosis runs on Windows
         shell: powershell

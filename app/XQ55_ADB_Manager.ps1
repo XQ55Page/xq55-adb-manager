@@ -378,7 +378,7 @@ function Invoke-Fit([int]$FitW, [int]$FitH, [scriptblock]$FitBlock) {
   $script:Scale = Get-FitScale $FitW $FitH; $script:InFit = $true
   Set-ScaleValues
   try { & $FitBlock }
-  finally { $script:Scale = $fitOld; $script:InFit = $fitIn; Set-ScaleValues; if (-not $fitIn) { Do-Layout } }
+  finally { $script:Scale = $fitOld; $script:InFit = $fitIn; Set-ScaleValues; if (-not $fitIn) { Do-Layout; $form.Invalidate($true) } }
 }
 
 function Set-TitleBar($frm) {
@@ -3192,6 +3192,7 @@ function Get-LayoutFaults {
       $c = $ks[$i]; $n = [string]$c.AccessibleName; if ($c -is [System.Windows.Forms.Button]) { $n = $c.Text }
       if ($c.Left -lt 0 -or $c.Top -lt 0 -or $c.Right -gt $p.ClientSize.Width -or $c.Bottom -gt $p.ClientSize.Height) { $bad += "outside [$n] $($c.Bounds) in $($p.ClientSize)" }
       if ($c -is [System.Windows.Forms.Button] -and (Get-TextW $c.Text $c.Font) -gt $c.Width) { $bad += "text wider [$n] $($c.Width)" }
+      if ($c -is [System.Windows.Forms.Button] -and $c.Tag.Icon -and ((Get-TextW $c.Text $c.Font) + (S 46)) -gt $c.Width) { $bad += "icon hidden [$n] $($c.Width)" }
       if ($c.Width -lt (S 40) -or $c.Height -lt (S 20)) { $bad += "small [$n] $($c.Size)" }
       for ($j = $i + 1; $j -lt $ks.Count; $j++) { if ($c.Bounds.IntersectsWith($ks[$j].Bounds)) { $bad += "overlap [$n] $($c.Bounds) $($ks[$j].Bounds)" } }
     }
@@ -3688,10 +3689,10 @@ function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
   }
   return [int]($rows * $RowH)
 }
-# أقل عرض لأزرار الصف حتى يظهر نص كل زر كاملا
+# أقل عرض لأزرار الصف حتى يظهر نص كل زر كاملا ومعه أيقونته
 function Get-BtnMin($ctrls, [int]$Least) {
   $m = $Least
-  foreach ($c in $ctrls) { $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + (S 20)) }
+  foreach ($c in $ctrls) { $p = (S 20); if ($c.Tag.Icon) { $p = (S 56) }; $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + $p) }
   return $m
 }
 function Layout-Top([int]$W) {

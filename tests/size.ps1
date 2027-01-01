@@ -2,7 +2,7 @@
 param([Parameter(Mandatory = $true)][string]$Package)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-Add-Type -Namespace XQ -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'
+Add-Type -Namespace XQ -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);'
 $A = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
 $dir = Join-Path $env:APPDATA 'XQ55 ADB Manager'; New-Item -ItemType Directory -Force $dir | Out-Null
 Set-Content (Join-Path $dir 'no-shortcut.txt') 'declined'; Remove-Item (Join-Path $dir 'options.json'), (Join-Path $dir 'settings.json') -ErrorAction SilentlyContinue
@@ -39,4 +39,22 @@ Check 'the next start opens with the saved size' ($b2.Height -gt $b0.Height * 1.
 Press '^0'
 $b3 = Get-Btn
 Check 'Ctrl and 0 return to the automatic size' ((Get-Saved) -eq 'auto' -and [math]::Abs($b3.Height - $b0.Height) -le 1) "$(Get-Saved) $($b3.Height)"
+# at 200 the window scrolls. A click on a list that is partly visible must not move it, or the click lands on another row
+Press '^{ADD}' 10
+$wr = $A::FromHandle($Win).Current.BoundingRectangle
+function Get-List { return $A::FromHandle($script:Win).FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'قائمة التطبيقات'))) }
+function Get-ListRect { $l = Get-List; if ($l) { return $l.Current.BoundingRectangle } }
+$g = Get-ListRect
+if (-not $g) { Check 'the list is found' $false }
+else {
+  "list $g window $wr"
+  $y = [int][math]::Max($wr.Top + 60, [math]::Min($wr.Bottom - 30, $g.Top + 20)); $x = [int]($wr.Left + $wr.Width / 2)
+  Check 'part of the list is visible' ($g.Top -lt $wr.Bottom - 40 -and $g.Bottom -gt $wr.Bottom) "$g $wr"
+  [void][XQ.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
+  [XQ.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
+  $d = Get-ListRect
+  [XQ.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
+  $u = Get-ListRect
+  Check 'a click does not move the window content' ($d.Top -eq $g.Top -and $u.Top -eq $g.Top) "$($g.Top) $($d.Top) $($u.Top)"
+}
 if ($fail) { exit 1 }
