@@ -68,6 +68,12 @@ public static class XQ55Native
         return 0;
     }
 
+    // Asks Windows 11 for the rounded corners of its own menus. Windows 10 refuses, and the menu stays square.
+    public static bool RoundCorners(IntPtr hwnd)
+    {
+        try { int corner = 2; return DwmSetWindowAttribute(hwnd, 33, ref corner, 4) == 0; } catch { return false; }
+    }
+
     private static int ColorRef(int rgb)
     {
         int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;

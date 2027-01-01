@@ -329,7 +329,7 @@ jobs:
           $lay = @(Get-ChildItem dist\preview_*_layout.txt | ForEach-Object { Get-Content $_.FullName -Encoding UTF8; Remove-Item $_.FullName })
           $lay | Set-Content dist\layout-check.txt -Encoding UTF8
           $lay
-          if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 80) { throw 'Layout faults' }
+          if (@($lay | Where-Object { $_ -match ' done$' }).Count -ne 4 -or @($lay | Where-Object { $_ -match ' faults 0 ' }).Count -ne 88) { throw 'Layout faults' }
           Get-ChildItem dist
       - name: The window class loads from the package
         shell: powershell

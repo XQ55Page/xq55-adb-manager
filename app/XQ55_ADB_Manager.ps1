@@ -1,5 +1,5 @@
 ﻿# XQ55 ADB Manager
-# الإصدار 1.56
+# الإصدار 1.57
 # حقوق النشر 2026 عبدالرحمن العنزي XQ55، موقع XQ55.com. جميع الحقوق محفوظة.
 # Copyright (c) 2026 Abdulrahman Alenezi (XQ55), XQ55.com. All rights reserved.
 # يمنع نسخ هذا الكود أو تعديله أو إعادة نشره دون إذن كتابي. التفاصيل في الملف LICENSE.txt
@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$AppVersion = '1.56'
+$AppVersion = '1.57'
 $AppName = 'XQ55 ADB Manager'
 # لغة الواجهة: هذا الملف هو النسخة العربية، ومنه تُولَّد النسخة الإنجليزية عند البناء بالأداة tools/make-en.ps1 والنصوص في lang/en.tsv
 $Rtl = $true
@@ -112,7 +112,7 @@ $Palettes = @{
     BgSuccess   = '#DFF6DD'; TextOnSuccess   = '#000000'
     BgXq        = '#F0E68C'; TextOnXq        = '#000000'
     Border      = '#858585'; Divider         = '#E5E5E5'
-    TextDangerOnSurface = '#C42B1C'; TextWarningOnSurface = '#9D5D00'; TextSuccessOnSurface = '#107C10'
+    TextDangerOnSurface = '#C42B1C'; TextWarningOnSurface = '#9D5D00'; TextSuccessOnSurface = '#0F7B0F'
   }
   Dark = @{
     BgSurface   = '#121212'; TextOnSurface   = '#E2E8F0'
@@ -354,8 +354,8 @@ function New-LogoImage {
 # ما يتغير مع المعامل: الاستدارة والخطوط والأيقونات
 $Px = [System.Drawing.GraphicsUnit]::Pixel
 function Set-ScaleValues {
-  # استدارة الزوايا في البرنامج كله: 12 للبطاقات والصناديق والنوافذ، و8 للأزرار والحقول والقوائم، ولا تزيد على 16
-  $script:RadiusCard = S 12; $script:RadiusControl = S 8
+  # استدارة ويندوز 11: 4 للبطاقات والأزرار والحقول، و8 للنوافذ والقوائم المنبثقة ويرسمها ويندوز نفسه
+  $script:RadiusCard = S 4; $script:RadiusControl = S 4
   # الخطوط بسلم ثابت: 12 للتسميات الثانوية و14 للنص الأساسي. القديمة لا يُتخلص منها هنا، فقد تكون قائمة مفتوحة تستعملها
   $reg = [System.Drawing.FontStyle]::Regular
   $script:UiFont      = New-Object System.Drawing.Font('Segoe UI', (14 * $Scale), $reg, $Px)
@@ -378,7 +378,7 @@ function Invoke-Fit([int]$FitW, [int]$FitH, [scriptblock]$FitBlock) {
   $script:Scale = Get-FitScale $FitW $FitH; $script:InFit = $true
   Set-ScaleValues
   try { & $FitBlock }
-  finally { $script:Scale = $fitOld; $script:InFit = $fitIn; Set-ScaleValues; if (-not $fitIn) { Do-Layout; $form.Invalidate($true) } }
+  finally { $script:Scale = $fitOld; $script:InFit = $fitIn; Set-ScaleValues; if (-not $fitIn -and $form) { Do-Layout; $form.Invalidate($true) } }
 }
 
 function Set-TitleBar($frm) {
@@ -398,14 +398,107 @@ $script:DeviceKey = ''
 $script:Serials = @()
 
 # ---------- أدوات عامة ----------
-$MsgOpts = [System.Windows.Forms.MessageBoxOptions]0
-if ($Rtl) { $MsgOpts = [System.Windows.Forms.MessageBoxOptions]'RightAlign, RtlReading' }
-function Show-Info([string]$Text, [string]$Icon = 'Information') {
-  [void][System.Windows.Forms.MessageBox]::Show($Text, $AppName, 'OK', $Icon, 'Button1', $MsgOpts)
+# أيقونة الحالة: دائرة بلون الحالة وعلامة داخلها، واسمها لقارئ الشاشة
+function New-StatusIcon([string]$Kind) {
+  $p = New-Object System.Windows.Forms.Panel
+  $p.Size = New-Object System.Drawing.Size((S 24), (S 24))
+  $p.AccessibleRole = 'Graphic'
+  $t = @{ Sign = 'i'; Color = $Theme.Focus }; $p.AccessibleName = 'معلومة'
+  if ($Kind -eq 'Warning') { $t = @{ Sign = '!'; Color = $Theme.TextWarningOnSurface }; $p.AccessibleName = 'تنبيه' }
+  elseif ($Kind -eq 'Error') { $t = @{ Sign = '!'; Color = $Theme.TextDangerOnSurface }; $p.AccessibleName = 'خطر أو خطأ' }
+  elseif ($Kind -eq 'Success') { $t = @{ Sign = 'v'; Color = $Theme.TextSuccessOnSurface }; $p.AccessibleName = 'سليم' }
+  elseif ($Kind -eq 'Question') { $t = @{ Sign = '?'; Color = $Theme.Focus }; $p.AccessibleName = 'سؤال' }
+  $p.Tag = $t
+  $p.Add_Paint({
+    param($s, $e)
+    $g = $e.Graphics; $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $on = Get-ContrastText $s.Tag.Color; $w = $s.Width
+    $br = New-Object System.Drawing.SolidBrush($s.Tag.Color); $g.FillEllipse($br, 1, 1, ($w - 3), ($w - 3)); $br.Dispose()
+    if ($s.Tag.Sign -eq 'v') {
+      $pen = New-Object System.Drawing.Pen($on, [single]($w / 12))
+      $g.DrawLines($pen, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($w * 0.29), ($w * 0.50))), (New-Object System.Drawing.PointF(($w * 0.43), ($w * 0.64))), (New-Object System.Drawing.PointF(($w * 0.69), ($w * 0.36)))))
+      $pen.Dispose()
+    } else { [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Tag.Sign, $StrongFont, $s.ClientRectangle, $on, ($TF::HorizontalCenter -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::NoPadding)) }
+  })
+  return $p
 }
-function Ask-YesNo([string]$Text) {
-  $r = [System.Windows.Forms.MessageBox]::Show($Text, $AppName, 'YesNo', 'Question', 'Button2', $MsgOpts)
+# نافذة السؤال والرسالة: الزر يحمل الفعل نفسه، وهو أولا من جهة القراءة ثم الإلغاء. والتركيز على الإلغاء، فلا ينفذ مفتاح Enter فعلا لم يُقصد
+# تعيد Yes أو No، أو نصا فارغا إن أُغلقت دون اختيار
+function Show-Ask([string]$Text, [string]$Kind, [string]$Yes, [string]$No, [bool]$Danger, [string]$Shot = '') {
+  $tw = [math]::Min((S 464), [math]::Max((S 236), (Measure-Text $Text $UiFont (S 464)).Width + (S 4)))
+  $bMin = [math]::Max((Get-TextW $No $UiFont), (Get-TextW $Yes $UiFont)) + (S 24)
+  $W = [math]::Min((S 500), [math]::Max($tw + (S 36), 2 * $bMin + (S 8))); $tw = $W - (S 36)
+  $th = [math]::Max((S 24), (Measure-Text $Text $UiFont $tw).Height + (S 4))
+  $bh = (S 32); if ($Danger) { $bh = (S 40) }
+  $H = $th + $bh + (S 72)
+  $fw = [int][math]::Ceiling(($W + (S 48)) / $Scale); $fh = [int][math]::Ceiling($H / $Scale)
+  if (-not $script:InAsk -and -not (Test-Fit $fw $fh)) {
+    $script:InAsk = $true
+    try { return (Invoke-Fit $fw $fh { Show-Ask $Text $Kind $Yes $No $Danger $Shot }) } finally { $script:InAsk = $false }
+  }
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = $AppName; $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
+  $f.Font = $UiFont; $f.BackColor = $Theme.BgSurface; $f.ForeColor = $Theme.TextOnSurface
+  $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.ShowInTaskbar = $false
+  if ($AppIcon) { $f.Icon = $AppIcon }
+  $f.ClientSize = New-Object System.Drawing.Size(($W + (S 48)), $H)
+  $x = (S 24); $y = (S 24)
+  $ic = New-StatusIcon $Kind; $ic.Location = New-Object System.Drawing.Point(($x + $W - (S 24)), $y)
+  $lb = New-RtlLabel $Text; $lb.Dock = 'None'; $lb.SetBounds($x, ($y + (S 2)), $tw, $th)
+  $half = [int](($W - (S 8)) / 2); $yb = $y + $th + (S 24)
+  $bNo = New-Btn $No $Theme.BgSecondary; $bNo.DialogResult = 'No'; $bNo.AccessibleDescription = $Text
+  $bNo.SetBounds($x, $yb, $half, $bh)
+  $f.Controls.AddRange(@($lb, $ic))
+  if ($Yes) {
+    $fill = $Theme.BgPrimary; if ($Danger) { $fill = $Theme.BgDanger }
+    $bYes = New-Btn $Yes $fill; $bYes.DialogResult = 'Yes'
+    $bYes.SetBounds(($x + $W - $half), $yb, $half, $bh)
+    $f.Controls.Add($bYes)
+  }
+  $f.Controls.Add($bNo)
+  Flip-Controls $f.Controls $f.ClientSize.Width
+  # Escape يغلق دون اختيار، وCtrl+C ينسخ النص كما في رسائل ويندوز
+  $f.KeyPreview = $true
+  $f.Add_KeyDown({
+    param($s, $e)
+    if ($e.KeyCode -eq 'Escape') { $e.Handled = $true; $s.DialogResult = 'Cancel' }
+    elseif ($e.Control -and $e.KeyCode -eq 'C') { $e.Handled = $true; Safe { [System.Windows.Forms.Clipboard]::SetText($Text) } }
+  })
+  if (-not $Shot) {
+    if ($Kind -eq 'Warning') { [System.Media.SystemSounds]::Exclamation.Play() } elseif ($Kind -eq 'Error') { [System.Media.SystemSounds]::Hand.Play() }
+  }
+  $f.Add_Shown({
+    Set-TitleBar $this; $this.Activate(); [void]$bNo.Focus()
+    if ($Shot) {
+      Save-Shot $this $Shot
+      $bad = @()
+      if ($this.ActiveControl -ne $bNo -or $this.AcceptButton) { $bad += 'the focus is not on the safe button' }
+      $cw = $this.ClientSize.Width / $Scale; if ($cw -lt 319 -or $cw -gt 549) { $bad += "width $cw" }
+      foreach ($b in @($this.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] })) { if ((Get-TextW $b.Text $b.Font) -gt $b.Width) { $bad += "text wider [$($b.Text)]" } }
+      Add-Content ($env:XQ55_PREVIEW -replace '\.png$', '_layout.txt') "$([IO.Path]::GetFileName($Shot)) question faults $($bad.Count) $($bad -join '; ')" -Encoding UTF8
+      $this.DialogResult = 'Cancel'
+    }
+  })
+  $own = [System.Windows.Forms.Form]::ActiveForm
+  if (-not $own -and $form -and $form.Visible) { $own = $form }
+  if ($own) { $f.StartPosition = 'CenterParent'; $r = $f.ShowDialog($own) } else { $f.StartPosition = 'CenterScreen'; $r = $f.ShowDialog() }
+  $f.Dispose()
+  if ($r -eq 'Yes') { return 'Yes' }
+  if ($r -eq 'No') { return 'No' }
+  return ''
+}
+function Show-Info([string]$Text, [string]$Icon = 'Information') { [void](Show-Ask $Text $Icon '' 'إغلاق' $false) }
+# $script:AskClosed: أُغلقت النافذة دون اختيار، وذلك لمن يفرق بين لا والإلغاء
+function Ask-YesNo([string]$Text, [string]$Yes, [string]$No = 'إلغاء', [switch]$Danger) {
+  $kind = 'Question'; if ($Danger) { $kind = 'Warning' }
+  $r = Show-Ask $Text $kind $Yes $No ([bool]$Danger)
+  $script:AskClosed = ($r -eq '')
   return ($r -eq 'Yes')
+}
+# هامش النوافذ المنبثقة 24 من كل جهة
+function Add-DialogMargin($f) {
+  foreach ($c in @($f.Controls)) { $c.Location = New-Object System.Drawing.Point(($c.Left + (S 8)), ($c.Top + (S 12))) }
+  $f.ClientSize = New-Object System.Drawing.Size(($f.ClientSize.Width + (S 16)), ($f.ClientSize.Height + (S 20)))
 }
 # كل سطر في السجل محاذى لليسار، والسطر العربي يبقى اتجاه قراءته من اليمين
 $script:LogPending = New-Object System.Collections.Generic.List[string]
@@ -850,7 +943,7 @@ function Check-Shortcut {
     }
     $flag = Join-Path $SettingsDir 'no-shortcut.txt'
     if (Test-Path $flag) { return }
-    if (Ask-YesNo 'هل تريد اختصارا على سطح المكتب يحمل شعار XQ55 لتشغيل البرنامج منه في المرات القادمة؟') {
+    if (Ask-YesNo 'هل تريد اختصارا على سطح المكتب يحمل شعار XQ55 لتشغيل البرنامج منه في المرات القادمة؟' 'إنشاء الاختصار' 'لا أريده') {
       Set-Shortcut $lnk
       Write-Log 'أُنشئ اختصار XQ55 ADB Manager على سطح المكتب.'
     } else {
@@ -1052,7 +1145,7 @@ function Refresh-Devices {
     foreach ($m in (Get-UsbDiagnosis $r.Text)) { Write-Log $m }
     if ($script:GuidFixIds.Count -and -not $script:GuidFixAsked) {
       $script:GuidFixAsked = $true
-      if (Ask-YesNo "ويندوز يرى واجهة ADB في جهازك، لكنها غير مسجلة بمعرّف ADB فلا تراها أداة adb.`r`n`r`nهل تريد إصلاحها الآن؟ سيطلب ويندوز صلاحية المدير، ثم تُعاد تهيئة الواجهة. لا يُحذف شيء من التعريفات.") {
+      if (Ask-YesNo "ويندوز يرى واجهة ADB في جهازك، لكنها غير مسجلة بمعرّف ADB فلا تراها أداة adb.`r`n`r`nهل تريد إصلاحها الآن؟ سيطلب ويندوز صلاحية المدير، ثم تُعاد تهيئة الواجهة. لا يُحذف شيء من التعريفات." 'إصلاح') {
         Write-Log 'جارٍ إصلاح واجهة ADB بصلاحية المدير...'
         $n = Invoke-AdbGuidFix $script:GuidFixIds
         if ($n -lt 0) { Write-Log 'لم يتم الإصلاح لأن طلب صلاحية المدير لم يُقبل.' }
@@ -1651,7 +1744,7 @@ function Undo-LastOperation {
   $msg = "آخر عملية كانت في $($op.Time)، وفيها $($op.Items.Count) تطبيق:`r`n`r`n$names"
   if ($op.Items.Count -gt 15) { $msg += "`r`n... و$($op.Items.Count - 15) غيرها" }
   $msg += "`r`n`r`nسيُعاد المحذوف منها ويُفعَّل المعطّل. هل تتابع؟"
-  if (-not (Ask-YesNo $msg)) { return }
+  if (-not (Ask-YesNo $msg 'تراجع')) { return }
   if (-not (Test-SameDevice)) { return }
   Set-Busy $true 'التراجع'
   $ok = 0; $fail = 0; $n = 0; $total = @($op.Items).Count
@@ -1676,7 +1769,7 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
   $danger = @($Pkgs | Where-Object { $_.Safety -eq $SafeNo })
   $warn = @($Pkgs | Where-Object { $_.Safety -eq $SafeWarn })
   if ($danger.Count -eq 0 -and $warn.Count -eq 0) { return $true }
-  if (-not (Test-Fit 640 560)) { return (Invoke-Fit 640 560 { Confirm-Risky $Pkgs $Title $Shot }) }
+  if (-not (Test-Fit 656 580)) { return (Invoke-Fit 656 580 { Confirm-Risky $Pkgs $Title $Shot }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = $AppName
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -1693,16 +1786,17 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
     $body = "اخترت $($warn.Count) تطبيق مصنف «بحذر». $Title هذه التطبيقات قد يوقف ميزة تستخدمها، مثل الإشعارات أو الحساب أو المزامنة أو الكاميرا.`r`n`r`nإذا لاحظت مشكلة بعد ذلك تستطيع إعادتها من زر «التراجع عن آخر عملية» أو «استعادة المحذوف»."
   }
   $lh = New-RtlLabel $head; $lh.Dock = 'None'; $lh.Font = $StrongFont
-  if ($danger.Count) { $lh.ForeColor = $Theme.TextDangerOnSurface } else { $lh.ForeColor = $Theme.TextWarningOnSurface }
-  $lh.SetBounds($x, $y, $W, (S 32)); $y += (S 36)
+  if ($danger.Count) { $lh.ForeColor = $Theme.TextDangerOnSurface; $kind = 'Error' } else { $lh.ForeColor = $Theme.TextWarningOnSurface; $kind = 'Warning' }
+  $lh.SetBounds($x, $y, ($W - (S 36)), (S 32)); $y += (S 36)
+  $si = New-StatusIcon $kind; $si.Location = New-Object System.Drawing.Point(($x + $W - (S 24)), ($y - (S 36))); $f.Controls.Add($si)
   $bh = (Measure-Text $body $UiFont $W).Height + (S 8)
-  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 6)
+  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 8)
   # جدول التطبيقات: التصنيف واسم التطبيق بالعربي، واسم الحزمة من اليسار
   $list = New-Object System.Windows.Forms.DataGridView
   $list.AllowUserToAddRows = $false; $list.AllowUserToDeleteRows = $false; $list.AllowUserToResizeRows = $false; $list.ReadOnly = $true
   $list.RowHeadersVisible = $false; $list.ColumnHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
   $list.BorderStyle = 'FixedSingle'; $list.CellBorderStyle = 'SingleHorizontal'
-  $list.RowTemplate.Height = (S 34); $list.ShowCellToolTips = $false; $list.RightToLeft = $UiRtl
+  $list.RowTemplate.Height = (S 40); $list.ShowCellToolTips = $false; $list.RightToLeft = $UiRtl
   Set-GridColors $list $false; $list.AccessibleName = 'التطبيقات التي تحتاج انتباهك'
   # الرأس مخفي، وقارئ الشاشة يقرأ أسماء الأعمدة مع خلاياها
   $i0 = $list.Columns.Add('Cls', 'أمان الحذف'); $list.Columns[$i0].Width = (S 64)
@@ -1715,27 +1809,28 @@ function Confirm-Risky($Pkgs, [string]$Title, [string]$Shot) {
     param($s2, $e2)
     if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
     $e2.PaintBackground($e2.CellBounds, $false)
-    $r = $e2.CellBounds; $r.Inflate(-(S 10), 0)
+    $r = $e2.CellBounds; $r.Inflate(-(S 8), 0)
     [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, $Theme.TextOnElevatedSubtle, [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
     $e2.Handled = $true
   })
   $list.Add_SelectionChanged({ $list.ClearSelection() })
   $chk = New-Object System.Windows.Forms.CheckBox
   $chk.RightToLeft = $UiRtl; $chk.Text = 'فهمت أن جهازي قد يتوقف عن العمل، وأتحمل المسؤولية'; $chk.Font = $StrongFont
-  $bCancel = New-Btn 'إلغاء، لا أريد' $Theme.BgPrimary
+  $bCancel = New-Btn 'إلغاء، لا أريد' $Theme.BgSecondary
   $bGo = New-Btn "$Title رغم التحذير" $Theme.BgDanger
   if ($danger.Count) { $bGo.Tag.Fill = $Theme.BgDangerStrong }
-  $bottom = (S 560) - (S 16) - (S 36)
-  $chkH = 0; if ($danger.Count) { $chkH = (S 36) }
+  $bottom = (S 560) - (S 16) - (S 40)
+  $chkH = 0; if ($danger.Count) { $chkH = (S 40) }
   $list.SetBounds($x, $y, $W, ($bottom - $chkH - (S 8) - $y))
-  if ($danger.Count) { $chk.SetBounds($x, ($bottom - $chkH), $W, (S 30)); $bGo.Enabled = $false; $chk.Add_CheckedChanged({ $bGo.Enabled = $chk.Checked; $bGo.Invalidate() }) }
+  if ($danger.Count) { $chk.SetBounds($x, ($bottom - $chkH), $W, (S 32)); $bGo.Enabled = $false; $chk.Add_CheckedChanged({ $bGo.Enabled = $chk.Checked; $bGo.Invalidate() }) }
   $half = [int](($W - (S 12)) / 2)
-  $bCancel.SetBounds(($x + $W - $half), $bottom, $half, (S 36))
-  $bGo.SetBounds($x, $bottom, $half, (S 36))
+  $bGo.SetBounds(($x + $W - $half), $bottom, $half, (S 40))
+  $bCancel.SetBounds($x, $bottom, $half, (S 40))
   $bCancel.DialogResult = 'Cancel'; $bGo.DialogResult = 'OK'
-  $f.Controls.AddRange(@($lh, $lb, $list, $bCancel, $bGo))
+  $f.Controls.AddRange(@($lh, $lb, $list, $bGo, $bCancel))
   if ($danger.Count) { $f.Controls.Add($chk) }
   $f.CancelButton = $bCancel; $f.AcceptButton = $bCancel
+  Add-DialogMargin $f
   Flip-Controls $f.Controls $f.ClientSize.Width
   $f.Add_Shown({ Set-TitleBar $this; $bCancel.Focus(); if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
   $r = $f.ShowDialog($form)
@@ -1773,7 +1868,7 @@ function Invoke-OnSelected {
   if ($pkgs.Count -gt 15) { $msg += "`r`n... و$($pkgs.Count - 15) غيرها" }
   if ($Warning) { $msg += "`r`n`r`n$Warning" }
   $msg += "`r`n`r`nهل تتابع؟"
-  if (-not (Ask-YesNo $msg)) { return }
+  if (-not (Ask-YesNo $msg $Title -Danger:($Title -in 'حذف', 'مسح البيانات'))) { return }
   if (-not (Test-SameDevice)) { return }
 
   Set-Busy $true $Title
@@ -1907,7 +2002,7 @@ function Confirm-Overwrite([string[]]$Names) {
   if ($Names.Count -eq 0) { return $true }
   $t = (@($Names | Select-Object -First 15)) -join "`r`n"
   if ($Names.Count -gt 15) { $t += "`r`n... و$($Names.Count - 15) غيرها" }
-  return (Ask-YesNo "هذه الأسماء موجودة في المكان الذي اخترته، وستُستبدل ملفاتها:`r`n`r`n$t`r`n`r`nهل تتابع؟")
+  return (Ask-YesNo "هذه الأسماء موجودة في المكان الذي اخترته، وستُستبدل ملفاتها:`r`n`r`n$t`r`n`r`nهل تتابع؟" 'استبدال' -Danger)
 }
 function Export-Apks {
   if (-not (Test-DeviceReady)) { return }
@@ -2044,13 +2139,14 @@ function Install-Dropped([string[]]$Paths) {
   if (-not (Test-DeviceReady)) { return }
   $names = (@($files | Select-Object -First 15) | ForEach-Object { [IO.Path]::GetFileName($_) }) -join "`r`n"
   if ($files.Count -gt 15) { $names += "`r`n... و$($files.Count - 15) غيرها" }
-  if (Ask-YesNo "سيُثبّت في جهازك:`r`n`r`n$names`r`n`r`nهل تتابع؟") { Install-Files $files }
+  if (Ask-YesNo "سيُثبّت في جهازك:`r`n`r`n$names`r`n`r`nهل تتابع؟" 'تثبيت') { Install-Files $files }
 }
 function Install-Files([string[]]$Paths) {
   $apks = @($Paths | Where-Object { $_ -match '(?i)\.apk$' }); $bundles = @($Paths | Where-Object { $_ -match '(?i)\.(apks|xapk|apkm)$' })
   $split = $false
   if ($apks.Count -gt 1) {
-    $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'
+    $split = Ask-YesNo 'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر «تطبيق واحد» لتثبيتها معا، أو «تطبيقات مستقلة» لتثبيت كل ملف وحده.' 'تطبيق واحد' 'تطبيقات مستقلة'
+    if ($script:AskClosed) { return }
   }
   $jobs = @()
   if ($split) { $jobs += [pscustomobject]@{ Files = $apks; Bundle = $false } }
@@ -2146,7 +2242,7 @@ function Set-AllVisible([bool]$Value) {
 
 # ---------- نافذة Wi-Fi ----------
 function Show-WifiDialog([string]$PreviewPath = '') {
-  if (-not (Test-Fit 560 400)) { return (Invoke-Fit 560 400 { Show-WifiDialog $PreviewPath }) }
+  if (-not (Test-Fit 576 420)) { return (Invoke-Fit 576 420 { Show-WifiDialog $PreviewPath }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'الاتصال عبر Wi-Fi'
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -2192,6 +2288,7 @@ function Show-WifiDialog([string]$PreviewPath = '') {
   $f.Controls.AddRange(@($btnPair, $btnConn, $btnClose))
   $btnPair.Tag.Fill = $Theme.BgPrimary
   Set-BtnIcon $btnPair 'link'; Set-BtnIcon $btnConn 'wireless'
+  Add-DialogMargin $f
   Flip-Controls $f.Controls $f.ClientSize.Width
   $f.Add_Shown({ Set-TitleBar $this })
   $f.CancelButton = $btnClose
@@ -2271,7 +2368,7 @@ function Get-AppPermissions([string]$Pkg) {
   return ,$list
 }
 function Show-Permissions([string]$Shot) {
-  if (-not (Test-Fit 640 520)) { return (Invoke-Fit 640 520 { Show-Permissions $Shot }) }
+  if (-not (Test-Fit 656 540)) { return (Invoke-Fit 656 540 { Show-Permissions $Shot }) }
   if (-not (Test-DeviceReady)) { return }
   $sel = @(Get-SelectedPackages)
   if ($sel.Count -ne 1) { Show-Info 'ضع علامة التحديد على تطبيق واحد فقط لعرض صلاحياته.' 'Warning'; return }
@@ -2307,7 +2404,7 @@ function Show-Permissions([string]$Shot) {
     param($s2, $e2)
     if ($e2.RowIndex -lt 0 -or $e2.ColumnIndex -ne 2) { return }
     $e2.PaintBackground($e2.CellBounds, $true)
-    $r = $e2.CellBounds; $r.Inflate(-(S 10), 0)
+    $r = $e2.CellBounds; $r.Inflate(-(S 8), 0)
     [System.Windows.Forms.TextRenderer]::DrawText($e2.Graphics, [string]$e2.Value, $CaptionFont, $r, (Get-CellText $e2), [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, SingleLine, EndEllipsis, NoPrefix, NoPadding')
     $e2.Handled = $true
   })
@@ -2336,6 +2433,7 @@ function Show-Permissions([string]$Shot) {
   $bClose = New-Btn 'إغلاق' $Theme.BgSecondary
   $bClose.SetBounds((S 16), (S 468), (S 160), (S 32)); $bClose.DialogResult = 'Cancel'
   $f.Controls.AddRange(@($hint, $pg, $bClose)); $f.CancelButton = $bClose
+  Add-DialogMargin $f
   Flip-Controls $f.Controls $f.ClientSize.Width
   $f.Add_Shown({ Set-TitleBar $this; if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
   & $fill
@@ -2476,7 +2574,7 @@ function Start-SuspiciousScan {
 }
 
 function Show-ScanResult($Res, [string]$Shot) {
-  if (-not (Test-Fit 900 620)) { return (Invoke-Fit 900 620 { Show-ScanResult $Res $Shot }) }
+  if (-not (Test-Fit 916 640)) { return (Invoke-Fit 916 640 { Show-ScanResult $Res $Shot }) }
   $hi = @($Res | Where-Object { $_.Level -eq 3 }).Count; $md = @($Res | Where-Object { $_.Level -eq 2 }).Count
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'فحص التطبيقات المشبوهة'
@@ -2486,15 +2584,16 @@ function Show-ScanResult($Res, [string]$Shot) {
   if ($AppIcon) { $f.Icon = $AppIcon; $f.ShowIcon = $true }
   $FH = (S 620); $f.ClientSize = New-Object System.Drawing.Size((S 900), $FH)
   $W = (S 868); $x = (S 16); $y = (S 12)
-  if ($hi) { $head = "تحذير: وُجد $hi تطبيق مشبوه بدرجة عالية"; $col = $Theme.TextDangerOnSurface }
-  elseif ($md) { $head = "تنبيه: $md تطبيق يملك صلاحيات حساسة، راجعها"; $col = $Theme.TextWarningOnSurface }
-  else { $head = 'لم يُعثر على تطبيق مشبوه'; $col = $Theme.TextSuccessOnSurface }
+  if ($hi) { $head = "تحذير: وُجد $hi تطبيق مشبوه بدرجة عالية"; $col = $Theme.TextDangerOnSurface; $kind = 'Error' }
+  elseif ($md) { $head = "تنبيه: $md تطبيق يملك صلاحيات حساسة، راجعها"; $col = $Theme.TextWarningOnSurface; $kind = 'Warning' }
+  else { $head = 'لم يُعثر على تطبيق مشبوه'; $col = $Theme.TextSuccessOnSurface; $kind = 'Success' }
   $body = 'الفحص يبحث عن تطبيقات التجسس المعروفة، والتطبيقات المخفية بلا أيقونة، والتطبيقات التي تنتحل اسم النظام، والتطبيقات التي تملك صلاحيات أعلى من الطبيعي. ظهور تطبيق هنا لا يعني أنه ضار، فاقرأ السبب واسأل نفسك: هل ثبته أنا وهل أعرفه؟ وعدم ظهور شيء لا يضمن خلو الجهاز تماما.'
   if ($hi) { $body += "`r`n`r`nإذا وجدت تطبيقا لا تعرفه بدرجة عالية فحدده ثم اضغط «تعطيل»، وغيّر كلمة مرور حسابك في Google من جهاز آخر." }
   $lh = New-RtlLabel $head; $lh.Dock = 'None'; $lh.Font = $StrongFont; $lh.ForeColor = $col
-  $lh.SetBounds($x, $y, $W, (S 32)); $y += (S 36)
+  $lh.SetBounds($x, $y, ($W - (S 36)), (S 32)); $y += (S 36)
+  $si = New-StatusIcon $kind; $si.Location = New-Object System.Drawing.Point(($x + $W - (S 24)), ($y - (S 36))); $f.Controls.Add($si)
   $bh = (Measure-Text $body $UiFont $W).Height + (S 8)
-  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 6)
+  $lb = New-RtlLabel $body; $lb.Dock = 'None'; $lb.SetBounds($x, $y, $W, $bh); $y += $bh + (S 8)
   $list = New-Object System.Windows.Forms.DataGridView
   $list.AllowUserToAddRows = $false; $list.AllowUserToDeleteRows = $false; $list.AllowUserToResizeRows = $false; $list.ReadOnly = $true
   $list.RowHeadersVisible = $false; $list.SelectionMode = 'FullRowSelect'; $list.MultiSelect = $false
@@ -2503,7 +2602,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   $list.ColumnHeadersHeightSizeMode = 'DisableResizing'; $list.ColumnHeadersHeight = (S 40); $list.RightToLeft = $UiRtl; $list.ShowCellToolTips = $false
   Set-GridColors $list $false; $list.AccessibleName = 'نتيجة الفحص'
   $list.DefaultCellStyle.WrapMode = 'True'; $list.AutoSizeRowsMode = 'AllCells'
-  $list.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 6), (S 6), (S 6), (S 6))
+  $list.DefaultCellStyle.Padding = New-Object System.Windows.Forms.Padding((S 8), (S 8), (S 8), (S 8))
   $i0 = $list.Columns.Add('Lvl', 'الخطورة'); $list.Columns[$i0].Width = (S 84)
   $i1 = $list.Columns.Add('Name', 'التطبيق'); $list.Columns[$i1].Width = (S 170)
   $i2 = $list.Columns.Add('Pkg', 'اسم الحزمة'); $list.Columns[$i2].Width = (S 250)
@@ -2525,7 +2624,7 @@ function Show-ScanResult($Res, [string]$Shot) {
   })
   $list.Add_SelectionChanged({ $list.ClearSelection() })
   $bottom = $FH - (S 16) - (S 36)
-  $list.SetBounds($x, $y, $W, ($bottom - (S 10) - $y))
+  $list.SetBounds($x, $y, $W, ($bottom - (S 8) - $y))
   if ($Res.Count -eq 0) { $list.Visible = $false }
   $bw = [int](($W - (S 24)) / 3)
   $bClose = New-Btn 'إغلاق' $Theme.BgSecondary
@@ -2557,6 +2656,7 @@ function Show-ScanResult($Res, [string]$Shot) {
     Write-Log "حُفظ تقرير الفحص: $($dlg.FileName)"
   } })
   $f.Controls.AddRange(@($lh, $lb, $list, $bMark, $bSaveR, $bClose)); $f.CancelButton = $bClose
+  Add-DialogMargin $f
   Flip-Controls $f.Controls $f.ClientSize.Width
   $f.Add_Shown({ Set-TitleBar $this; if ($Shot) { Save-Shot $this $Shot; $this.Close() } })
   [void]$f.ShowDialog($form)
@@ -2719,7 +2819,7 @@ function Show-FileBrowser([string]$Shot) {
   $fg.EnableHeadersVisualStyles = $false; $fg.ColumnHeadersDefaultCellStyle.Font = $StrongFont
   $fg.ColumnHeadersHeightSizeMode = 'DisableResizing'; $fg.ColumnHeadersHeight = (S 40); $fg.RightToLeft = $UiRtl
   Set-GridColors $fg; $fg.AccessibleName = 'ملفات الجهاز'
-  $fg.RowTemplate.Height = (S 36); $fg.ShowCellToolTips = $false
+  $fg.RowTemplate.Height = (S 40); $fg.ShowCellToolTips = $false
   $cSel = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn
   $cSel.Name = 'Sel'; $cSel.HeaderText = 'تحديد'; $cSel.Width = (S 64); $cSel.ReadOnly = $true
   [void]$fg.Columns.Add($cSel)
@@ -2768,7 +2868,7 @@ function Show-FileBrowser([string]$Shot) {
   $f.Add_FormClosing({ param($s2, $e2) if ($script:Busy) { Stop-Op; $e2.Cancel = $true } })
 
   $layout = {
-    $W = $f.ClientSize.Width - (S 32); $x0 = (S 16); $y = (S 12); $h = (S 32)
+    $W = $f.ClientSize.Width - (S 48); $x0 = (S 24); $y = (S 24); $h = (S 32)
     $lw = (S 64); $bw = (S 120)
     $lblPlace.SetBounds(($x0 + $W - $lw), $y, $lw, $h)
     $cbPlace.SetBounds(($x0 + $W - $lw - (S 300)), ($y + [int](($h - $cbPlace.Height) / 2)), (S 292), $cbPlace.Height)
@@ -2776,8 +2876,8 @@ function Show-FileBrowser([string]$Shot) {
     $bUp.SetBounds(($x0 + $bw + (S 8)), $y, $bw, $h)
     $pathX = $x0 + 2 * $bw + (S 16); $pathW = ($x0 + $W - $lw - (S 300) - (S 8)) - $pathX
     $pathPanel.SetBounds($pathX, $y, [math]::Max((S 120), $pathW), $h)
-    $yb = $f.ClientSize.Height - (S 12) - $h
-    $fg.SetBounds($x0, ($y + $h + (S 10)), $W, ($yb - (S 10) - ($y + $h + (S 10))))
+    $yb = $f.ClientSize.Height - (S 24) - $h
+    $fg.SetBounds($x0, ($y + $h + (S 12)), $W, ($yb - (S 12) - ($y + $h + (S 12))))
     $bw2 = (S 240)
     $bPull.SetBounds(($x0 + $W - $bw2), $yb, $bw2, $h)
     $bPush.SetBounds(($x0 + $W - 2 * $bw2 - (S 8)), $yb, $bw2, $h)
@@ -2862,7 +2962,7 @@ function Show-FileBrowser([string]$Shot) {
     & $updateStatus
     [void](Complete-Op "السحب إلى $($script:PullDir)" $res[0] $res[1] $sel.Count)
     if ($res[0] -eq 0 -and $script:OpAborted) { return }
-    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟")) { Start-Process (Join-Path $env:SystemRoot 'explorer.exe') "`"$($script:PullDir)`"" }
+    if ((Ask-YesNo "انتهى السحب: نجح $($res[0])، فشل $($res[1]).`r`n`r`nهل تريد فتح المجلد؟" 'فتح المجلد' 'إغلاق')) { Start-Process (Join-Path $env:SystemRoot 'explorer.exe') "`"$($script:PullDir)`"" }
   } })
   $bPush.Add_Click({ Safe {
     if (-not (Test-WritablePlace $script:FbPath)) { return }
@@ -2927,7 +3027,7 @@ $DevHelpText = @"
 "@
 
 function Show-DevHelp([string]$PreviewPath = '') {
-  if (-not (Test-Fit 640 440)) { return (Invoke-Fit 640 440 { Show-DevHelp $PreviewPath }) }
+  if (-not (Test-Fit 656 460)) { return (Invoke-Fit 656 460 { Show-DevHelp $PreviewPath }) }
   $f = New-Object System.Windows.Forms.Form
   $f.Text = 'تفعيل وضع المطوّر وتصحيح أخطاء USB'
   $f.RightToLeft = $UiRtl; $f.RightToLeftLayout = $false
@@ -2950,6 +3050,7 @@ function Show-DevHelp([string]$PreviewPath = '') {
   $f.Controls.AddRange(@($bRefresh, $bClose))
   $f.CancelButton = $bClose
   $f.ClientSize = New-Object System.Drawing.Size((S 640), ($yb + (S 48)))
+  Add-DialogMargin $f
   Flip-Controls $f.Controls $f.ClientSize.Width
   $f.Add_Shown({ Set-TitleBar $this })
   $bRefresh.Add_Click({ $f.Close(); Safe { Refresh-Devices } })
@@ -3049,7 +3150,7 @@ function Set-ComboRtl($cb) {
     $c = Get-OnColor $bg
     $f = $TF::NoPrefix -bor $TF::VerticalCenter -bor $TF::SingleLine -bor $TF::EndEllipsis
     if ($Rtl) { $f = $f -bor $TF::RightToLeft -bor $TF::Right } else { $f = $f -bor $TF::Left }
-    $r = New-Object System.Drawing.Rectangle(($e.Bounds.X + (S 6)), $e.Bounds.Y, ($e.Bounds.Width - (S 12)), $e.Bounds.Height)
+    $r = New-Object System.Drawing.Rectangle(($e.Bounds.X + (S 8)), $e.Bounds.Y, ($e.Bounds.Width - (S 16)), $e.Bounds.Height)
     [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $t, $s.Font, $r, $c, $f)
   })
 }
@@ -3192,7 +3293,8 @@ function Get-LayoutFaults {
       $c = $ks[$i]; $n = [string]$c.AccessibleName; if ($c -is [System.Windows.Forms.Button]) { $n = $c.Text }
       if ($c.Left -lt 0 -or $c.Top -lt 0 -or $c.Right -gt $p.ClientSize.Width -or $c.Bottom -gt $p.ClientSize.Height) { $bad += "outside [$n] $($c.Bounds) in $($p.ClientSize)" }
       if ($c -is [System.Windows.Forms.Button] -and (Get-TextW $c.Text $c.Font) -gt $c.Width) { $bad += "text wider [$n] $($c.Width)" }
-      if ($c -is [System.Windows.Forms.Button] -and $c.Tag.Icon -and ((Get-TextW $c.Text $c.Font) + (S 46)) -gt $c.Width) { $bad += "icon hidden [$n] $($c.Width)" }
+      if ($c -is [System.Windows.Forms.Button] -and $c.Tag.Icon -and ((Get-TextW $c.Text $c.Font) + (S 48)) -gt $c.Width) { $bad += "icon hidden [$n] $($c.Width)" }
+      if ($c -is [System.Windows.Forms.Button] -and $c.Height -lt (S 32)) { $bad += "button height [$n] $($c.Height)" }
       if ($c.Width -lt (S 40) -or $c.Height -lt (S 20)) { $bad += "small [$n] $($c.Size)" }
       for ($j = $i + 1; $j -lt $ks.Count; $j++) { if ($c.Bounds.IntersectsWith($ks[$j].Bounds)) { $bad += "overlap [$n] $($c.Bounds) $($ks[$j].Bounds)" } }
     }
@@ -3334,8 +3436,8 @@ function New-Btn([string]$Text, $Back) {
       $tw = [System.Windows.Forms.TextRenderer]::MeasureText($g, $s.Text, $s.Font, (New-Object System.Drawing.Size(10000, 100)), ($TF::SingleLine -bor $TF::NoPadding)).Width
       $ix = $s.Width - (S 12) - $ic.Width
       $areaL = S 8
-      $areaR = $ix - (S 6)
-      if (-not $Rtl) { $ix = S 12; $areaL = $ix + $ic.Width + (S 6); $areaR = $s.Width - (S 8) }
+      $areaR = $ix - (S 8)
+      if (-not $Rtl) { $ix = S 12; $areaL = $ix + $ic.Width + (S 8); $areaR = $s.Width - (S 8) }
       if ($tw -le ($areaR - $areaL)) {
         $x0 = $areaL + [int]((($areaR - $areaL) - $tw) / 2)
         $iy = [int](($s.Height - $ic.Height) / 2)
@@ -3615,7 +3717,7 @@ $miIcons.Checked = $script:ViewOpts.Icons; $miTips.Checked = $script:ViewOpts.Ti
 $miUpdNow  = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق من وجود تحديث الآن')
 $miUpdAuto = New-Object System.Windows.Forms.ToolStripMenuItem('التحقق من التحديث تلقائيا عند التشغيل')
 $miUpdAuto.CheckOnClick = $true; $miUpdAuto.Checked = $script:ViewOpts.AutoUpdate
-$miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontStyle]::Bold)
+$miUpdNow.Font = $StrongFont
 # اسم اللغة الأخرى مكتوب بلغتها، والتبديل يحفظ الاختيار ثم يعيد تشغيل البرنامج
 $miLang = New-Object System.Windows.Forms.ToolStripMenuItem('English')
 if (-not $Rtl) { $miLang.Text = 'العربية' }
@@ -3634,16 +3736,74 @@ foreach ($p in 80, 90, 100, 110, 125, 150, 175, 200) { [void]$miManual.DropDownI
 [void]$miSize.DropDownItems.AddRange(@((New-SizeItem 'تلقائي حسب شاشتك' 'auto' 'Ctrl+0'), (New-Object System.Windows.Forms.ToolStripSeparator),
   (New-SizeItem 'HD  1280×720' 'hd'), (New-SizeItem 'FHD  1920×1080' 'fhd'), (New-SizeItem 'QHD  2560×1440' 'qhd'), (New-SizeItem '4K  3840×2160' '4k'),
   (New-Object System.Windows.Forms.ToolStripSeparator), $miManual, (New-SizeItem 'تكبير' 'step:1' 'Ctrl++'), (New-SizeItem 'تصغير' 'step:-1' 'Ctrl+-')))
+# شكل قوائم ويندوز 11: صف بارتفاع 32، وخلفية مستديرة للصف الذي تحت المؤشر، وعلامة بلا مربع. وفي التباين العالي يبقى رسم ويندوز
+$MenuStyle = New-Object System.Windows.Forms.ToolStripProfessionalRenderer
+$MenuStyle.RoundedEdges = $false
+function Fill-Menu($g, $r, $color) { $b = New-Object System.Drawing.SolidBrush($color); $g.FillRectangle($b, $r); $b.Dispose() }
+$MenuStyle.Add_RenderToolStripBackground({ param($s, $e) Fill-Menu $e.Graphics $e.AffectedBounds $Theme.BgElevated })
+$MenuStyle.Add_RenderImageMargin({ param($s, $e) Fill-Menu $e.Graphics $e.AffectedBounds $Theme.BgElevated })
+$MenuStyle.Add_RenderToolStripBorder({
+  param($s, $e)
+  # ويندوز 11 يرسم الحد مع الزوايا، وفي غيره نرسمه نحن
+  $c = $Theme.Border; if ($script:MenuRound) { $c = $Theme.BgElevated }
+  $pen = New-Object System.Drawing.Pen($c); $e.Graphics.DrawRectangle($pen, 0, 0, ($e.ToolStrip.Width - 1), ($e.ToolStrip.Height - 1)); $pen.Dispose()
+})
+$MenuStyle.Add_RenderMenuItemBackground({
+  param($s, $e)
+  $w = $e.Item.Width; $h = $e.Item.Height
+  Fill-Menu $e.Graphics (New-Object System.Drawing.Rectangle(0, 0, $w, $h)) $Theme.BgElevated
+  if ($e.Item.Selected -or $e.Item.Pressed) {
+    $st = $e.Graphics.Save(); $e.Graphics.TranslateTransform((S 4), 1)
+    Draw-Round $e.Graphics ($w - (S 8)) ($h - 2) $RadiusControl $Theme.BgMuted $Theme.BgMuted 1
+    $e.Graphics.Restore($st)
+  }
+})
+$MenuStyle.Add_RenderItemCheck({
+  param($s, $e)
+  $r = $e.ImageRectangle; $r.Inflate((S 3), (S 3))
+  $bg = $Theme.BgElevated; if ($e.Item.Selected) { $bg = $Theme.BgMuted }
+  Fill-Menu $e.Graphics $r $bg
+  $r = $e.ImageRectangle; $k = (S 12); $x = $r.X + ($r.Width - $k) / 2; $y = $r.Y + ($r.Height - $k) / 2
+  $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $pen = New-Object System.Drawing.Pen((Get-ContrastText $bg), [single](1.5 * $Scale))
+  $e.Graphics.DrawLines($pen, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x + $k * 0.08), ($y + $k * 0.54))), (New-Object System.Drawing.PointF(($x + $k * 0.36), ($y + $k * 0.82))), (New-Object System.Drawing.PointF(($x + $k * 0.94), ($y + $k * 0.22)))))
+  $pen.Dispose()
+})
+$MenuStyle.Add_RenderSeparator({
+  param($s, $e)
+  $w = $e.Item.Width; $h = $e.Item.Height
+  Fill-Menu $e.Graphics (New-Object System.Drawing.Rectangle(0, 0, $w, $h)) $Theme.BgElevated
+  $pen = New-Object System.Drawing.Pen($Theme.Divider); $e.Graphics.DrawLine($pen, 0, [int]($h / 2), $w, [int]($h / 2)); $pen.Dispose()
+})
+$script:MenuRound = $false
+function Set-MenuLook($Drop) {
+  if (-not $HighContrast) { $Drop.Renderer = $MenuStyle; $Drop.BackColor = $Theme.BgElevated; $Drop.ForeColor = $Theme.TextOnElevated }
+  foreach ($it in $Drop.Items) {
+    if ($it -isnot [System.Windows.Forms.ToolStripMenuItem]) { continue }
+    $pad = [math]::Max(0, [int](((S 32) - $it.Font.Height - 2) / 2)); $it.Padding = New-Object System.Windows.Forms.Padding(0, $pad, 0, $pad)
+    if ($it.HasDropDownItems) { Set-MenuLook $it.DropDown }
+  }
+  if ($Drop.Tag -ne 'round') {
+    $Drop.Tag = 'round'
+    $Drop.Add_Opened({
+      if (-not $script:Native -or $HighContrast) { return }
+      # الطلب يهمله ويندوز 10، والمكتبة الأقدم لا تعرفه، فتبقى الزوايا قائمة
+      try { $was = $script:MenuRound; $script:MenuRound = [XQ55Native]::RoundCorners($this.Handle); if ($was -ne $script:MenuRound) { $this.Invalidate() } } catch { $script:MenuRound = $false }
+    })
+  }
+}
 function Set-SizeMenu {
   foreach ($m in $miSize, $miManual) { $m.DropDown.Font = $UiFont; $m.DropDown.RightToLeft = $UiRtl; $m.DropDown.ShowCheckMargin = $true; $m.DropDown.ShowImageMargin = $false }
   foreach ($it in @($miSize.DropDownItems) + @($miManual.DropDownItems)) {
     if ($it -is [System.Windows.Forms.ToolStripMenuItem]) { $it.Checked = ($null -ne $it.Tag -and [string]$it.Tag -eq [string]$script:ViewOpts.Zoom) }
   }
   $miManual.Checked = ($script:ViewOpts.Zoom -is [int])
+  Set-MenuLook $viewMenu; Set-MenuLook $miSize.DropDown
 }
 Set-SizeMenu
 if ($script:StoreEdition) { [void]$viewMenu.Items.AddRange(@($miLang, $miSize, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips)) }
 else { [void]$viewMenu.Items.AddRange(@($miLang, $miSize, (New-Object System.Windows.Forms.ToolStripSeparator), $miIcons, $miTips, (New-Object System.Windows.Forms.ToolStripSeparator), $miUpdNow, $miUpdAuto)) }
+Set-SizeMenu
 foreach ($c in @($lblSearch, $searchPanel, $cbFilter, $btnAll, $btnNone, $btnView, $lblCount)) { $c.Dock = 'None'; $filterPanel.Controls.Add($c) }
 
 $bDisable = New-Btn 'تعطيل' $Theme.BgSecondary
@@ -3694,7 +3854,7 @@ function Place-Grid($ctrls, [int]$y, [int]$W, [int]$MinW, [int]$MaxCols) {
 # أقل عرض لأزرار الصف حتى يظهر نص كل زر كاملا ومعه أيقونته
 function Get-BtnMin($ctrls, [int]$Least) {
   $m = $Least
-  foreach ($c in $ctrls) { $p = (S 20); if ($c.Tag.Icon) { $p = (S 56) }; $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + $p) }
+  foreach ($c in $ctrls) { $p = (S 24); if ($c.Tag.Icon) { $p = (S 56) }; $m = [math]::Max($m, (Get-TextW $c.Text $UiFont) + $p) }
   return $m
 }
 function Layout-Top([int]$W) {
@@ -3787,11 +3947,10 @@ function Do-Layout {
 function Layout-Window([int]$CW, [int]$CH) {
   $edge = (S 12); if ($CW -lt (S 700)) { $edge = (S 4) }
   $W = $CW - 2 * $edge - (S 16)
-  # في النوافذ القصيرة تصغر الأسطر قليلا، فيتسع المكان للجدول
-  $dense = ($CH -lt (S 880))
-  if ($dense) { $script:RowH = (S 36) } else { $script:RowH = (S 40) }
+  # ارتفاع الزر 32 وحوله 4 من كل جهة، فالمسافة بين الأزرار 8 دائما
+  $script:RowH = (S 40)
   $topCard[0].Padding = New-Pad $edge (S 12) $edge (S 4)
-  $bottomBox.Padding = New-Pad $edge (S 4) $edge (S 12)
+  $bottomBox.Padding = New-Pad $edge 0 $edge (S 12)
   $updBar.Padding = New-Pad $edge (S 8) $edge 0
   $updH = 0
   if ($updBar.Visible) {
@@ -3814,29 +3973,24 @@ function Layout-Window([int]$CW, [int]$CH) {
     $bm = [math]::Max((Get-BtnMin $btns (S 176)), (Get-BtnMin $extraBtns (S 176)))
     $WS = [math]::Max((S 368), 2 * $bm)
     $aw.Dock = 'Left'; $aw.Width = $WS + $edge + (S 20)
-    $aw.Padding = New-Pad $edge (S 4) (S 4) (S 4)
-    $gw.Padding = New-Pad (S 4) (S 4) $edge (S 4)
+    $aw.Padding = New-Pad $edge (S 8) (S 4) (S 4)
+    $gw.Padding = New-Pad (S 8) (S 8) $edge (S 4)
     if (-not $Rtl) { $aw.Dock = 'Right'; $pd = $aw.Padding; $aw.Padding = $gw.Padding; $gw.Padding = $pd }
-    # في الشاشات القصيرة تقل ارتفاعات الأزرار كلها بالتساوي، فلا يختفي أي زر أسفل العمود
-    $rowWas = $script:RowH
-    $room = $CH - $others - (S 124) - (S 32) - (S 8)
-    $script:RowH = [int][math]::Max((S 30), [math]::Min($rowWas, [math]::Floor($room / 8)))
     $actH = Place-Grid $btns 0 $WS $bm 2
     $actH += (S 8)
     $actH += Place-Grid $extraBtns $actH $WS $bm 2
-    $script:RowH = $rowWas
     Flip-Controls $actionsTable.Controls $WS
     $usedH = 0
     # عمود الأزرار يظهر كاملا دائما، فيتنازل الجزء السفلي عن ارتفاعه إذا لزم
     $least = [math]::Max((S 130), $actH + (S 32)); $minGrid = [math]::Max((S 300), $least)
   } else {
     $aw.Dock = 'Bottom'
-    $aw.Padding = New-Pad $edge (S 4) $edge (S 4)
-    $gw.Padding = New-Pad $edge (S 4) $edge (S 4)
+    $aw.Padding = New-Pad $edge (S 8) $edge (S 4)
+    $gw.Padding = New-Pad $edge (S 8) $edge (S 4)
     $actH = Place-Grid $btns 0 $W (Get-BtnMin $btns (S 148)) 5
     $actH += Place-Grid $extraBtns $actH $W (Get-BtnMin $extraBtns (S 148)) 5
     Flip-Controls $actionsTable.Controls $W
-    $aw.Height = $actH + (S 16) + (S 8)
+    $aw.Height = $actH + (S 16) + (S 12)
     $usedH = $aw.Height
     $least = (S 130); $minGrid = (S 300)
   }
@@ -3844,8 +3998,7 @@ function Layout-Window([int]$CW, [int]$CH) {
   # الجدول لا يقل عن 300، فيتنازل الجزء السفلي عن جزء من ارتفاعه في الشاشات القصيرة
   $free = [math]::Max($CH, $need) - $others - $usedH - $bottomBox.Height
   if ($free -lt $minGrid) { $bottomBox.Height = [math]::Max((S 124), $bottomBox.Height - ($minGrid - $free)) }
-  # صفوف أقل ارتفاعا في النوافذ القصيرة، ليظهر عدد أكبر من التطبيقات
-  $rh = (S 44); if ($dense) { $rh = (S 36) }
+  $rh = (S 40)
   if ($grid.RowTemplate.Height -ne $rh) {
     $grid.RowTemplate.Height = $rh
     foreach ($r in $grid.Rows) { $r.Height = $rh }
@@ -3872,7 +4025,7 @@ function Update-Scale {
     $form.Font = $UiFont
     foreach ($c in $lblInfo, $lblCount, $logBox) { $c.Font = $CaptionFont }
     foreach ($c in $tbShell, $shellPrefix) { $c.Font = $MonoFont }
-    $viewMenu.Font = $UiFont; $miUpdNow.Font = New-Object System.Drawing.Font($UiFont, [System.Drawing.FontStyle]::Bold)
+    $viewMenu.Font = $UiFont; $miUpdNow.Font = $StrongFont
     Set-SizeMenu
     foreach ($c in $cbDevices, $cbFilter) { $c.ItemHeight = (S 26) }
     $grid.DefaultCellStyle.Font = $UiFont; $grid.ColumnHeadersDefaultCellStyle.Font = $StrongFont
@@ -3881,7 +4034,7 @@ function Update-Scale {
     Set-GridColumns
     $grid.Columns['Label'].Width = [math]::Max(20, $lw)
     foreach ($c in $topCard[1], $actionsCard[1], $bottomCard[1]) { $c.Padding = New-Object System.Windows.Forms.Padding((S 8)) }
-    $gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5)); $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4))
+    $gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 4)); $logPanel.Padding = New-Object System.Windows.Forms.Padding((S 4))
     $shellInput.Padding = New-Pad (S 8) (S 6) (S 8) (S 6)
     $shellPrefix.Width = [System.Windows.Forms.TextRenderer]::MeasureText('adb shell ', $MonoFont).Width
     foreach ($c in $bShell, $lblShell) { $c.Height = (S 32) }
@@ -4008,7 +4161,7 @@ $logBox.BackColor = $Theme.BgElevated; $logBox.ForeColor = $Theme.TextOnElevated
 $gridCard = New-Card 'Fill' 0 4 4
 $gridPanel = $gridCard[0]
 # المسافة 5 حتى لا تغطي زاوية الجدول المربعة حد البطاقة المستدير
-$gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 5))
+$gridCard[1].Padding = New-Object System.Windows.Forms.Padding((S 4))
 $gridCard[1].Controls.Add($grid)
 function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
@@ -4118,8 +4271,8 @@ function Set-DangerLock([bool]$Unlocked) {
 }
 $bUnlock.Add_Click({ Safe {
   if ($script:DangerUnlocked) { Set-DangerLock $false; return }
-  $m = "انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «لا» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"
-  if (Ask-YesNo $m) { Set-DangerLock $true }
+  $m = "انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «إلغاء» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"
+  if (Ask-YesNo $m 'فتح القفل' -Danger) { Set-DangerLock $true }
 } })
 Set-Tip $bUnlock 'التطبيقات المصنفة «خطر» مقفلة، فلا يمكن حذفها ولا تعطيلها ولا مسح بياناتها. اضغط هنا ووافق على التحذير لفتح القفل، واضغط مرة أخرى لإعادة القفل.'
 
@@ -4178,7 +4331,7 @@ $contrastTimer.Add_Tick({ Safe {
   $now = Get-ContrastKey
   if ($now -eq $script:ContrastKey) { return }
   $script:ContrastKey = $now
-  if (Ask-YesNo 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟') {
+  if (Ask-YesNo 'تغير وضع التباين في ويندوز. هل تعيد تشغيل البرنامج الآن ليأخذ ألوانه؟' 'إعادة التشغيل' 'لاحقا') {
     $script:Restart = $true
     $form.Close()
   }
@@ -4196,7 +4349,7 @@ $zoomTimer.Add_Tick({ $zoomTimer.Stop(); Safe {
 $screenTimer = New-Object System.Windows.Forms.Timer; $screenTimer.Interval = 400
 $screenTimer.Add_Tick({ $screenTimer.Stop(); Safe {
   if ($script:Closing -or $script:ViewOpts.Zoom -ne 'auto' -or $form.WindowState -eq 'Minimized') { return }
-  if ($script:Busy -or $script:InFit) { $screenTimer.Start(); return }
+  if ($script:Busy -or $script:InFit -or -not $form.CanFocus) { $screenTimer.Start(); return }
   $z = Get-Zoom 'auto' ((Get-ScreenArea -Full).Width / $Dpi)
   if ([math]::Abs($z - $script:Zoom) -gt 0.001) { $script:Zoom = $z; Update-Scale }
 } })
@@ -4350,6 +4503,9 @@ function Show-Preview {
     $miSize.DropDown.AutoClose = $false; $miSize.ShowDropDown()
     Save-Shot $form ($env:XQ55_PREVIEW -replace '\.png$', '_size.png')
   } catch { } finally { $miSize.DropDown.AutoClose = $true; $miSize.HideDropDown(); $viewMenu.Close(); $viewMenu.AutoClose = $true }
+  # نافذتا السؤال والرسالة
+  [void](Show-Ask "سيُنفّذ «حذف» على 2 تطبيق:`r`n`r`ncom.google.android.youtube`r`ncom.google.android.apps.accessibility.voiceaccess`r`n`r`nهل تتابع؟" 'Warning' 'حذف' 'إلغاء' $true ($env:XQ55_PREVIEW -replace '\.png$', '_ask.png'))
+  [void](Show-Ask 'لم تحدد أي تطبيق. ضع علامة بجانب التطبيقات أولا.' 'Warning' '' 'إغلاق' $false ($env:XQ55_PREVIEW -replace '\.png$', '_info.png'))
   # شرح التطبيق عند المرور عليه
   try {
     $ri = 1; $rr = $grid.GetCellDisplayRectangle(2, $ri, $false)
@@ -4468,7 +4624,7 @@ function Start-UpdateCheck([switch]$Manual) {
             Set-BtnIcon $updBtn 'new-button'
             $updBar.Visible = $true; Do-Layout
             Write-Log "يتوفر إصدار جديد: $latest"
-            if ($script:UpdManual -and (Ask-YesNo "يتوفر إصدار جديد من XQ55 ADB Manager.`r`n`r`nإصدارك الحالي: $AppVersion`r`nالإصدار الجديد: $latest`r`n`r`nهل تريد فتح صفحة التنزيل الآن؟")) { Start-Process $script:UpdateUrl }
+            if ($script:UpdManual -and (Ask-YesNo "يتوفر إصدار جديد من XQ55 ADB Manager.`r`n`r`nإصدارك الحالي: $AppVersion`r`nالإصدار الجديد: $latest`r`n`r`nهل تريد فتح صفحة التنزيل الآن؟" 'فتح الصفحة' 'لاحقا')) { Start-Process $script:UpdateUrl }
           } elseif ($latest) {
             Write-Log "لديك أحدث إصدار: $AppVersion"
             if ($script:UpdManual) { Show-Info "لديك أحدث إصدار من XQ55 ADB Manager، وهو $AppVersion." }
@@ -4518,7 +4674,7 @@ $form.Add_Shown({
   if ($script:GridError) { Write-Log ('خطأ في إنشاء الجدول: ' + $script:GridError) }
   $script:Adb = Find-Adb; $why = ''
   if (-not $script:Adb) {
-    if (Ask-YesNo 'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟') {
+    if (Ask-YesNo 'لم يُعثر على أداة ADB في الكمبيوتر. هل تريد تنزيل Platform Tools الرسمية من Google الآن؟' 'تنزيل') {
       Set-Busy $true
       Write-Log 'جارٍ تنزيل Platform Tools من Google...'
       try { Install-PlatformTools; $script:Adb = Find-Adb } catch { $why = $_.Exception.Message; Write-Log ('فشل التنزيل: ' + $why) }
@@ -4577,7 +4733,7 @@ Restore-UiState
 
 $form.Add_FormClosing({
   param($s, $e)
-  if ($script:Busy -and -not (Ask-YesNo 'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟')) { $e.Cancel = $true; return }
+  if ($script:Busy -and -not (Ask-YesNo 'عملية جارية الآن على جهازك. إن أغلقت البرنامج قد لا تكتمل. هل تغلقه؟' 'إغلاق البرنامج' 'متابعة العملية')) { $e.Cancel = $true; return }
   # لا يُرسل أمر جديد إلى الجهاز بعد الإغلاق
   if ($script:Busy) { $script:OpCancelAt = Get-Date; $script:OpCancel = $true; $script:OpAborted = $true }
   $script:Closing = $true
@@ -4595,6 +4751,7 @@ $form.Add_FormClosing({
 try {
   [void]$form.ShowDialog()
 } catch {
+  # رسالة ويندوز نفسها هنا، فقد يكون الخطأ قبل اكتمال نوافذ البرنامج
   [System.Windows.Forms.MessageBox]::Show("حدث خطأ: $($_.Exception.Message)", $AppName) | Out-Null
 }
 # بعد تغيير اللغة يعمل البرنامج من جديد، بعد أن يتوقف خادم ADB للنسخة المغلقة

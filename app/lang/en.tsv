@@ -174,7 +174,7 @@
 "لا يوجد ملف APK: $($p.Package) ← $($r.Text)"	"No APK file: $($p.Package) → $($r.Text)"
 "فشل سحب ${ap}: $($p.Package) ← $($pr.Text)"	"Pulling ${ap} failed: $($p.Package) → $($pr.Text)"
 "حُفظ في ${dest}: $($p.Package)"	"Saved in ${dest}: $($p.Package)"
-'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر نعم لتثبيتها معا كتطبيق واحد، أو لا لتثبيت كل ملف تطبيقا مستقلا.'	'Are these files parts of one Split APK app? Choose Yes to install them together as one app, or No to install each file as a separate app.'
+'هل هذه الملفات أجزاء لتطبيق واحد من نوع Split APK؟ اختر «تطبيق واحد» لتثبيتها معا، أو «تطبيقات مستقلة» لتثبيت كل ملف وحده.'	'Are these files parts of one app of the type Split APK? Choose "One app" to install them together, or "Separate apps" to install each file on its own.'
 'تثبيت APK'	'Install APK'
 'النتيجة: نجح التثبيت.'	'Result: installed.'
 'فشل التثبيت'	'Installing failed'
@@ -400,7 +400,7 @@
 'قفل التطبيقات الخطرة من جديد'	'Lock dangerous apps again'
 'فُتح قفل التطبيقات الخطرة.'	'Dangerous apps are unlocked.'
 'التطبيقات الخطرة مقفلة.'	'Dangerous apps are locked.'
-"انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «لا» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"	"Note: this option is for expert users only.`r`n`r`nApps rated `"Danger`" are part of your device system. Deleting or disabling them may leave the device stuck at startup, or without network, calls or display, and only a factory reset that erases all your data may fix it.`r`n`r`nIf you are not sure, press `"No`" and keep them locked. Core packages such as the system interface and Settings stay protected even after unlocking.`r`n`r`nDo you want to unlock?"
+"انتبه: هذا الخيار للمستخدم الخبير فقط.`r`n`r`nالتطبيقات المصنفة «خطر» جزء من نظام جهازك. حذفها أو تعطيلها قد يجعل الجهاز يعلق عند التشغيل، أو يفقد الشبكة أو الاتصال أو الشاشة، وقد لا يُصلح ذلك إلا بإعادة ضبط المصنع التي تمسح كل بياناتك.`r`n`r`nإذا لم تكن متأكدا مما تفعل فاضغط «إلغاء» واترك القفل مغلقا. الحزم الأساسية مثل واجهة النظام والإعدادات تبقى محمية دائما حتى بعد فتح القفل.`r`n`r`nهل تريد فتح القفل؟"	"Note: this option is for expert users only.`r`n`r`nApps rated `"Danger`" are part of your device system. Deleting or disabling them may leave the device stuck at startup, or without network, calls or display, and only a factory reset that erases all your data may fix it.`r`n`r`nIf you are not sure, press `"Cancel`" and keep them locked. Core packages such as the system interface and Settings stay protected even after unlocking.`r`n`r`nDo you want to unlock?"
 'التطبيقات المصنفة «خطر» مقفلة، فلا يمكن حذفها ولا تعطيلها ولا مسح بياناتها. اضغط هنا ووافق على التحذير لفتح القفل، واضغط مرة أخرى لإعادة القفل.'	'Apps rated "Danger" are locked, so they cannot be deleted, disabled or have their data cleared. Click here and accept the warning to unlock them, and click again to lock them.'
 'شرح خطوة بخطوة لتفعيل خيارات المطوّرين وتصحيح أخطاء USB في جهازك، وهو شرط ليتصل الجهاز بالبرنامج.'	'Step by step guide to turn on Developer options and USB debugging on your device, which the program needs to connect.'
 'الأجهزة المتصلة بالكمبيوتر عبر الكيبل أو Wi-Fi. اختر الجهاز الذي تريد إدارة تطبيقاته.'	'Devices connected to the computer by cable or Wi-Fi. Choose the device whose apps you want to manage.'
@@ -543,3 +543,26 @@
 "المقاس: $([int][math]::Round($script:Zoom * 100))%"	"Size: $([int][math]::Round($script:Zoom * 100))%"
 "إصدار جديد: $latest"	"New version: $latest"
 "تعذر تحميل الملف XQ55_Form.ps1، فقد تتحرك النافذة عند النقر إن كانت أقصر من محتواها: $($script:FormError)"	"Could not load the file XQ55_Form.ps1, so the window may move on a click when it is shorter than its content: $($script:FormError)"
+'معلومة'	'Information'
+'تنبيه'	'Caution'
+'خطر أو خطأ'	'Danger or error'
+'سليم'	'All good'
+'سؤال'	'Question'
+'إلغاء'	'Cancel'
+'إنشاء الاختصار'	'Create shortcut'
+'لا أريده'	'No, thanks'
+'إصلاح'	'Repair'
+'تراجع'	'Undo'
+'استبدال'	'Replace'
+'تثبيت'	'Install'
+'تطبيق واحد'	'One app'
+'تطبيقات مستقلة'	'Separate apps'
+'فتح المجلد'	'Open folder'
+'فتح القفل'	'Unlock'
+'إعادة التشغيل'	'Restart'
+'لاحقا'	'Later'
+'فتح الصفحة'	'Open page'
+'تنزيل'	'Download'
+'إغلاق البرنامج'	'Close program'
+'متابعة العملية'	'Keep working'
+"سيُنفّذ «حذف» على 2 تطبيق:`r`n`r`ncom.google.android.youtube`r`ncom.google.android.apps.accessibility.voiceaccess`r`n`r`nهل تتابع؟"	"`"Delete`" will run on 2 apps:`r`n`r`ncom.google.android.youtube`r`ncom.google.android.apps.accessibility.voiceaccess`r`n`r`nContinue?"
