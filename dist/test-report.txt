@@ -1,8 +1,8 @@
-version 1.56  built Fri Jan  1 01:25:39 UTC 2027
+version 1.56  built Fri Jan  1 01:55:07 UTC 2027
 == API 37
 sdk: 37 release: 17 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 106.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 62.1 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -19,8 +19,8 @@ ICONS	264
 png files: 264
 == scan
 scan lines: 263
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798766636704
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798766637198
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798768388148
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_PHONE_NUMBERS,READ_EXTERNAL_STORAGE,READ_MEDIA_IMAGES,CAMERA,READ_CONTACTS	1798768388944
 END	263
 == security probes
 @@XQ@@
@@ -68,7 +68,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=645, total=0.6ms, avg=0.001ms, max calls/s=88 max dur/s=0.1ms max time=0.0ms
+    LockGuard.guard(): count=694, total=2.7ms, avg=0.004ms, max calls/s=88 max dur/s=2.1ms max time=2.0ms
   
   Local Policies: 
     User 0:
@@ -109,8 +109,8 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 2238 ms
-      probe accessibility: null
+Install command complete in 3861 ms
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -151,6 +151,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.4 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 265 تطبيق.
@@ -248,7 +249,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~KKFFB1nJKwJRsCJMiGd7Ag==/com.xq55.testspy-AzGkHLnKIHXlXWsDVAOrXw==/base.apk
+      log: سُحب: /data/app/~~a2BMNKzXZW2-p3Wv6ENXFQ==/com.xq55.testspy-HvnXbnBVBvzfKyeDbzpVqw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -347,13 +348,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 56 apps in 3 s: com.google.android.gms=284MB, android=269MB, com.google.android.googlequicksearchbox=154MB, com.google.android.inputmethod.latin=131MB, com.android.systemui=109MB, com.google.android.as=82MB, com.android.settings=68MB, com.google.android.apps.photos=64MB, com.google.android.apps.nexuslauncher=62MB, com.google.android.tts=57MB idle, com.google.android.dialer=45MB idle, com.google.android.apps.wellbeing=42MB
-      meminfo: proc,native,init,1,14260,N/A,e / proc,native,init,81,8308,N/A,e / proc,native,ueventd,82,8876,N/A,e
+      running: 56 apps in 3 s: com.google.android.gms=293MB, android=254MB, com.google.android.googlequicksearchbox=158MB, com.android.systemui=109MB, com.google.android.tts=91MB idle, com.google.android.as=87MB, com.google.android.inputmethod.latin=79MB, com.google.android.apps.nexuslauncher=59MB, com.android.settings=51MB, com.google.android.dialer=45MB idle, com.google.android.settings.intelligence=41MB, com.google.android.apps.wellbeing=41MB
+      meminfo: proc,native,init,1,14568,N/A,e / proc,native,init,82,8352,N/A,e / proc,native,ueventd,83,8696,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 265 تطبيق.
-      log: التطبيقات التي تعمل الآن: 56، وتستعمل من الرام 1920 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 56، وتستعمل من الرام 1856 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -386,14 +387,14 @@ RESULT pass=107 fail=0
 test-api30: RESULT pass=107 fail=0
 test-api31: RESULT pass=107 fail=0
 test-api33: RESULT pass=107 fail=0
-test-api34: RESULT pass=106 fail=1
+test-api34: RESULT pass=107 fail=0
 test-api35: RESULT pass=107 fail=0
 test-api36: RESULT pass=107 fail=0
 
 == API 30
 sdk: 30 release: 11 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 70.1 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 48.4 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -447,7 +448,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=848, total=0.7ms, avg=0.001ms, max calls/s=651 max dur/s=0.4ms max time=0.0ms
+    LockGuard.guard(): count=893, total=1.1ms, avg=0.001ms, max calls/s=609 max dur/s=0.5ms max time=0.1ms
   
   Encryption Status: per-user
   
@@ -525,6 +526,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 201 تطبيق.
@@ -622,7 +624,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~LgjeJ5749wh_IepdtLrOng==/com.xq55.testspy-WiufAn83JNwHogQ51S5UTQ==/base.apk
+      log: سُحب: /data/app/~~R-RCFNs9vHAlWEzHnbt_mQ==/com.xq55.testspy-V2g-L0VvXvB6XQl3S0nkOA==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -726,13 +728,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 35 apps in 1 s: android=141MB, com.google.android.gms=139MB, com.google.android.googlequicksearchbox=112MB, com.google.android.apps.nexuslauncher=82MB, com.android.systemui=64MB, com.google.android.apps.youtube.music=50MB idle, com.android.settings=49MB, com.google.android.inputmethod.latin=41MB, com.google.android.apps.messaging=40MB idle, com.google.android.apps.maps=38MB idle, com.google.android.apps.photos=33MB idle, com.google.android.apps.docs=32MB idle
-      meminfo: proc,native,init,1,5408,N/A,e / proc,native,init,134,3188,N/A,e / proc,native,ueventd,136,3864,N/A,e
+      running: 38 apps in 1 s: com.google.android.gms=185MB, android=145MB, com.google.android.googlequicksearchbox=122MB, com.google.android.apps.nexuslauncher=74MB, com.google.android.apps.maps=58MB idle, com.android.systemui=58MB, com.google.android.apps.youtube.music=50MB idle, com.android.settings=48MB, com.google.android.inputmethod.latin=45MB, com.google.android.apps.messaging=41MB idle, com.google.android.apps.photos=37MB idle, com.google.android.videos=29MB idle
+      meminfo: proc,native,init,1,5472,N/A,e / proc,native,init,134,3088,N/A,e / proc,native,ueventd,136,2976,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 201 تطبيق.
-      log: التطبيقات التي تعمل الآن: 35، وتستعمل من الرام 1120 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 38، وتستعمل من الرام 1220 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -763,7 +765,7 @@ RESULT pass=107 fail=0
 == API 31
 sdk: 31 release: 12 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 131.2 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 102.4 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -839,7 +841,7 @@ Current Device Policy Manager state:
         2: com.google.android.tts
       SMS package: com.google.android.apps.messaging
       Settings package: com.android.settings
-      Packages subject to suspension: 13 apps
+      Packages subject to suspension: 12 apps
         0: com.google.android.youtube
 == test package: com.android.egg
 -- pm uninstall -k --user 0
@@ -869,7 +871,7 @@ Performing Streamed Install
 Success
 Error: Unknown operation string: ACCESS_RESTRICTED_SETTINGS
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -909,6 +911,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.1 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 177 تطبيق.
@@ -1006,7 +1009,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~AHBG-tkoKgkEQmkMFElVCg==/com.xq55.testspy-6fyH0ZyEBbMnWEnUKq4A4g==/base.apk
+      log: سُحب: /data/app/~~PO5VPLrlEwq1j8dK3y9Kog==/com.xq55.testspy-p7d1Av99koNMZl6W11uy_A==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1105,13 +1108,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 35 apps in 1 s: com.google.android.gms=210MB, android=165MB, com.google.android.googlequicksearchbox=126MB, com.android.systemui=78MB, com.google.android.apps.messaging=71MB, com.google.android.apps.youtube.music=51MB idle, com.android.settings=49MB, com.google.android.inputmethod.latin=48MB, com.google.android.youtube=47MB idle, com.google.android.gm=45MB, com.google.android.apps.maps=43MB idle, com.google.android.apps.nexuslauncher=41MB
-      meminfo: proc,native,init,1,3788,N/A,e / proc,native,init,151,2220,N/A,e / proc,native,ueventd,153,2236,N/A,e
+      running: 35 apps in 1 s: com.google.android.gms=207MB, android=141MB, com.google.android.googlequicksearchbox=120MB, com.google.android.apps.wellbeing=83MB, com.android.systemui=81MB, com.google.android.apps.messaging=68MB, com.google.android.apps.youtube.music=53MB idle, com.android.settings=49MB, com.google.android.inputmethod.latin=48MB, com.google.android.gm=47MB, com.google.android.youtube=42MB idle, com.google.android.apps.nexuslauncher=42MB
+      meminfo: proc,native,init,1,3872,N/A,e / proc,native,init,150,2260,N/A,e / proc,native,ueventd,152,2212,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 177 تطبيق.
-      log: التطبيقات التي تعمل الآن: 35، وتستعمل من الرام 1338 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 35، وتستعمل من الرام 1359 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -1142,7 +1145,7 @@ RESULT pass=107 fail=0
 == API 33
 sdk: 33 release: 13 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 70.7 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 80.1 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1287,6 +1290,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.1 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 206 تطبيق.
@@ -1384,7 +1388,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~CHUhKK9RC2dM9uLFPHA1FA==/com.xq55.testspy-Y5BaxhPpTF2SLmZgGtemYg==/base.apk
+      log: سُحب: /data/app/~~I4_Wv1zgI4Ptdw53kuwNFw==/com.xq55.testspy-WEU2MorUE4VHihyF8TpOMw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1483,13 +1487,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 62 apps in 1 s: com.google.android.gms=211MB, android=139MB, com.google.android.googlequicksearchbox=134MB, com.google.android.as=86MB, com.android.systemui=84MB, com.google.android.apps.messaging=62MB, com.android.settings=56MB, com.google.android.inputmethod.latin=54MB, com.google.android.youtube=39MB idle, com.google.android.apps.youtube.music=39MB idle, com.google.android.apps.nexuslauncher=38MB, com.google.android.apps.photos=31MB
-      meminfo: proc,native,init,1,3660,N/A,e / proc,native,init,74,1664,N/A,e / proc,native,ueventd,76,1692,N/A,e
+      running: 62 apps in 1 s: com.google.android.gms=221MB, android=143MB, com.google.android.googlequicksearchbox=141MB, com.android.systemui=79MB, com.google.android.apps.messaging=70MB, com.android.settings=53MB, com.google.android.inputmethod.latin=48MB, com.google.android.apps.nexuslauncher=45MB, com.google.android.youtube=37MB idle, com.google.android.as=35MB, com.google.android.apps.wellbeing=32MB, com.google.android.apps.maps=30MB idle
+      meminfo: proc,native,init,1,3012,N/A,e / proc,native,init,74,1664,N/A,e / proc,native,ueventd,76,1720,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 206 تطبيق.
-      log: التطبيقات التي تعمل الآن: 62، وتستعمل من الرام 1495 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 62، وتستعمل من الرام 1459 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -1520,7 +1524,7 @@ RESULT pass=107 fail=0
 == API 34
 sdk: 34 release: 14 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 53.7 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 78.8 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1625,7 +1629,7 @@ PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
       probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
-      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -1664,8 +1668,9 @@ PASS  known stalkerware list loaded
 PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
-      dumpsys after revoke:       android.permission.RECORD_AUDIO
-FAIL  permission revoke is seen  
+      dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.1 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 224 تطبيق.
       log: حُفظت نسخة احتياطية على الكمبيوتر: com.xq55.testspy
@@ -1762,7 +1767,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~9aNPz_f5MrdLK5fpKtZRrg==/com.xq55.testspy-qlEQVf8QFbyhePLwxOV_qQ==/base.apk
+      log: سُحب: /data/app/~~T2zfCWNPvgOYflkMRbbFxw==/com.xq55.testspy-4DbYvkMvI0qrDhHt0zYmHg==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -1861,13 +1866,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 60 apps in 2 s: com.google.android.gms=249MB, com.google.android.googlequicksearchbox=173MB, android=156MB, com.android.systemui=100MB, com.google.android.apps.messaging=88MB, com.google.android.inputmethod.latin=65MB, com.android.settings=64MB, com.google.android.youtube=59MB idle, com.google.android.tts=57MB idle, com.google.android.apps.youtube.music=54MB idle, com.google.android.as=54MB, com.google.android.gm=42MB idle
-      meminfo: proc,native,init,1,5072,N/A,e / proc,native,init,73,3288,N/A,e / proc,native,ueventd,74,4172,N/A,e
+      running: 60 apps in 2 s: com.google.android.googlequicksearchbox=207MB, android=199MB, com.android.systemui=106MB, com.google.android.apps.messaging=95MB, com.google.android.gms=74MB, com.google.android.as=68MB, com.android.settings=67MB, com.google.android.inputmethod.latin=62MB, com.google.android.apps.youtube.music=62MB idle, com.google.android.youtube=60MB idle, com.google.android.tts=54MB idle, com.google.android.gm=53MB idle
+      meminfo: proc,native,init,1,5292,N/A,e / proc,native,init,75,3384,N/A,e / proc,native,ueventd,76,4228,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 224 تطبيق.
-      log: التطبيقات التي تعمل الآن: 60، وتستعمل من الرام 1665 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 60، وتستعمل من الرام 1627 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -1893,12 +1898,12 @@ PASS  backup restored for the current user only
       log: تم تحميل 225 تطبيق.
 PASS  bundle installed for the current user only
 PASS  app in parts restored for the current user only
-RESULT pass=106 fail=1
+RESULT pass=107 fail=0
 
 == API 35
 sdk: 35 release: 15 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 90.6 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 89.9 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -1915,8 +1920,8 @@ ICONS	241
 png files: 241
 == scan
 scan lines: 241
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798766808454
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798766809121
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798768597893
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,ACCESS_FINE_LOCATION,CAMERA,READ_EXTERNAL_STORAGE	1798768598721
 END	241
 == security probes
 @@XQ@@
@@ -1964,19 +1969,19 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=829, total=96.9ms, avg=0.117ms, max calls/s=124 max dur/s=95.7ms max time=95.6ms
+    LockGuard.guard(): count=874, total=86.6ms, avg=0.099ms, max calls/s=267 max dur/s=85.0ms max time=85.0ms
   
   Local Policies: 
+    User 0:
+      DefaultPolicyKey userControlDisabledPackages
+        Per-admin Policy:
+          EnforcingAdmin { mPackageName= com.google.android.devicelockcontroller, mAuthorities= [role:android.app.role.SYSTEM_FINANCED_DEVICE_CONTROLLER], mUserId= 0, mIsRoleAuthority= true }
+            PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
+        Resolved Policy (PackageSetUnion):
+          PackageNameSetPolicyValue { [com.google.android.devicelockcontroller] }
+      
   
   Global Policies: 
-  
-  Default admin policy size limit: -1
-  Current admin policy size limit: -1
-  Admin Policies size: 
-
-Encryption Status: per-user
-Logout user: -10000
-
 == test package: com.android.egg
 -- pm uninstall -k --user 0
 Success
@@ -2003,8 +2008,8 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: null
-      probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
+      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe listeners: com.xq55.testspy/com.xq55.testspy.Nls:com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
       log: الأداة المساعدة تعمل على الجهاز.
@@ -2044,6 +2049,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.1 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 242 تطبيق.
@@ -2141,7 +2147,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~ldN69amfYJqXNXP1ZppErA==/com.xq55.testspy-QSt5IqIIXAfM_qQ3L10AFQ==/base.apk
+      log: سُحب: /data/app/~~P-wzgP67-fetrm2FVSzvbA==/com.xq55.testspy-_cnPKIYE9IxfIdEMd7vmXw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -2240,13 +2246,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 54 apps in 3 s: com.google.android.gms=241MB, com.google.android.googlequicksearchbox=162MB, android=141MB, com.google.android.apps.messaging=105MB, com.google.android.inputmethod.latin=102MB, com.google.android.as=100MB, com.android.systemui=98MB, com.google.android.tts=75MB idle, com.android.settings=63MB, com.google.android.apps.nexuslauncher=42MB, com.google.android.apps.wellbeing=34MB, com.google.android.apps.safetyhub=33MB idle
-      meminfo: proc,native,init,1,4980,N/A,e / proc,native,init,93,2632,N/A,e / proc,native,ueventd,94,3516,N/A,e
+      running: 53 apps in 3 s: com.google.android.googlequicksearchbox=253MB, com.google.android.gms=249MB, android=131MB, com.google.android.apps.messaging=108MB, com.google.android.inputmethod.latin=105MB, com.google.android.as=101MB, com.android.systemui=95MB, com.google.android.tts=78MB idle, com.android.settings=65MB, com.google.android.apps.wellbeing=63MB, com.google.android.apps.nexuslauncher=43MB, com.google.android.as.oss=32MB
+      meminfo: proc,native,init,1,4908,N/A,e / proc,native,init,80,2516,N/A,e / proc,native,ueventd,81,2524,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 242 تطبيق.
-      log: التطبيقات التي تعمل الآن: 54، وتستعمل من الرام 1600 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 53، وتستعمل من الرام 1736 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
@@ -2277,7 +2283,7 @@ RESULT pass=107 fail=0
 == API 36
 sdk: 36 release: 16 type: userdebug
 shell id: uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0
-build/xq55-helper.jar: 1 file pushed, 0 skipped. 132.6 MB/s (8192 bytes in 0.000s)
+build/xq55-helper.jar: 1 file pushed, 0 skipped. 146.9 MB/s (8192 bytes in 0.000s)
 == version
 XQ55HELPER 2
 == list
@@ -2294,8 +2300,8 @@ ICONS	248
 png files: 248
 == scan
 scan lines: 248
-A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798766839841
-A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798766840429
+A	com.android.egg	Android Easter Egg	1	0		0	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58		1798768608351
+A	com.android.settings	Settings	1	0		1	CD21AB22D1D1B6388AACEAA52B82BE3FA4E60C58	ACCESS_FINE_LOCATION,READ_MEDIA_IMAGES,READ_CONTACTS,READ_PHONE_NUMBERS,CAMERA,READ_EXTERNAL_STORAGE	1798768609042
 END	248
 == security probes
 @@XQ@@
@@ -2343,7 +2349,7 @@ Current Device Policy Manager state:
     DAS_DIED_SERVICE_STABLE_CONNECTION_THRESHOLD_SEC: 120
   
   Stats:
-    LockGuard.guard(): count=265, total=0.5ms, avg=0.002ms, max calls/s=56 max dur/s=0.1ms max time=0.0ms
+    LockGuard.guard(): count=369, total=17.8ms, avg=0.048ms, max calls/s=58 max dur/s=16.1ms max time=16.0ms
   
   Local Policies: 
   
@@ -2382,7 +2388,7 @@ PASS  Compare-Version 1.4 < 1.31
 PASS  Compare-Version 2.0 = 2.0
 Performing Streamed Install
 Success
-      probe accessibility: com.xq55.testspy/com.xq55.testspy.Acc
+      probe accessibility: null
       probe listeners: com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener
       probe usage: com.xq55.testspy
       probe usage get: GET_USAGE_STATS: allow
@@ -2423,6 +2429,7 @@ PASS  permissions read: microphone granted
 PASS  permission names in Arabic
       revoke: 
       dumpsys after revoke:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      seen after 0.1 s, entries now:       android.permission.RECORD_AUDIO /         android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
 PASS  permission revoke is seen
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 249 تطبيق.
@@ -2520,7 +2527,7 @@ PASS  writable place rules
       log: سُحب: /sdcard/XQ55 Test/it's.txt
       log: سُحب: /sdcard/XQ55 Test/نغمة 1.mp3
       log: سُحب: /system/fonts/DroidSans-Bold.ttf
-      log: سُحب: /data/app/~~56t3FTI4EMeTHhVv9qCvSw==/com.xq55.testspy-MekWSzFmELTE2U480N5PIA==/base.apk
+      log: سُحب: /data/app/~~vkyzF7fbTMG_QeFIUh10nQ==/com.xq55.testspy-u6bpMAteDngRzfZrlDBqYw==/base.apk
       pulled: /Sub Folder, /com.xq55.testspy.apk, /DroidSans-Bold.ttf, /it's.txt, /نغمة 1.mp3, /Sub Folder/a.txt
 PASS  pull reports all succeeded
 PASS  Arabic file pulled
@@ -2619,13 +2626,13 @@ PASS  a folder on a device that is gone is an error
 
 اضغط «تحديث الأجهزة» واختر الجهاز الذي تريده.
 PASS  an app list of another device changes nothing here
-      running: 60 apps in 1 s: com.google.android.googlequicksearchbox=269MB, com.google.android.gms=242MB, android=211MB, com.google.android.apps.messaging=122MB, com.google.android.apps.wellbeing=113MB, com.google.android.tts=84MB idle, com.android.systemui=83MB, com.android.settings=69MB, com.google.android.inputmethod.latin=60MB, com.google.android.apps.nexuslauncher=49MB, com.google.android.as=46MB, com.google.android.dialer=37MB idle
-      meminfo: proc,native,init,1,5668,N/A,e / proc,native,init,78,3692,N/A,e / proc,native,ueventd,79,4660,N/A,e
+      running: 60 apps in 2 s: com.google.android.googlequicksearchbox=244MB, com.google.android.gms=227MB, android=167MB, com.google.android.apps.messaging=134MB, com.google.android.apps.wellbeing=91MB, com.google.android.tts=88MB idle, com.android.systemui=80MB, com.android.settings=74MB, com.google.android.inputmethod.latin=60MB, com.google.android.apps.nexuslauncher=50MB, com.google.android.as=46MB, com.google.android.dialer=39MB idle
+      meminfo: proc,native,init,1,5708,N/A,e / proc,native,init,80,3656,N/A,e / proc,native,ueventd,81,4632,N/A,e
 PASS  running: the open app and the system interface are listed with their memory
 PASS  running: the memory is measured by app, not from the process list
       log: جارٍ تحميل قائمة التطبيقات...
       log: تم تحميل 249 تطبيق.
-      log: التطبيقات التي تعمل الآن: 60، وتستعمل من الرام 1849 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
+      log: التطبيقات التي تعمل الآن: 60، وتستعمل من الرام 1772 ميجابايت. ما يستعمله نظام أندرويد نفسه لا يدخل كله في المجموع.
 PASS  running: the apps are found in the app list
 PASS  running: a stopped app leaves the list
 PASS  a second profile was created
