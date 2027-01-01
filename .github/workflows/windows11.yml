@@ -15,7 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm, windows-latest]
-        part: [keys, windows]
+        part: [keys, keys2, keys3, windows]
+        exclude:
+          - {os: windows-latest, part: keys2}
+          - {os: windows-latest, part: keys3}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -41,7 +44,7 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-machine.ps1
       - name: Real keys and clicks, and the upgrade
-        if: matrix.part == 'keys'
+        if: startsWith(matrix.part, 'keys')
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots

@@ -33,7 +33,7 @@ public static void Up(byte k) { keybd_event(k, 0, 2, UIntPtr.Zero); }
 [void][XQ.K]::SetProcessDPIAware()
 $A = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
 New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
-$fail = 0; $shots = 0
+$fail = 0; $script:Missed = @()
 function Check([string]$Name, [bool]$Ok, [string]$Info = '') { if ($Ok) { "PASS  $Name" } else { $script:fail++; "FAIL  $Name  $Info"; Shot "fail-$($script:fail)" } }
 function Shot([string]$Name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
@@ -129,6 +129,15 @@ function To-Front([IntPtr]$H) {
 }
 function Click-El($E) { $r = $E.Current.BoundingRectangle; [XQ.K]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 500 }
 function Click-Main([string]$Name) { To-Front $script:Win; $e = Find-In $script:Win $Name; if (-not $e) { throw "No button: $Name" }; Click-El $e }
+# a window of the test machine can open at the very moment of a click and take it: then click once more, and say so
+function Open-Dialog([string]$Button) {
+  $t = (Get-Date).ToString('HH:mm:ss.fff'); Click-Main $Button; $q = Get-Dialog 5
+  if (-not $q) {
+    $p = 0; $fg = [XQ.K]::GetForegroundWindow(); $script:Missed += "click on $Button at $t was not taken, in front: $([XQ.K]::Class($fg)), the program: $($fg -eq $script:Win)"
+    Shot "missed-$($script:Missed.Count)"; Click-Main $Button; $q = Get-Dialog 5
+  }
+  return $q
+}
 function Key([byte]$K) { [XQ.K]::Down($K); Start-Sleep -Milliseconds 60; [XQ.K]::Up($K); Start-Sleep -Milliseconds 600 }
 function Get-Dialog([int]$Seconds = 10) { return (Wait-For { foreach ($w in [XQ.K]::Windows($script:ProcId)) { if ($w -ne $script:Win) { return $w } } } $Seconds) }
 function Log { return [XQ.K]::RichText($script:Win) }
@@ -153,6 +162,7 @@ function Test-SameFiles($X, $Y) { return ($X.Count -gt 0 -and $X.Count -eq $Y.Co
 
 function Out-Report {
   foreach ($f in (Get-ChildItem $Out -Filter '*.jpg')) { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); for ($i = 0; $i -lt $t.Length; $i += 4000) { "SHOT $($f.BaseName) " + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) } }
+  $script:Missed; if (Test-Path "$env:SystemDrive\xq-wsl.txt") { Get-Content "$env:SystemDrive\xq-wsl.txt" }
   if ($script:fail) { '---- log'; Log; '---- last commands'; Get-Content (Join-Path $fake 'calls.txt') -Tail 40 }
 }
 trap { $script:fail++; "FAIL  $($_.Exception.Message)  line $($_.InvocationInfo.ScriptLineNumber)"; Shot "stop"; Out-Report; exit 1 }
@@ -183,8 +193,7 @@ Check 'upgrade: the dangerous apps are locked' ([bool](Find-In $Win 'فتح قف
 function Test-Safe([string]$What, [string]$Button, [string]$App, [string]$Bad, [string]$Through = '') {
   foreach ($k in @(@('Enter', 13), @('Escape', 27), @('a long press on Enter', 13))) {
     if ($App) { Select-App $App }
-    $n0 = Calls $Bad; Click-Main $Button
-    $q = Get-Dialog; if (-not $q) { Check "${What}: the question opens" $false; continue }
+    $n0 = Calls $Bad; $q = Open-Dialog $Button; if (-not $q) { Check "${What}: the question opens" $false; continue }
     To-Front $q; Start-Sleep -Milliseconds 500
     if ($Through) { $go = Find-In $q $Through; if (-not $go) { Check "${What}: the first warning" $false; continue }; Click-El $go; Start-Sleep 1; $q = Get-Dialog; To-Front $q }
     if ($k[0] -eq 'Enter') { Shot ('question-' + ($What -replace '\W+', '-')) }
@@ -204,8 +213,8 @@ Test-Safe 'unlock' 'فتح قفل التطبيقات الخطرة' '' '*never*'
 Check 'unlock: still locked after the keys' ([bool](Find-In $Win 'فتح قفل التطبيقات الخطرة'))
 
 # ---------- the space key in the permissions ----------
-Select-App 'com.xq55demo.two'; Click-Main 'صلاحيات التطبيق'
-$perm = Get-Dialog; To-Front $perm; Start-Sleep 1; Shot 'permissions'
+Select-App 'com.xq55demo.two'; 
+$perm = Open-Dialog 'صلاحيات التطبيق'; To-Front $perm; Start-Sleep 1; Shot 'permissions'
 for ($i = 0; $i -lt 40; $i++) { [XQ.K]::Down(32); Start-Sleep -Milliseconds 30 }
 $held = Calls '*pm grant*'; [XQ.K]::Up(32); Start-Sleep 2
 Check 'permissions: a long press on Space acts once' ($held -eq 0 -and (Calls '*pm grant*') -eq 1 -and (Calls '*pm revoke*') -eq 0) "while held $held, grant $(Calls '*pm grant*'), revoke $(Calls '*pm revoke*')"
@@ -223,11 +232,11 @@ if (Get-Dialog 1) { To-Front $perm; Key 27 }
 Check 'permissions: Escape closes the window' (-not (Get-Dialog 1))
 
 # ---------- delete with a click, then undo ----------
-Select-App 'com.xq55demo.three'; Click-Main 'حذف'; $q = Get-Dialog; To-Front $q; Shot 'delete-three'; Click-El (Find-In $q 'حذف')
+Select-App 'com.xq55demo.three'; $q = Open-Dialog 'حذف'; To-Front $q; Shot 'delete-three'; Click-El (Find-In $q 'حذف')
 $ok = Wait-For { Test-Path (Join-Path $fake 'removed-com.xq55demo.three') } 20; Start-Sleep 4
 Check 'delete: the button deletes, after a backup' ($ok -and (Test-Path (Join-Path $backups 'XQ55DEMO0001\com.xq55demo.three\base.apk')))
 foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
-  Click-Main 'التراجع عن آخر عملية'; $q = Get-Dialog; To-Front $q; Click-El (Find-In $q 'تراجع')
+  $q = Open-Dialog 'التراجع عن آخر عملية'; To-Front $q; Click-El (Find-In $q 'تراجع')
   $ok = Wait-For { -not (Test-Path (Join-Path $fake "removed-$app")) } 20; Start-Sleep 4
   Check "undo: $app is back" ([bool]$ok)
 }

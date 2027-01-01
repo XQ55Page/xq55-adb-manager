@@ -10,7 +10,7 @@ Start-Sleep 12
 Get-Process wsl, wslhost, StartMenuExperienceHost -ErrorAction SilentlyContinue | ForEach-Object { "closing $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
 Get-Process | Where-Object { $_.MainWindowTitle -in 'System Properties', 'Get Started' } | ForEach-Object { "closing $($_.MainWindowTitle)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
 # the window of WSL comes back later, so it is closed whenever it opens
-Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'for ($i = 0; $i -lt 3600; $i++) { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400 }'
+Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'for ($i = 0; $i -lt 3600; $i++) { $w = @(Get-Process wsl -ErrorAction SilentlyContinue); if ($w.Count) { Add-Content "$env:SystemDrive\xq-wsl.txt" "wsl window started $($w[0].StartTime.ToString(''HH:mm:ss.fff'')) closed $((Get-Date).ToString(''HH:mm:ss.fff''))"; $w | Stop-Process -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 400 }'
 Start-Sleep 2; try { (New-Object -ComObject Shell.Application).MinimizeAll() } catch { 'the other windows stay open' }; Start-Sleep 1
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 5 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
