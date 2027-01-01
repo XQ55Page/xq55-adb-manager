@@ -12,7 +12,7 @@ if (-not ('DZ' -as [type])) { Add-Type -TypeDefinition 'using System; using Syst
 $src = $src.Replace("      if (`$px.ToArgb() -ne", "      $type`n      if (`$px.ToArgb() -ne")
 $real = $src.Replace('{ $frm.TopMost = $true; $frm.Activate() }', '{ if ($frm -eq $form) { $frm.Activate() } }')
 "replaced: $($real -ne $src) $($src.Contains('class DZ'))"
-foreach ($k in 'T1', 'R1', 'T2', 'R2', 'T3', 'R3') {
+foreach ($k in 'T1', 'T2', 'T3', 'T4') {
   $c = $src; if ($k[0] -eq 'R') { $c = $real }
   [IO.File]::WriteAllText($p, $c, (New-Object Text.UTF8Encoding($true))); Set-Content C:\dbg.txt ''
   $env:XQ55_PREVIEW = "$env:TEMP\$k.png"
