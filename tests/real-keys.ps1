@@ -31,6 +31,11 @@ public static string Under = ""; public static Action Seen;
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L; public int T; public int R; public int B; }
 [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
 [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int i);
+[DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr r, IntPtr g, uint f);
+public static void Place(IntPtr h, int w, int c) { ShowWindow(h, 9); SetWindowPos(h, IntPtr.Zero, 0, 0, w, c, 0x14); }
+public static void Point(int x, int y) { SetCursorPos(x, y); }
+public static void Redraw(IntPtr h) { RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 0x185); }
 public static string[] Edits(IntPtr top) { List<string> r = new List<string>(); EnumChildWindows(top, delegate(IntPtr h, IntPtr l) { if (IsWindowVisible(h) && Class(h).StartsWith("WindowsForms10.EDIT")) r.Add(Text(h)); return true; }, IntPtr.Zero); return r.ToArray(); }
 public static void Close(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
 public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); PT p; p.X = x; p.Y = y; IntPtr u = WindowFromPoint(p); Under = Class(u); if (Under.Contains("tooltips")) { RECT r; GetWindowRect(u, out r); Under += " at " + r.L + "," + r.T + " to " + r.R + "," + r.B + " pointer " + x + "," + y + " style " + GetWindowLongW(u, -20).ToString("X") + " hit " + SendMessageW(u, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | x)) + " text [" + Text(u) + "]"; if (Seen != null) Seen(); } mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
@@ -148,6 +153,7 @@ function Open-Dialog([string]$Button) {
   }
   return $q
 }
+function Move-Away { [XQ.K]::Point(1020, 760) }
 function Key([byte]$K) { [XQ.K]::Down($K); Start-Sleep -Milliseconds 60; [XQ.K]::Up($K); Start-Sleep -Milliseconds 600 }
 function Get-Dialog([int]$Seconds = 10) { return (Wait-For { foreach ($w in [XQ.K]::Windows($script:ProcId)) { if ($w -ne $script:Win) { return $w } } } $Seconds) }
 function Log { return [XQ.K]::RichText($script:Win) }
@@ -265,6 +271,19 @@ foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
   Check "undo: $app is back" ([bool]$ok)
 }
 Check 'no hint of a button takes a click' ($HintShots -eq 0) "$HintShots times"
+# ---------- the window is made narrower and wider: nothing of the old drawing stays ----------
+To-Front $Win; [System.Windows.Forms.SendKeys]::SendWait('^0'); Start-Sleep 2; for ($i = 0; $i -lt 3; $i++) { [System.Windows.Forms.SendKeys]::SendWait('^{SUBTRACT}'); Start-Sleep 1 }
+function Get-Shot { $r = $A::FromHandle($Win).Current.BoundingRectangle; $m = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb); $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $m.Size); $g.Dispose(); return $m }
+[XQ.K]::Place($Win, 1016, 700); Start-Sleep 1; $sizes = @()
+foreach ($w in @(860, 640), @(1010, 700), @(900, 660), @(1000, 690)) {
+  [void][XQ.K]::Place($Win, $w[0], $w[1]); [void](Move-Away); Start-Sleep 1
+  $m1 = Get-Shot; [XQ.K]::Redraw($Win); Start-Sleep 1; $m2 = Get-Shot; $sizes += "$($m1.Width)x$($m1.Height)"
+  $bad = 0; $at = ''
+  if ($m1.Size -eq $m2.Size) { for ($y = 2; $y -lt $m1.Height - 2; $y += 2) { for ($x = 2; $x -lt $m1.Width - 2; $x += 2) { if ($m1.GetPixel($x, $y) -ne $m2.GetPixel($x, $y)) { $bad++; if (-not $at) { $at = "$x,$y" } } } } } else { $bad = -1 }
+  Check "the window at $($m1.Width)x$($m1.Height) is drawn whole" ($bad -eq 0) "$bad points differ, the first at $at"
+  if ($bad) { $m1.Save((Join-Path $Out "size-$($w[0])-a.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $m2.Save((Join-Path $Out "size-$($w[0])-b.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg) }
+}
+Check 'the window really changed its size' (@($sizes | Sort-Object -Unique).Count -ge 3) ($sizes -join ' ')
 Check 'undo: nothing else was touched' (-not @(Get-ChildItem $fake -Filter 'removed-*').Count)
 Shot 'end'; [IO.File]::WriteAllText((Join-Path $Out 'log.txt'), (Log)); Copy-Item (Join-Path $fake 'calls.txt') $Out
 Out-Report

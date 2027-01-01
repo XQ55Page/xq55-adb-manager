@@ -4144,6 +4144,7 @@ function New-OpBar($Parent, $Follow) {
   $tr = New-Object System.Windows.Forms.Panel
   $tr.AccessibleRole = 'ProgressBar'; $tr.AccessibleName = 'تقدم العملية'
   foreach ($c in @($lb, $tr)) { [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'NonPublic, Instance').SetValue($c, $true, $null) }
+  $tr.Add_Resize({ $this.Invalidate() })
   $tr.Add_Paint({
     param($s, $e)
     $g = $e.Graphics; $g.Clear($s.Parent.BackColor)
@@ -4204,6 +4205,7 @@ function New-Grip([string]$Dock) {
   $sp = New-Object System.Windows.Forms.Splitter
   $sp.Dock = $Dock; $sp.Height = (S 8); $sp.AccessibleName = 'فاصل يغير ارتفاع الجزء السفلي'
   $sp.BackColor = $Theme.BgSurface
+  $sp.Add_Resize({ $this.Invalidate() })
   $sp.Add_Paint({
     param($s, $e)
     $cx = [int]($s.Width / 2); $cy = [int]($s.Height / 2)

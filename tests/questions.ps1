@@ -23,6 +23,10 @@ Check 'the question starts on the safe button and has no default' ($fns['Show-As
 Check 'the risk window starts on cancel' ($fns['Confirm-Risky'] -match '\$f\.AcceptButton = \$bCancel' -and $fns['Confirm-Risky'] -match '\$bCancel\.Focus\(\)') ''
 Check 'dangerous apps still need the agreement box' ($fns['Confirm-Risky'] -match '\$bGo\.Enabled = \$false') ''
 Check 'the names of file types have no brackets, which Windows turns around in Arabic' ($src -notmatch "Filter = '[^'|]*\(") ''
+$drawn = @([regex]::Matches($src, '(?m)^\s*\$(\w+)\.Add_Paint\(') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique | Where-Object { $_ -ne 'b' })
+$still = @($drawn | Where-Object { -not $src.Contains("`$$_.Add_Resize({ `$this.Invalidate() })") })
+# the status icon never changes its size
+Check 'what the program draws is drawn again when its size changes' ($drawn.Count -ge 4 -and $still.Count -le 1) ($still -join ', ')
 Check 'the hints close at once, without fading over the next button' ($src.Contains('$Tip.UseFading = $false') -and $src.Contains('$Tip.UseAnimation = $false')) ''
 Check 'permissions change from the keyboard too' ($fns['Show-Permissions'] -match "KeyCode -eq 'Space'") ''
 Check 'one press of Space changes a permission once' ($fns['Show-Permissions'] -match 'Add_KeyUp') ''
