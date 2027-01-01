@@ -15,6 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm, windows-latest]
+        part: [keys, windows]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -36,39 +37,36 @@ jobs:
           Expand-Archive "pkg\XQ55_ADB_Manager_$ver.zip" "ui"
           $d = @(Get-ChildItem ui -Recurse -Filter 'XQ55 ADB Manager.bat')[0].DirectoryName; "PKG=$d" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState; "Smart App Control state: $sac"
+      - name: The test machine
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-machine.ps1
       - name: Real keys and clicks, and the upgrade
+        if: matrix.part == 'keys'
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
           exit $LASTEXITCODE
       - name: The language and dropped files
-        if: always()
+        if: always() && matrix.part == 'windows'
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\ui-language.ps1 -Package $env:PKG
           exit $LASTEXITCODE
       - name: High contrast and names
-        if: always()
+        if: always() && matrix.part == 'windows'
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\contrast.ps1 -Package $env:PKG
           exit $LASTEXITCODE
       - name: The size keys
-        if: always()
+        if: always() && matrix.part == 'windows'
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\size.ps1 -Package $env:PKG
           exit $LASTEXITCODE
       - name: Google signature, USB repair and taskbar identity
-        if: always()
+        if: always() && matrix.part == 'windows'
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\windows-safety.ps1 -Root (Get-Location).Path -Package $env:PKG -Out shots\windows-safety.txt
+          powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\windows-safety.ps1 -Root (Get-Location).Path -Package $env:PKG -Out windows-safety.txt
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots-${{ matrix.os }}
-          path: shots
-          if-no-files-found: ignore
-          retention-days: 7

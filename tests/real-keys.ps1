@@ -35,7 +35,7 @@ $fail = 0; $shots = 0
 function Check([string]$Name, [bool]$Ok, [string]$Info = '') { if ($Ok) { "PASS  $Name" } else { $script:fail++; "FAIL  $Name  $Info"; Shot "fail-$($script:fail)" } }
 function Shot([string]$Name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
-  $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save((Join-Path $Out "$Name.png")); $g.Dispose(); $m.Dispose()
+  $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save((Join-Path $Out "$Name.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $m.Dispose()
 }
 function Wait-For([scriptblock]$Test, [int]$Seconds = 30) { for ($i = 0; $i -lt $Seconds * 5; $i++) { $v = & $Test; if ($v) { return $v }; Start-Sleep -Milliseconds 200 }; return $null }
 
@@ -108,7 +108,11 @@ $old = Open-Package $OldZip; $new = Open-Package $Zip
 # the real adb of the package must start on this Windows
 $real = & (Join-Path $new 'files\platform-tools\adb.exe') version | Select-Object -First 1
 Check 'the real adb.exe of the package starts' ($real -like 'Android Debug Bridge*') $real
-foreach ($d in $old, $new) { Copy-Item $exe (Join-Path $d 'files\platform-tools\adb.exe') -Force }
+foreach ($d in $old, $new) {
+  # Windows can hold a file that ran a moment ago
+  $done = Wait-For { try { Copy-Item $exe (Join-Path $d 'files\platform-tools\adb.exe') -Force; $true } catch { $false } } 20
+  if (-not $done) { throw 'the stand-in was not put in place' }
+}
 
 $data = Join-Path $env:APPDATA 'XQ55 ADB Manager'; if (Test-Path $data) { Remove-Item $data -Recurse -Force }; New-Item -ItemType Directory $data | Out-Null
 Set-Content (Join-Path $data 'no-shortcut.txt') 'declined'
@@ -177,8 +181,10 @@ function Test-Safe([string]$What, [string]$Button, [string]$App, [string]$Bad, [
     if ($k[0] -eq 'Enter') { Shot ('question-' + ($What -replace '\W+', '-')) }
     if ($k[0] -like 'a long*') { for ($i = 0; $i -lt 30; $i++) { [XQ.K]::Down(13); Start-Sleep -Milliseconds 30 }; [XQ.K]::Up(13); Start-Sleep 1 } else { Key $k[1] }
     Start-Sleep 1; $left = Get-Dialog 1
-    Check "${What}: $($k[0]) closes the question and does nothing" (-not $left -and (Calls $Bad) -eq $n0) "window left: $([bool]$left), commands: $((Calls $Bad) - $n0)"
-    if ($left) { [XQ.K]::Close($left); Start-Sleep 1 }
+    # a long press reaches the button of the main window again, so the question can be open again: what matters is that nothing was done
+    if ($k[0] -like 'a long*') { Check "${What}: $($k[0]) does nothing" ((Calls $Bad) -eq $n0) "commands: $((Calls $Bad) - $n0)" }
+    else { Check "${What}: $($k[0]) closes the question and does nothing" (-not $left -and (Calls $Bad) -eq $n0) "window left: $([bool]$left), commands: $((Calls $Bad) - $n0)" }
+    while ($left) { [XQ.K]::Close($left); Start-Sleep 1; $left = Get-Dialog 1 }
   }
 }
 Test-Safe 'delete' 'حذف' 'com.xq55demo.two' '*pm uninstall*'
@@ -219,6 +225,7 @@ foreach ($app in 'com.xq55demo.three', 'com.xq55demo.one') {
 Check 'undo: nothing else was touched' (-not @(Get-ChildItem $fake -Filter 'removed-*').Count)
 Shot 'end'; [IO.File]::WriteAllText((Join-Path $Out 'log.txt'), (Log)); Copy-Item (Join-Path $fake 'calls.txt') $Out
 Stop-Program
+foreach ($f in (Get-ChildItem $Out -Filter '*.jpg')) { $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); for ($i = 0; $i -lt $t.Length; $i += 4000) { "SHOT $($f.BaseName) " + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) } }
 "failed: $fail"
 if ($fail) { exit 1 }
 exit 0

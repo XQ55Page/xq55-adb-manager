@@ -1,0 +1,12 @@
+# Only for the disposable test machine of GitHub: closes the first-run privacy screen of Windows 11, which covers the desktop and takes the keys,
+# and turns the firewall question off, so neither covers the program during the tests.
+$k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 -Type DWord
+Set-NetFirewallProfile -All -NotifyOnListen False
+Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { "window: $($_.Name) [$($_.MainWindowTitle)]" }
+foreach ($n in 'WWAHost', 'CloudExperienceHostBroker', 'UserOOBEBroker', 'WebExperienceHostApp') { Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { "closing $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }
+Start-Sleep 3
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 5 }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+$g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $ms = New-Object IO.MemoryStream; $m.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+$t = [Convert]::ToBase64String($ms.ToArray()); for ($i = 0; $i -lt $t.Length; $i += 4000) { 'SHOT desktop ' + $t.Substring($i, [math]::Min(4000, $t.Length - $i)) }
