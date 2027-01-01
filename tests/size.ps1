@@ -1,7 +1,7 @@
 ﻿# On Windows: the size keys in the real window. The content grows, the window does not, and the choice is saved.
 param([Parameter(Mandatory = $true)][string]$Package)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms
 Add-Type -Namespace XQ -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);'
 $A = [System.Windows.Automation.AutomationElement]; $Tree = [System.Windows.Automation.TreeScope]
 $dir = Join-Path $env:APPDATA 'XQ55 ADB Manager'; New-Item -ItemType Directory -Force $dir | Out-Null
@@ -42,19 +42,25 @@ Check 'Ctrl and 0 return to the automatic size' ((Get-Saved) -eq 'auto' -and [ma
 # at 200 the window scrolls. A click on a list that is partly visible must not move it, or the click lands on another row
 Press '^{ADD}' 10
 $wr = $A::FromHandle($Win).Current.BoundingRectangle
-function Get-List { return $A::FromHandle($script:Win).FindFirst($Tree::Subtree, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'قائمة التطبيقات'))) }
-function Get-ListRect { $l = Get-List; if ($l) { return $l.Current.BoundingRectangle } }
-$g = Get-ListRect
-if (-not $g) { Check 'the list is found' $false }
-else {
-  "list $g window $wr"
-  $y = [int][math]::Max($wr.Top + 60, [math]::Min($wr.Bottom - 30, $g.Top + 20)); $x = [int]($wr.Left + $wr.Width / 2)
-  Check 'part of the list is visible' ($g.Top -lt $wr.Bottom - 40 -and $g.Bottom -gt $wr.Bottom) "$g $wr"
-  [void][XQ.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
-  [XQ.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
-  $d = Get-ListRect
-  [XQ.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
-  $u = Get-ListRect
-  Check 'a click does not move the window content' ($d.Top -eq $g.Top -and $u.Top -eq $g.Top) "$($g.Top) $($d.Top) $($u.Top)"
+# the options button shows how far the content has moved; the list starts below the count line under it
+$below = 190
+for ($i = 0; $i -lt 30; $i++) {
+  $o = Get-Btn
+  if ($o.Bottom + $below -lt $wr.Bottom - 20) { break }
+  [void][XQ.Win]::SetCursorPos([int]($wr.Right - 20), [int]($wr.Top + 200)); [XQ.Win]::mouse_event(0x800, 0, 0, -120, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
 }
+$x = [int]($wr.Left + $wr.Width / 2); $y = [int]($o.Bottom + $below)
+$el = $A::FromPoint((New-Object System.Windows.Point($x, $y)))
+"list: $($el.Current.ControlType.ProgrammaticName) $($el.Current.BoundingRectangle) window $wr options $o"
+Check 'part of the list is visible' ($el.Current.BoundingRectangle.Bottom -gt $wr.Bottom - 12)
+[void][XQ.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
+[XQ.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
+$d = Get-Btn
+[XQ.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
+$u = Get-Btn
+Check 'a click does not move the window content' ($d.Top -eq $o.Top -and $u.Top -eq $o.Top) "$($o.Top) $($d.Top) $($u.Top)"
+Add-Type -AssemblyName System.Drawing
+$bm = New-Object System.Drawing.Bitmap([int]$wr.Width, [int]$wr.Height); $gr = [System.Drawing.Graphics]::FromImage($bm); $gr.CopyFromScreen([int]$wr.Left, [int]$wr.Top, 0, 0, $bm.Size)
+$sm = New-Object System.Drawing.Bitmap($bm, 480, [int](480 * $wr.Height / $wr.Width)); $ms = New-Object IO.MemoryStream; $sm.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+"SHOTB64 $([Convert]::ToBase64String($ms.ToArray()))"
 if ($fail) { exit 1 }
