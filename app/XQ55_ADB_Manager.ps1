@@ -554,7 +554,8 @@ function Show-LogText {
   # لون النص من رموز التصميم صراحة، حتى لا يأخذ لون النظام الافتراضي
   $lc = $logBox.ForeColor
   $ct = '{\colortbl;\red' + $lc.R + '\green' + $lc.G + '\blue' + $lc.B + ';}'
-  $logBox.Rtf = '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + $logBox.Font.Name + ';}}' + $ct + '\f0\cf1\fs' + $fs + ' ' + ($script:LogParas -join '\par ') + '}'
+  # الفقرة الأخيرة تُختم أيضا، وإلا أخذت اتجاه السطر الذي قبلها وانقلب ترتيب كلماتها
+  $logBox.Rtf = '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + $logBox.Font.Name + ';}}' + $ct + '\f0\cf1\fs' + $fs + ' ' + ($script:LogParas -join '\par ') + '\par}'
   Show-LogEnd
 }
 # يظهر آخر السجل، وإن كان السجل كله يتسع يبقى أوله ظاهرا

@@ -46,6 +46,13 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\real-keys.ps1 -Zip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:VER.zip").Path -OldZip (Resolve-Path "pkg\XQ55_ADB_Manager_$env:OLD.zip").Path -Out shots
           exit $LASTEXITCODE
+      - name: The direction of the log lines
+        if: always() && matrix.part == 'windows'
+        shell: powershell
+        run: |
+          'before the repair, in the published package'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1 -App "$env:PKG\files\XQ55_ADB_Manager.ps1"
+          'now'; powershell -NoProfile -ExecutionPolicy Bypass -File tests\log-direction.ps1
+          exit $LASTEXITCODE
       - name: The language and dropped files
         if: always() && matrix.part == 'windows'
         shell: powershell

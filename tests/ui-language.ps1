@@ -66,8 +66,9 @@ $f.Show(); $f.Hide(); $f.Show()
 '@ | Set-Content $src
 $drag = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$src`" `"$txt`""
 $me = Find-Name 'XQDRAGME'; $from = $me.Current.BoundingRectangle
-$owner = Get-Process -Id (Find-Name 'الخيارات').Current.ProcessId
-$win = $A::FromHandle($owner.MainWindowHandle); $wr = $win.Current.BoundingRectangle
+# a hint can be open too, so the window is the one that holds the button
+$win = Find-Name 'الخيارات'; while (-not $win.Current.NativeWindowHandle) { $win = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($win) }
+$win = $A::FromHandle([XQ.Front]::GetAncestor([IntPtr]$win.Current.NativeWindowHandle, 2)); $wr = $win.Current.BoundingRectangle
 $lr = @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'RichEdit' })[0].Current.BoundingRectangle
 if ($lr.Width -lt 100) {
   "window $wr"; @($win.FindAll($Tree::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) | Where-Object { $_.Current.ClassName -match 'RichEdit|BUTTON' } | ForEach-Object { "$($_.Current.ClassName) [$($_.Current.Name)] $($_.Current.BoundingRectangle) off $($_.Current.IsOffscreen)" }
