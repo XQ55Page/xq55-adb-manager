@@ -1,0 +1,6 @@
+﻿en 1120x960 80% faults 0 
+en 1120x960 80% faults 0 
+en 1120x960 80% faults 0 
+en 1366x960 80% faults 0 
+en 1900x1030 80% faults 0 
+en done
